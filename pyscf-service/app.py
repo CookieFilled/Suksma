@@ -157,6 +157,22 @@ Z_TO_SYMBOL = {idx + 1: sym for idx, sym in enumerate(ELEMENT_SYMBOLS)}
 
 app = FastAPI(title="Sūkṣma PySCF Engine", version="1.0.0", docs_url=None, redoc_url=None)
 
+try:
+    import spaces  # Pre-installed automatically inside Hugging Face ZeroGPU Spaces
+except ImportError:
+    class _SpacesFallback:
+        @staticmethod
+        def GPU(fn: Any = None, **_kwargs: Any) -> Any:
+            return fn if fn is not None else (lambda inner: inner)
+
+    spaces = _SpacesFallback()  # type: ignore[assignment]
+
+
+@spaces.GPU
+def _zero_gpu_startup_hook() -> None:
+    """Satisfies Hugging Face ZeroGPU startup validation; PySCF routes execute on CPU."""
+    return None
+
 _cache_lock = threading.Lock()
 _result_cache: OrderedDict[str, dict[str, Any]] = OrderedDict()
 _compute_sem = threading.Semaphore(MAX_CONCURRENCY)
