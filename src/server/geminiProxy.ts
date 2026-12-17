@@ -1,6 +1,7 @@
 import {
   FunctionCallingConfigMode,
   GoogleGenAI,
+  ThinkingLevel,
   type Content,
   type FunctionDeclaration,
   type GenerateContentResponse,
@@ -399,7 +400,7 @@ export async function generateGeminiWithFallback(
       response: GenerateContentResponse;
     }
 > {
-  const config = {
+  const baseConfig = {
     ...(mapped.systemInstruction ? { systemInstruction: mapped.systemInstruction } : {}),
     ...(mapped.tools ? { tools: mapped.tools } : {}),
     ...(mapped.toolConfig ? { toolConfig: mapped.toolConfig } : {}),
@@ -410,6 +411,9 @@ export async function generateGeminiWithFallback(
 
   for (let i = 0; i < candidates.length; i++) {
     const modelName = candidates[i];
+    const config = modelName.startsWith('gemini-4-')
+      ? { ...baseConfig, thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
+      : baseConfig;
     const maxAttempts = i === 0 ? 2 : 1;
 
     for (let attempt = 0; attempt < maxAttempts; attempt++) {

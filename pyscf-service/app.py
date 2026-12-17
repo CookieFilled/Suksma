@@ -47,7 +47,7 @@ from pydantic import BaseModel, Field
 
 HA_TO_EV = 27.211386245988
 ANG_TO_BOHR = 1.8897261246257702
-MAX_ATOMS = 20
+MAX_ATOMS = 25
 MAX_CACHE_ENTRIES = int(os.environ.get("PYSCF_CACHE_SIZE", "256"))
 MAX_MEMORY_MB = int(os.environ.get("PYSCF_MAX_MEMORY", "1500"))
 MAX_CONCURRENCY = max(1, int(os.environ.get("PYSCF_MAX_CONCURRENCY", "2")))

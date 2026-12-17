@@ -54,7 +54,7 @@ export const SpecConformancePanel: React.FC = () => {
             className="text-xl font-display font-semibold tracking-tight text-[#1d1d1f] dark:text-[#f5f5f7]"
           />
           <p className="text-sm text-[#5f6368] dark:text-[#98989d] mt-1">
-            CORS-enabled static protocol artifacts, unmodified nsDeploy runtime, and fail-closed parameter validation.
+            CORS-enabled static protocol artifacts, nsDeploy browser runtime, and fail-closed parameter validation.
           </p>
         </div>
 

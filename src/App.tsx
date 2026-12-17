@@ -105,6 +105,9 @@ export default function App() {
   const [elementQuery, setElementQuery] = useState<string>('Fe');
   const [xyzName, setXyzName] = useState<string>('HCl');
   const [xyzText, setXyzText] = useState<string>('H 0.000 0.000 0.000\nCl 0.000 0.000 1.275');
+  const [pubchemQuery, setPubchemQuery] = useState<string>('glycine');
+  const [pubchemLoading, setPubchemLoading] = useState<boolean>(false);
+  const [pubchemNote, setPubchemNote] = useState<string | null>(null);
   const [charge, setCharge] = useState<number>(0);
   const [spinMode, setSpinMode] = useState<string>('auto');
 
@@ -224,6 +227,44 @@ export default function App() {
       setCalcError(err instanceof Error ? err.message : String(err));
     } finally {
       setBenchLoading(false);
+    }
+  };
+
+  const lookupPubchemGeometry = async () => {
+    const q = pubchemQuery.trim();
+    if (!q) return;
+    setPubchemLoading(true);
+    setPubchemNote(null);
+    setCalcError(null);
+    try {
+      const resp = await fetch(`/api/resolve-molecule?name=${encodeURIComponent(q)}`);
+      const parsed = await readApiPayload(resp);
+      if (!resp.ok || !parsed.data) {
+        setCalcError(
+          parsed.data?.detail || parsed.data?.error || parsed.textError || `HTTP ${resp.status}`
+        );
+        return;
+      }
+      const mol = parsed.data;
+      setSystemMode('xyz');
+      setXyzName(q);
+      setXyzText(mol.xyz);
+      setCharge(typeof mol.charge === 'number' ? mol.charge : 0);
+      setSpinMode('auto');
+      setPubchemNote(
+        `Loaded ${mol.formula}${mol.cid ? ` · PubChem CID ${mol.cid}` : ''} (${mol.atom_count} atoms)`
+      );
+      await runCalculation({
+        molecule: q,
+        xyz: mol.xyz,
+        charge: typeof mol.charge === 'number' ? mol.charge : 0,
+        method,
+        basis,
+      });
+    } catch (err) {
+      setCalcError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setPubchemLoading(false);
     }
   };
 
@@ -633,6 +674,42 @@ export default function App() {
                     transition={{ duration: 0.12, ease: [0.16, 1, 0.3, 1] }}
                     className="space-y-3 pt-1"
                   >
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        void lookupPubchemGeometry();
+                      }}
+                      className="space-y-1.5"
+                    >
+                      <label
+                        htmlFor="pubchem-lookup-input"
+                        className="block text-[11px] font-medium text-[#6e6e73] dark:text-[#98989d]"
+                      >
+                        PubChem 3D Lookup (e.g. glycine, aspirin, ethanol)
+                      </label>
+                      <div className="flex gap-1.5">
+                        <input
+                          id="pubchem-lookup-input"
+                          type="text"
+                          value={pubchemQuery}
+                          onChange={(e) => setPubchemQuery(e.target.value)}
+                          placeholder="glycine, aspirin, acetone..."
+                          className="flex-1 min-w-0 px-3 py-1.5 text-xs bg-[#f2f2f7] dark:bg-[#1c1c1e] rounded-xl text-[#1d1d1f] dark:text-[#f5f5f7] focus:outline-none focus:ring-2 focus:ring-[#0071e3]/40"
+                        />
+                        <button
+                          type="submit"
+                          disabled={pubchemLoading || calcLoading}
+                          className="px-3 py-1.5 text-xs font-medium rounded-xl bg-[#0071e3] text-white hover:bg-[#0077ed] disabled:opacity-50 whitespace-nowrap cursor-pointer"
+                        >
+                          {pubchemLoading ? 'Fetching...' : 'Fetch & Solve'}
+                        </button>
+                      </div>
+                      {pubchemNote && (
+                        <p className="text-[11px] font-mono text-emerald-700 dark:text-emerald-400">
+                          {pubchemNote}
+                        </p>
+                      )}
+                    </form>
                     <div className="flex flex-wrap gap-1.5">
                       {XYZ_TEMPLATES.map((tpl) => (
                         <button
@@ -641,6 +718,7 @@ export default function App() {
                           onClick={() => {
                             setXyzName(tpl.name);
                             setXyzText(tpl.xyz);
+                            setPubchemNote(null);
                           }}
                           className="px-2.5 py-1 text-[11px] font-mono bg-[#f2f2f7] dark:bg-[#1c1c1e] hover:bg-[#e5e5ea] dark:hover:bg-[#2c2c30] rounded-full text-[#1d1d1f] dark:text-[#d1d1d6] transition-colors"
                         >
@@ -653,7 +731,7 @@ export default function App() {
                         htmlFor="xyz-coords-input"
                         className="block text-[11px] font-medium text-[#6e6e73] dark:text-[#98989d] mb-1.5"
                       >
-                        Cartesian Coordinates (Angstrom, max 20 atoms)
+                        Cartesian Coordinates (Angstrom, max 25 atoms)
                       </label>
                       <textarea
                         id="xyz-coords-input"
@@ -1131,6 +1209,18 @@ export default function App() {
                   if (Object.prototype.hasOwnProperty.call(MOLECULES, lowerId)) {
                     setSystemMode('presets');
                     setMolecule(lowerId);
+                  } else if (res.atoms && res.atoms.length > 1) {
+                    setSystemMode('xyz');
+                    setXyzName(res.name || res.molecule);
+                    setXyzText(
+                      res.atoms
+                        .map(
+                          (a) =>
+                            `${a.element.padEnd(2)} ${a.coordsAng[0].toFixed(6).padStart(11)} ${a.coordsAng[1].toFixed(6).padStart(11)} ${a.coordsAng[2].toFixed(6).padStart(11)}`
+                        )
+                        .join('\n')
+                    );
+                    setMolecule(res.molecule);
                   } else {
                     setSystemMode('elements');
                     setElementQuery(res.molecule);

@@ -2,8 +2,8 @@
 // Every action wraps real backend API routes (/api/*) and updates the React workbench cleanly.
 
 const BENCHMARK_MOLECULES = ['water', 'methane', 'ethylene', 'formaldehyde', 'benzene'];
-const METHODS = ['HF', 'B3LYP'];
-const BASES = ['sto-3g', '6-31g*'];
+const METHODS = ['HF', 'B3LYP', 'PBE', 'PBE0'];
+const BASES = ['sto-3g', '3-21g', '6-31g*', 'def2-svp', 'def2-tzvp', 'cc-pvdz'];
 
 async function postJson(url, payload) {
   const resp = await fetch(url, {
@@ -45,7 +45,7 @@ export function registerActions(actions) {
         basis_models: data.basis_models,
         custom_geometry: data.custom_geometry,
         supported_molecules: data.supported_molecules,
-        note: 'All 118 periodic table elements (Z=1..118), curated molecules, diatomics/hydrides, and custom XYZ (<=20 atoms) are supported. Unparametrized complex drugs without XYZ and MP2/CCSD(T) are rejected fail-closed.',
+        note: 'All 118 periodic table elements (Z=1..118), curated molecules, PubChem 3D compounds via resolve_molecule_geometry (up to 25 atoms, e.g. glycine, aspirin, ethanol), diatomics/hydrides, and custom XYZ (<=25 atoms) are supported. Post-HF methods like MP2/CCSD(T) and geometry optimization are rejected fail-closed.',
       };
     },
   });
@@ -53,7 +53,7 @@ export function registerActions(actions) {
   actions.register({
     name: 'get_supported_methods',
     description:
-      'Read supported electronic structure methods (HF RHF/UHF and B3LYP RKS/UKS), basis sets (sto-3g, 6-31g*), and validation checks. Changes nothing.',
+      'Read supported electronic structure methods (HF, B3LYP, PBE, PBE0), basis sets (sto-3g, 3-21g, 6-31g*, def2-svp, def2-tzvp, cc-pvdz), and validation checks. Changes nothing.',
     effect: 'read',
     inputSchema: {
       type: 'object',
@@ -67,9 +67,51 @@ export function registerActions(actions) {
       }
       const data = await resp.json();
       return {
+        solver_engine: data.solver_engine,
         supported_methods: data.supported_methods,
-        spin_treatments: data.spin_treatments,
+        basis_models: data.basis_models,
         validation_checks: data.validation_checks,
+      };
+    },
+  });
+
+  actions.register({
+    name: 'resolve_molecule_geometry',
+    description:
+      'Look up verified 3D Cartesian XYZ coordinates, molecular formula, formal charge, and PubChem CID for any named compound (e.g. glycine, aspirin, ethanol, acetone, alanine, caffeine) up to 25 atoms via PubChem PUG REST 3D. Read-only lookup.',
+    effect: 'read',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['name'],
+      properties: {
+        name: {
+          type: 'string',
+          description: 'Compound name or PubChem CID (e.g. "glycine", "aspirin", "ethanol", "2244").',
+        },
+      },
+    },
+    execute: async (args) => {
+      const query = String(args?.name || '').trim();
+      const resp = await fetch(`/api/resolve-molecule?name=${encodeURIComponent(query)}`);
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        return {
+          ok: false,
+          status: resp.status,
+          reason: data.detail || data.error || `HTTP ${resp.status}`,
+        };
+      }
+      return {
+        ok: true,
+        query: data.query,
+        name: data.name,
+        cid: data.cid,
+        formula: data.formula,
+        atom_count: data.atom_count,
+        charge: data.charge,
+        xyz: data.xyz,
+        source: data.source,
       };
     },
   });
@@ -99,7 +141,7 @@ export function registerActions(actions) {
   actions.register({
     name: 'run_calculation',
     description:
-      'Run a single deterministic ab-initio SCF/DFT calculation on the backend for any periodic table element (H..Og, Z=1..118), curated molecule (water, methane, ethylene, formaldehyde, benzene, ammonia, co2), diatomic/hydride (e.g. N2, HCl), or custom XYZ geometry with optional charge and spin (2S), and display the result in the workbench.',
+      'Run a deterministic ab-initio SCF/DFT calculation on PySCF or the built-in solver for any element (H..Og, Z=1..118), curated preset, or Cartesian XYZ geometry (up to 25 atoms, including coordinates returned by resolve_molecule_geometry), and update the workbench.',
     effect: 'write',
     inputSchema: {
       type: 'object',
@@ -109,11 +151,11 @@ export function registerActions(actions) {
         molecule: {
           type: 'string',
           description:
-            'Preset molecule id (water, methane, ethylene, formaldehyde, benzene, ammonia, co2), periodic element symbol or name (e.g. H, Fe, Au, Og, Iron), diatomic/hydride (e.g. N2, HCl), or custom name when xyz is supplied.',
+            'Preset molecule id (water, methane, ethylene, formaldehyde, benzene, ammonia, co2), periodic element symbol or name (e.g. H, Fe, Au, Og, Iron), diatomic/hydride (e.g. N2, HCl), or compound name when xyz from resolve_molecule_geometry is supplied.',
         },
         xyz: {
           type: 'string',
-          description: 'Optional Cartesian XYZ lines ("Symbol x y z" in Angstroms, up to 20 atoms).',
+          description: 'Optional Cartesian XYZ lines ("Symbol x y z" in Angstroms, up to 25 atoms).',
         },
         charge: {
           type: 'integer',
@@ -130,12 +172,12 @@ export function registerActions(actions) {
         method: {
           type: 'string',
           enum: METHODS,
-          description: 'Electronic structure method (HF or B3LYP).',
+          description: 'Electronic structure method (HF, B3LYP, PBE, or PBE0; HF/B3LYP also work in builtin-ts fallback).',
         },
         basis: {
           type: 'string',
           enum: BASES,
-          description: 'Gaussian basis set (sto-3g or 6-31g*).',
+          description: 'Gaussian basis set (sto-3g, 3-21g, 6-31g*, def2-svp, def2-tzvp, cc-pvdz; use def2-svp/def2-tzvp for Z=37..86 like Ag/Au on PySCF ECPs).',
         },
       },
     },
@@ -152,6 +194,8 @@ export function registerActions(actions) {
         name: result.name,
         formula: result.formula,
         point_group: result.point_group,
+        engine: result.engine,
+        engine_mode: result.engine_mode,
         method: result.method,
         spin_treatment: result.spin_treatment,
         basis: result.basis,
@@ -178,7 +222,7 @@ export function registerActions(actions) {
   actions.register({
     name: 'benchmark_molecules',
     description:
-      'Run a multi-molecule, multi-method deterministic benchmark suite (up to 7 molecules/elements across HF and B3LYP) on the backend, update the comparison table and charts, and return CSV/JSON export links. Asks the visitor to confirm before starting.',
+      'Run a multi-molecule, multi-method deterministic benchmark suite (up to 7 molecules/elements across HF, B3LYP, PBE, PBE0) on the backend, update the comparison table and charts, and return CSV/JSON export links. Asks the visitor to confirm before starting.',
     effect: 'irreversible',
     inputSchema: {
       type: 'object',

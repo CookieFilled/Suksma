@@ -412,9 +412,9 @@ function parseRawXyzLines(xyzText) {
       dataLines = rawLines.slice(2, 2 + declaredCount);
     }
   }
-  if (dataLines.length > 20) {
+  if (dataLines.length > 25) {
     throw new Error(
-      `Geometry contains ${dataLines.length} atoms (max 20 atoms per calculation for interactive SCF bounds).`
+      `Geometry contains ${dataLines.length} atoms (max 25 atoms per calculation for interactive SCF bounds).`
     );
   }
   const atoms = [];
@@ -461,7 +461,7 @@ function resolveSystemSpec(req) {
   const idLower = id.toLowerCase();
   if (UNSUPPORTED_NAMED_SYSTEMS.has(idLower) && !req.xyz) {
     throw new Error(
-      `Unsupported complex system "${id}". Provide explicit 3D XYZ coordinates (up to 20 atoms), select any of the 118 periodic table elements, or use a benchmark molecule.`
+      `Unsupported complex system "${id}". Provide explicit 3D XYZ coordinates (up to 25 atoms), use PubChem 3D lookup, select any of the 118 periodic table elements, or use a benchmark molecule.`
     );
   }
   let atoms;
@@ -3114,7 +3114,8 @@ function tagBuiltinFallback(result) {
 // src/server/geminiProxy.ts
 import {
   FunctionCallingConfigMode,
-  GoogleGenAI
+  GoogleGenAI,
+  ThinkingLevel
 } from "@google/genai";
 var DEFAULT_GEMINI_MODEL = "gemini-4-hydrogen";
 var FALLBACK_GEMINI_MODEL = "gemini-3.5-flash-lite";
@@ -3383,7 +3384,7 @@ function getCandidateModels(primaryModel) {
   return candidates;
 }
 async function generateGeminiWithFallback(ai, mapped, stream) {
-  const config = {
+  const baseConfig = {
     ...mapped.systemInstruction ? { systemInstruction: mapped.systemInstruction } : {},
     ...mapped.tools ? { tools: mapped.tools } : {},
     ...mapped.toolConfig ? { toolConfig: mapped.toolConfig } : {}
@@ -3392,6 +3393,7 @@ async function generateGeminiWithFallback(ai, mapped, stream) {
   let lastError;
   for (let i = 0; i < candidates.length; i++) {
     const modelName = candidates[i];
+    const config = modelName.startsWith("gemini-4-") ? { ...baseConfig, thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } } : baseConfig;
     const maxAttempts = i === 0 ? 2 : 1;
     for (let attempt = 0; attempt < maxAttempts; attempt++) {
       try {
@@ -3495,6 +3497,180 @@ function resolveManifestRouterBaseUrl(headers) {
     return `${proto}://${effectiveHost}/api/llm/v1`;
   }
   return "/api/llm/v1";
+}
+
+// src/server/pubchemResolver.ts
+var PUBCHEM_MAX_ATOMS = 25;
+var PUBCHEM_TIMEOUT_MS = 1e4;
+var SAFE_QUERY_RE = /^[a-zA-Z0-9\s\-.,()[\]+:]+$/;
+var Z_TO_ELEMENT = new Map(ELEMENTS.map((el) => [el.z, el.symbol]));
+function readProp(props, label, preferredName) {
+  if (!Array.isArray(props)) return "";
+  if (preferredName) {
+    const exact = props.find((p) => p.urn?.label === label && p.urn?.name === preferredName && p.value?.sval);
+    if (exact?.value?.sval) return exact.value.sval;
+  }
+  const anyMatch = props.find((p) => p.urn?.label === label && p.value?.sval);
+  return anyMatch?.value?.sval || "";
+}
+function buildHillFormula(atomicNums) {
+  const counts = /* @__PURE__ */ new Map();
+  for (const z of atomicNums) {
+    const sym = Z_TO_ELEMENT.get(z);
+    if (!sym) continue;
+    counts.set(sym, (counts.get(sym) ?? 0) + 1);
+  }
+  const ordered = [];
+  if (counts.has("C")) ordered.push("C");
+  if (counts.has("C") && counts.has("H")) ordered.push("H");
+  for (const sym of Array.from(counts.keys()).sort()) {
+    if (sym === "C" || counts.has("C") && sym === "H") continue;
+    ordered.push(sym);
+  }
+  return ordered.map((sym) => `${sym}${counts.get(sym) > 1 ? counts.get(sym) : ""}`).join("");
+}
+function computeFormalCharge(compound) {
+  if (typeof compound.charge === "number" && Number.isInteger(compound.charge)) {
+    return compound.charge;
+  }
+  const atomCharges = compound.atoms?.charge;
+  if (!Array.isArray(atomCharges)) return 0;
+  let total = 0;
+  for (const item of atomCharges) {
+    if (typeof item?.value === "number" && Number.isFinite(item.value)) {
+      total += item.value;
+    }
+  }
+  return Math.trunc(total);
+}
+async function resolveMoleculeFromPubchem(rawQuery, fetchImpl = fetch, maxAtoms = PUBCHEM_MAX_ATOMS) {
+  const query = String(rawQuery || "").trim();
+  if (!query || query.length > 120 || !SAFE_QUERY_RE.test(query)) {
+    return {
+      ok: false,
+      status: 422,
+      error: "Invalid molecule query",
+      detail: "Provide a compound name or PubChem CID (letters, numbers, spaces, -, (), [], +, :)."
+    };
+  }
+  const cidMatch = query.match(/^(?:cid[:\s]*)?(\d{1,12})$/i);
+  const endpoint = cidMatch ? `https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/${cidMatch[1]}/record/JSON?record_type=3d` : `https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/name/${encodeURIComponent(query)}/record/JSON?record_type=3d`;
+  let resp;
+  try {
+    resp = await fetchImpl(endpoint, {
+      method: "GET",
+      headers: { Accept: "application/json" },
+      signal: AbortSignal.timeout(PUBCHEM_TIMEOUT_MS)
+    });
+  } catch (err) {
+    return {
+      ok: false,
+      status: 502,
+      error: "PubChem 3D service unreachable",
+      detail: err instanceof Error ? err.message : "Unable to reach PubChem PUG REST API."
+    };
+  }
+  if (resp.status === 404) {
+    return {
+      ok: false,
+      status: 422,
+      error: "3D structure unavailable in PubChem",
+      detail: `No 3D conformer was found in PubChem for "${query}". Paste Cartesian XYZ lines directly for custom/inorganic systems.`
+    };
+  }
+  if (!resp.ok) {
+    return {
+      ok: false,
+      status: 502,
+      error: "PubChem lookup failed",
+      detail: `PubChem returned HTTP ${resp.status} while looking up "${query}".`
+    };
+  }
+  let body;
+  try {
+    body = await resp.json();
+  } catch {
+    return {
+      ok: false,
+      status: 502,
+      error: "Invalid PubChem response",
+      detail: "PubChem returned malformed JSON."
+    };
+  }
+  const compound = body.PC_Compounds?.[0];
+  if (!compound) {
+    return {
+      ok: false,
+      status: 422,
+      error: "Empty PubChem record",
+      detail: `PubChem returned no compound record for "${query}".`
+    };
+  }
+  const cid = typeof compound.id?.id?.cid === "number" ? compound.id.id.cid : null;
+  const elements = compound.atoms?.element ?? [];
+  const formula = readProp(compound.props, "Molecular Formula") || buildHillFormula(elements) || query;
+  const iupacName = readProp(compound.props, "IUPAC Name", "Preferred") || query;
+  const conformer = compound.coords?.[0]?.conformers?.[0];
+  const xs = conformer?.x ?? [];
+  const ys = conformer?.y ?? [];
+  const zs = conformer?.z ?? [];
+  if (elements.length === 0 || xs.length !== elements.length || ys.length !== elements.length || zs.length !== elements.length) {
+    return {
+      ok: false,
+      status: 422,
+      error: "Incomplete 3D coordinates",
+      detail: `PubChem record for "${query}" lacks full 3D x/y/z coordinates.`,
+      cid,
+      formula
+    };
+  }
+  if (elements.length > maxAtoms) {
+    return {
+      ok: false,
+      status: 422,
+      error: "Molecule exceeds atom limit",
+      detail: `"${query}"${cid ? ` (PubChem CID ${cid}, ${formula})` : ""} has ${elements.length} atoms, exceeding the interactive ${maxAtoms}-atom limit.`,
+      cid,
+      formula,
+      atom_count: elements.length
+    };
+  }
+  const lines = [];
+  for (let i = 0; i < elements.length; i++) {
+    const symbol = Z_TO_ELEMENT.get(elements[i]);
+    const x = Number(xs[i]);
+    const y = Number(ys[i]);
+    const z = Number(zs[i]);
+    if (!symbol || !Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) {
+      return {
+        ok: false,
+        status: 422,
+        error: "Invalid atomic data in PubChem 3D conformer",
+        detail: `Encountered invalid atom Z=${String(elements[i])} or non-finite coordinates at index ${i + 1}.`
+      };
+    }
+    lines.push(`${symbol.padEnd(2)} ${x.toFixed(6).padStart(11)} ${y.toFixed(6).padStart(11)} ${z.toFixed(6).padStart(11)}`);
+  }
+  const rawCharge = computeFormalCharge(compound);
+  if (Math.abs(rawCharge) > 6) {
+    return {
+      ok: false,
+      status: 422,
+      error: "Charge exceeds supported range",
+      detail: `PubChem compound charge ${rawCharge} is outside supported -6..+6 range.`
+    };
+  }
+  return {
+    ok: true,
+    query,
+    name: iupacName,
+    cid,
+    formula,
+    atom_count: elements.length,
+    charge: rawCharge,
+    xyz: lines.join("\n"),
+    source: "PubChem PUG REST 3D"
+  };
 }
 
 // src/server/createApiApp.ts
@@ -3696,7 +3872,7 @@ function createApiApp() {
       },
       custom_geometry: {
         format: "XYZ Cartesian coordinates (Symbol x y z in Angstroms)",
-        max_atoms: 20,
+        max_atoms: 25,
         charge_range: [-6, 6],
         spin_2s_range: [0, 12]
       },
@@ -3993,6 +4169,25 @@ function createApiApp() {
     const parsed = parseMolden(text);
     res.json({ valid: true, parsed });
   });
+  app.get(
+    "/api/resolve-molecule",
+    rateLimit(60, 10 * 60 * 1e3, "Molecule lookup rate limit reached. Please wait a moment."),
+    async (req, res) => {
+      const rawQuery = typeof req.query.name === "string" ? req.query.name : typeof req.query.query === "string" ? req.query.query : "";
+      const resolved = await resolveMoleculeFromPubchem(rawQuery);
+      if (!resolved.ok) {
+        res.status(resolved.status).json({
+          error: resolved.error,
+          detail: resolved.detail,
+          ...resolved.cid !== void 0 ? { cid: resolved.cid } : {},
+          ...resolved.formula !== void 0 ? { formula: resolved.formula } : {},
+          ...resolved.atom_count !== void 0 ? { atom_count: resolved.atom_count } : {}
+        });
+        return;
+      }
+      res.json(resolved);
+    }
+  );
   app.get("/api/llm/v1/models", (_req, res) => {
     res.json({
       object: "list",

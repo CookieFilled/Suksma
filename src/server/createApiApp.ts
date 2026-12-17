@@ -41,6 +41,7 @@ import {
   generateGeminiWithFallback,
 } from './geminiProxy';
 import { resolveManifestRouterBaseUrl } from './manifestOrigin';
+import { resolveMoleculeFromPubchem } from './pubchemResolver';
 import type { CalculationOutput } from '../types/quantum';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -279,7 +280,7 @@ export function createApiApp(): express.Express {
           },
       custom_geometry: {
         format: 'XYZ Cartesian coordinates (Symbol x y z in Angstroms)',
-        max_atoms: 20,
+        max_atoms: 25,
         charge_range: [-6, 6],
         spin_2s_range: [0, 12],
       },
@@ -609,6 +610,30 @@ export function createApiApp(): express.Express {
     const parsed = parseMolden(text);
     res.json({ valid: true, parsed });
   });
+
+  app.get(
+    '/api/resolve-molecule',
+    rateLimit(60, 10 * 60 * 1000, 'Molecule lookup rate limit reached. Please wait a moment.'),
+    async (req, res) => {
+      const rawQuery = typeof req.query.name === 'string'
+        ? req.query.name
+        : typeof req.query.query === 'string'
+        ? req.query.query
+        : '';
+      const resolved = await resolveMoleculeFromPubchem(rawQuery);
+      if (!resolved.ok) {
+        res.status(resolved.status).json({
+          error: resolved.error,
+          detail: resolved.detail,
+          ...(resolved.cid !== undefined ? { cid: resolved.cid } : {}),
+          ...(resolved.formula !== undefined ? { formula: resolved.formula } : {}),
+          ...(resolved.atom_count !== undefined ? { atom_count: resolved.atom_count } : {}),
+        });
+        return;
+      }
+      res.json(resolved);
+    }
+  );
 
   // --- Publisher-Funded Same-Origin Google Gemini LLM Proxy (/api/llm/v1) ---
 

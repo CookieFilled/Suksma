@@ -249,9 +249,9 @@ export function parseRawXyzLines(xyzText: string): AtomSpec[] {
     }
   }
 
-  if (dataLines.length > 20) {
+  if (dataLines.length > 25) {
     throw new Error(
-      `Geometry contains ${dataLines.length} atoms (max 20 atoms per calculation for interactive SCF bounds).`
+      `Geometry contains ${dataLines.length} atoms (max 25 atoms per calculation for interactive SCF bounds).`
     );
   }
 
@@ -309,7 +309,7 @@ export function resolveSystemSpec(req: Omit<CalculationRequest, 'method' | 'basi
 
   if (UNSUPPORTED_NAMED_SYSTEMS.has(idLower) && !req.xyz) {
     throw new Error(
-      `Unsupported complex system "${id}". Provide explicit 3D XYZ coordinates (up to 20 atoms), select any of the 118 periodic table elements, or use a benchmark molecule.`
+      `Unsupported complex system "${id}". Provide explicit 3D XYZ coordinates (up to 25 atoms), use PubChem 3D lookup, select any of the 118 periodic table elements, or use a benchmark molecule.`
     );
   }
 

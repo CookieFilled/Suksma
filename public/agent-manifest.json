@@ -5,15 +5,15 @@
       "name": "quantum_chem",
       "front_man": "quantum_coordinator",
       "hocon": "./quantum_chem.network.json",
-      "description": "Deterministic quantum chemistry workbench (RHF/UHF/B3LYP) for all 118 elements (H..Og) and custom XYZ geometries with Molden round-trip validation.",
+      "description": "Deterministic quantum chemistry workbench (HF, B3LYP, PBE, PBE0) across all 118 elements (H..Og), PubChem 3D compounds, and custom XYZ geometries with Molden round-trip validation.",
       "tags": [
         "agentified-website",
         "quantum-chemistry",
         "scientific-computing"
       ],
       "sample_queries": [
-        "Calculate the HOMO-LUMO gap and dipole moment of water at HF/STO-3G",
-        "Solve open-shell Iron (Fe) at HF/STO-3G",
+        "Calculate glycine at B3LYP/6-31G* using PubChem 3D",
+        "Verify Gold (Au) on PySCF at B3LYP/def2-SVP",
         "Run the full 5-molecule benchmark across both methods",
         "Calculate the energy of aspirin at CCSD(T)"
       ]
@@ -76,6 +76,7 @@
       "get_supported_molecules",
       "get_supported_methods",
       "get_workbench_state",
+      "resolve_molecule_geometry",
       "run_calculation",
       "benchmark_molecules",
       "get_quantum_capabilities"

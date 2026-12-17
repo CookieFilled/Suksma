@@ -42,8 +42,8 @@ declare global {
 }
 
 const SAMPLE_PROMPTS = [
-  'Calculate water at HF/STO-3G and verify dipole',
-  'Solve open-shell Iron (Fe) at HF/STO-3G',
+  'Solve glycine via PubChem 3D at B3LYP/6-31G*',
+  'Verify Gold (Au) on PySCF at B3LYP/def2-SVP',
   'Run the full 5-molecule benchmark',
   'Calculate aspirin at CCSD(T)',
 ];
@@ -190,6 +190,30 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
 
         setBootedOk(true);
         setStatusText('nsDeploy ready · Gemini 4 Hydrogen proxy (BYOK optional)');
+
+        void fetch('/api/health')
+          .then((r) => (r.ok ? r.json() : null))
+          .then((health) => {
+            if (cancelled || !health) return;
+            const solverLabel =
+              health.engine === 'pyscf' && health.pyscf?.version
+                ? `PySCF ${health.pyscf.version}`
+                : 'Built-in TS Solver';
+            if (health.gemini_proxy_ready) {
+              if (firstMsg) {
+                firstMsg.textContent = `Site-funded Google Gemini router active (${solverLabel} ready). Ask me to solve any of the 118 elements, PubChem 3D molecules (like glycine or aspirin), custom XYZ, or benchmarks.`;
+              }
+              setStatusText(`nsDeploy ready · ${solverLabel} · Gemini 4 Hydrogen (BYOK optional)`);
+            } else {
+              if (firstMsg) {
+                firstMsg.textContent = `Open BYOK settings (⚙ AI model settings) to connect a key, or solve interactively with ${solverLabel}.`;
+              }
+              setStatusText(`nsDeploy ready · ${solverLabel} · BYOK mode`);
+            }
+          })
+          .catch(() => {
+            /* keep default ready status if /api/health probe fails */
+          });
       } catch (err) {
         if (!cancelled) {
           setStatusText(

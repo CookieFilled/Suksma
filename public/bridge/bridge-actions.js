@@ -54,7 +54,7 @@ export function registerActions(actions) {
   actions.register({
     name: 'get_supported_methods',
     description:
-      'Read the supported quantum chemistry methods (HF/sto-3g, B3LYP/6-31g*) and validation checks.',
+      'Read the supported quantum chemistry methods (HF, B3LYP, PBE, PBE0), basis sets (sto-3g through cc-pvdz / def2-tzvp), and validation checks.',
     effect: 'read',
     availability: 'bridge',
     callerOrigins: EVERY_SITE,
