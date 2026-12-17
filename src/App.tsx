@@ -427,7 +427,7 @@ export default function App() {
                 className="text-2xl sm:text-[32px] font-display font-semibold tracking-[-0.015em] leading-tight text-[#1d1d1f] dark:text-[#f5f5f7] text-balance"
               />
               <p className="text-sm text-[#5f6368] dark:text-[#98989d] mt-1.5 leading-relaxed">
-                Deterministic Gaussian-basis Hartree-Fock and hybrid B3LYP solver across all 118 elements, open-shell spin multiplicities, and Molden validation.
+                Deterministic ab-initio SCF/DFT (HF, B3LYP, PBE, PBE0) across all 118 elements, PubChem 3D compounds, spin multiplicities, and Molden validation.
               </p>
             </div>
 

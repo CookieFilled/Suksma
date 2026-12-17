@@ -2706,12 +2706,13 @@ function validateCalculation(spec, converged, dipoleDebye, internal, moldenText,
 var calcCache = /* @__PURE__ */ new Map();
 function runSingleCalculation(reqOrId, methodArg, basisArg) {
   const req = typeof reqOrId === "string" ? { molecule: reqOrId, method: methodArg || "B3LYP", basis: basisArg || "6-31g*" } : reqOrId;
-  const { spec, rawResult, internal, elapsedSeconds } = runScfSolver(req);
+  const spec = resolveSystemSpec(req);
   const key = `${spec.cacheKey}:${req.method}:${req.basis}`;
   const cached = calcCache.get(key);
   if (cached) {
     return cached;
   }
+  const { rawResult, internal, elapsedSeconds } = runScfSolver(req);
   const moldenText = serializeMolden(internal);
   const validation = validateCalculation(
     spec,
@@ -3117,11 +3118,11 @@ import {
   GoogleGenAI,
   ThinkingLevel
 } from "@google/genai";
-var DEFAULT_GEMINI_MODEL = "gemini-4-hydrogen";
-var FALLBACK_GEMINI_MODEL = "gemini-3.5-flash-lite";
+var DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
+var FALLBACK_GEMINI_MODEL = "gemini-4-hydrogen";
 var ALLOWED_GEMINI_MODELS = /* @__PURE__ */ new Set([
-  "gemini-4-hydrogen",
-  "gemini-3.5-flash-lite"
+  "gemini-3.5-flash-lite",
+  "gemini-4-hydrogen"
 ]);
 function extractTextContent(content) {
   if (typeof content === "string") return content;
@@ -3378,8 +3379,10 @@ function sleep(ms) {
 }
 function getCandidateModels(primaryModel) {
   const candidates = [primaryModel];
-  if (primaryModel !== FALLBACK_GEMINI_MODEL) {
-    candidates.push(FALLBACK_GEMINI_MODEL);
+  for (const model of [DEFAULT_GEMINI_MODEL, FALLBACK_GEMINI_MODEL]) {
+    if (!candidates.includes(model)) {
+      candidates.push(model);
+    }
   }
   return candidates;
 }
@@ -3394,7 +3397,7 @@ async function generateGeminiWithFallback(ai, mapped, stream) {
   for (let i = 0; i < candidates.length; i++) {
     const modelName = candidates[i];
     const config = modelName.startsWith("gemini-4-") ? { ...baseConfig, thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } } : baseConfig;
-    const maxAttempts = i === 0 ? 2 : 1;
+    const maxAttempts = candidates.length > 1 ? 1 : 2;
     for (let attempt = 0; attempt < maxAttempts; attempt++) {
       try {
         if (stream) {

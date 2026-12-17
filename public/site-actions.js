@@ -16,10 +16,34 @@ async function postJson(url, payload) {
     return {
       ok: false,
       status: resp.status,
+      error: data.error || '',
       reason: data.detail || data.error || `HTTP ${resp.status}`,
     };
   }
   return data;
+}
+
+async function resolvePubchemByName(query) {
+  const resp = await fetch(`/api/resolve-molecule?name=${encodeURIComponent(query)}`);
+  const data = await resp.json().catch(() => ({}));
+  if (!resp.ok) {
+    return {
+      ok: false,
+      status: resp.status,
+      reason: data.detail || data.error || `HTTP ${resp.status}`,
+    };
+  }
+  return {
+    ok: true,
+    query: data.query,
+    name: data.name,
+    cid: data.cid,
+    formula: data.formula,
+    atom_count: data.atom_count,
+    charge: data.charge,
+    xyz: data.xyz,
+    source: data.source,
+  };
 }
 
 export function registerActions(actions) {
@@ -93,26 +117,7 @@ export function registerActions(actions) {
     },
     execute: async (args) => {
       const query = String(args?.name || '').trim();
-      const resp = await fetch(`/api/resolve-molecule?name=${encodeURIComponent(query)}`);
-      const data = await resp.json().catch(() => ({}));
-      if (!resp.ok) {
-        return {
-          ok: false,
-          status: resp.status,
-          reason: data.detail || data.error || `HTTP ${resp.status}`,
-        };
-      }
-      return {
-        ok: true,
-        query: data.query,
-        name: data.name,
-        cid: data.cid,
-        formula: data.formula,
-        atom_count: data.atom_count,
-        charge: data.charge,
-        xyz: data.xyz,
-        source: data.source,
-      };
+      return await resolvePubchemByName(query);
     },
   });
 
@@ -141,7 +146,7 @@ export function registerActions(actions) {
   actions.register({
     name: 'run_calculation',
     description:
-      'Run a deterministic ab-initio SCF/DFT calculation on PySCF or the built-in solver for any element (H..Og, Z=1..118), curated preset, or Cartesian XYZ geometry (up to 25 atoms, including coordinates returned by resolve_molecule_geometry), and update the workbench.',
+      'Run a deterministic ab-initio SCF/DFT calculation on PySCF or the built-in solver for any element (H..Og, Z=1..118), curated preset, PubChem 3D compound name (e.g. glycine, aspirin, ethanol — auto-resolved without passing xyz), or custom Cartesian XYZ geometry, and update the workbench.',
     effect: 'write',
     inputSchema: {
       type: 'object',
@@ -151,7 +156,7 @@ export function registerActions(actions) {
         molecule: {
           type: 'string',
           description:
-            'Preset molecule id (water, methane, ethylene, formaldehyde, benzene, ammonia, co2), periodic element symbol or name (e.g. H, Fe, Au, Og, Iron), diatomic/hydride (e.g. N2, HCl), or compound name when xyz from resolve_molecule_geometry is supplied.',
+            'Preset molecule id (water, methane, ethylene, formaldehyde, benzene, ammonia, co2), periodic element symbol/name (H, Fe, Au, Og), diatomic/hydride (N2, HCl), or named PubChem compound (e.g. glycine, aspirin, ethanol, acetone — auto-resolved if xyz is omitted).',
         },
         xyz: {
           type: 'string',
@@ -182,7 +187,31 @@ export function registerActions(actions) {
       },
     },
     execute: async (args) => {
-      const result = await postJson('/api/calculate', args);
+      let calcArgs = args;
+      let pubchemMeta = null;
+      let result = await postJson('/api/calculate', calcArgs);
+      if (
+        result.ok === false &&
+        result.error === 'Unsupported or invalid chemical system' &&
+        !args?.xyz &&
+        args?.molecule
+      ) {
+        const resolved = await resolvePubchemByName(args.molecule);
+        if (!resolved.ok) {
+          return resolved;
+        }
+        pubchemMeta = {
+          pubchem_cid: resolved.cid,
+          pubchem_formula: resolved.formula,
+          pubchem_source: resolved.source,
+        };
+        calcArgs = {
+          ...args,
+          xyz: resolved.xyz,
+          charge: args.charge !== undefined ? args.charge : resolved.charge,
+        };
+        result = await postJson('/api/calculate', calcArgs);
+      }
       if (result.ok === false) {
         return result;
       }
@@ -196,6 +225,7 @@ export function registerActions(actions) {
         point_group: result.point_group,
         engine: result.engine,
         engine_mode: result.engine_mode,
+        ...(pubchemMeta || {}),
         method: result.method,
         spin_treatment: result.spin_treatment,
         basis: result.basis,

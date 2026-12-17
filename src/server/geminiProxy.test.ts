@@ -142,4 +142,8 @@ test('formatOpenAISseChunk emits standard OpenAI data frame and candidate list i
     'gemini-4-hydrogen',
     'gemini-3.5-flash-lite',
   ]);
+  assert.deepEqual(getCandidateModels('gemini-3.5-flash-lite'), [
+    'gemini-3.5-flash-lite',
+    'gemini-4-hydrogen',
+  ]);
 });

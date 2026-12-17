@@ -189,7 +189,7 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
         }
 
         setBootedOk(true);
-        setStatusText('nsDeploy ready · Gemini 4 Hydrogen proxy (BYOK optional)');
+        setStatusText('nsDeploy ready · Gemini 3.5 Flash-Lite proxy (BYOK optional)');
 
         void fetch('/api/health')
           .then((r) => (r.ok ? r.json() : null))
@@ -199,11 +199,15 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
               health.engine === 'pyscf' && health.pyscf?.version
                 ? `PySCF ${health.pyscf.version}`
                 : 'Built-in TS Solver';
+            const modelLabel =
+              typeof health.default_model === 'string' && health.default_model
+                ? health.default_model
+                : 'gemini-3.5-flash-lite';
             if (health.gemini_proxy_ready) {
               if (firstMsg) {
                 firstMsg.textContent = `Site-funded Google Gemini router active (${solverLabel} ready). Ask me to solve any of the 118 elements, PubChem 3D molecules (like glycine or aspirin), custom XYZ, or benchmarks.`;
               }
-              setStatusText(`nsDeploy ready · ${solverLabel} · Gemini 4 Hydrogen (BYOK optional)`);
+              setStatusText(`nsDeploy ready · ${solverLabel} · ${modelLabel} (BYOK optional)`);
             } else {
               if (firstMsg) {
                 firstMsg.textContent = `Open BYOK settings (⚙ AI model settings) to connect a key, or solve interactively with ${solverLabel}.`;

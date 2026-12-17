@@ -9,12 +9,12 @@ import {
   type ToolConfig,
 } from '@google/genai';
 
-export const DEFAULT_GEMINI_MODEL = 'gemini-4-hydrogen';
-export const FALLBACK_GEMINI_MODEL = 'gemini-3.5-flash-lite';
+export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
+export const FALLBACK_GEMINI_MODEL = 'gemini-4-hydrogen';
 
 export const ALLOWED_GEMINI_MODELS = new Set<string>([
-  'gemini-4-hydrogen',
   'gemini-3.5-flash-lite',
+  'gemini-4-hydrogen',
 ]);
 
 export interface OpenAIToolCall {
@@ -378,8 +378,10 @@ function sleep(ms: number): Promise<void> {
 
 export function getCandidateModels(primaryModel: string): string[] {
   const candidates = [primaryModel];
-  if (primaryModel !== FALLBACK_GEMINI_MODEL) {
-    candidates.push(FALLBACK_GEMINI_MODEL);
+  for (const model of [DEFAULT_GEMINI_MODEL, FALLBACK_GEMINI_MODEL]) {
+    if (!candidates.includes(model)) {
+      candidates.push(model);
+    }
   }
   return candidates;
 }
@@ -414,7 +416,7 @@ export async function generateGeminiWithFallback(
     const config = modelName.startsWith('gemini-4-')
       ? { ...baseConfig, thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
       : baseConfig;
-    const maxAttempts = i === 0 ? 2 : 1;
+    const maxAttempts = candidates.length > 1 ? 1 : 2;
 
     for (let attempt = 0; attempt < maxAttempts; attempt++) {
       try {

@@ -5,7 +5,7 @@ import {
   type InternalScfData,
 } from './scf';
 import type { BasisId, CalculationRequest, MethodId, ValidationResult } from '../types/quantum';
-import type { ResolvedSystemSpec } from './constants';
+import { resolveSystemSpec, type ResolvedSystemSpec } from './constants';
 
 const WARN_DEVIATION_D = 0.5;
 
@@ -121,12 +121,14 @@ export function runSingleCalculation(
       ? { molecule: reqOrId, method: methodArg || 'B3LYP', basis: basisArg || '6-31g*' }
       : reqOrId;
 
-  const { spec, rawResult, internal, elapsedSeconds } = runScfSolver(req);
+  const spec = resolveSystemSpec(req);
   const key = `${spec.cacheKey}:${req.method}:${req.basis}`;
   const cached = calcCache.get(key);
   if (cached) {
     return cached;
   }
+
+  const { rawResult, internal, elapsedSeconds } = runScfSolver(req);
 
   const moldenText = serializeMolden(internal);
   const validation = validateCalculation(
