@@ -80,6 +80,15 @@ const XYZ_TEMPLATES: Array<{ label: string; name: string; xyz: string }> = [
   },
 ];
 
+async function readApiPayload(resp: Response): Promise<{ data?: any; textError?: string }> {
+  const raw = await resp.text();
+  try {
+    return { data: JSON.parse(raw) };
+  } catch {
+    return { textError: raw.trim() || `HTTP ${resp.status}` };
+  }
+}
+
 export default function App() {
   const [darkMode, setDarkMode] = useState<boolean>(() => {
     if (typeof document !== 'undefined') {
@@ -166,12 +175,17 @@ export default function App() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
-      const data = await resp.json();
-      if (!resp.ok) {
-        setCalcError(data.detail || data.error || `HTTP ${resp.status}`);
+      const parsed = await readApiPayload(resp);
+      if (!resp.ok || !parsed.data) {
+        setCalcError(
+          parsed.data?.detail ||
+            parsed.data?.error ||
+            parsed.textError ||
+            `HTTP ${resp.status}`
+        );
         return;
       }
-      setCalculation(data);
+      setCalculation(parsed.data);
     } catch (err) {
       setCalcError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -194,12 +208,17 @@ export default function App() {
           ],
         }),
       });
-      const data = await resp.json();
-      if (!resp.ok) {
-        setCalcError(data.detail || data.error || `HTTP ${resp.status}`);
+      const parsed = await readApiPayload(resp);
+      if (!resp.ok || !parsed.data) {
+        setCalcError(
+          parsed.data?.detail ||
+            parsed.data?.error ||
+            parsed.textError ||
+            `HTTP ${resp.status}`
+        );
         return;
       }
-      setBenchmark(data);
+      setBenchmark(parsed.data);
       setWorkspaceTab('benchmarks');
     } catch (err) {
       setCalcError(err instanceof Error ? err.message : String(err));
