@@ -14,6 +14,7 @@ from __future__ import annotations
 import asyncio
 from collections import OrderedDict
 import hmac
+import inspect
 import io
 import math
 import os
@@ -21,6 +22,25 @@ import re
 import threading
 import time
 from typing import Any, Optional
+
+# Disable Gradio Node SSR before importing gradio so its SSR server does not claim port 7860 ahead of Uvicorn.
+os.environ["GRADIO_SSR_MODE"] = "false"
+
+try:
+    import spaces  # Must be imported before Gradio/FastAPI on Hugging Face ZeroGPU Spaces
+except ImportError:
+    class _SpacesFallback:
+        @staticmethod
+        def GPU(fn: Any = None, **_kwargs: Any) -> Any:
+            return fn if fn is not None else (lambda inner: inner)
+
+    spaces = _SpacesFallback()  # type: ignore[assignment]
+
+
+@spaces.GPU
+def _zero_gpu_startup_hook() -> None:
+    """Satisfies Hugging Face ZeroGPU startup validation; PySCF routes execute on CPU."""
+    return None
 
 from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
@@ -156,22 +176,6 @@ SYMBOL_TO_Z = {sym.lower(): idx + 1 for idx, sym in enumerate(ELEMENT_SYMBOLS)}
 Z_TO_SYMBOL = {idx + 1: sym for idx, sym in enumerate(ELEMENT_SYMBOLS)}
 
 app = FastAPI(title="Sūkṣma PySCF Engine", version="1.0.0", docs_url=None, redoc_url=None)
-
-try:
-    import spaces  # Pre-installed automatically inside Hugging Face ZeroGPU Spaces
-except ImportError:
-    class _SpacesFallback:
-        @staticmethod
-        def GPU(fn: Any = None, **_kwargs: Any) -> Any:
-            return fn if fn is not None else (lambda inner: inner)
-
-    spaces = _SpacesFallback()  # type: ignore[assignment]
-
-
-@spaces.GPU
-def _zero_gpu_startup_hook() -> None:
-    """Satisfies Hugging Face ZeroGPU startup validation; PySCF routes execute on CPU."""
-    return None
 
 _cache_lock = threading.Lock()
 _result_cache: OrderedDict[str, dict[str, Any]] = OrderedDict()
@@ -713,7 +717,11 @@ def _mount_gradio_if_available(fastapi_app: FastAPI) -> FastAPI:
         )
         health_btn.click(fn=_gradio_health, inputs=[], outputs=output_json)
 
-    return gr.mount_gradio_app(fastapi_app, demo, path="/")
+    demo.queue()
+    mount_kwargs: dict[str, Any] = {"path": "/"}
+    if "ssr_mode" in inspect.signature(gr.mount_gradio_app).parameters:
+        mount_kwargs["ssr_mode"] = False
+    return gr.mount_gradio_app(fastapi_app, demo, **mount_kwargs)
 
 
 app = _mount_gradio_if_available(app)
