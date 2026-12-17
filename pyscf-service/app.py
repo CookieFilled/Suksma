@@ -5,8 +5,8 @@ Runs real libcint / libxc Gaussian-basis Hartree-Fock (RHF/UHF) and
 Kohn-Sham DFT (RKS/UKS for B3LYP, PBE, PBE0) calculations in memory,
 returning the exact CalculationOutput JSON contract consumed by server.ts.
 
-Deploy alongside the Node.js web service (recommended: Railway private network)
-and set PYSCF_SERVICE_URL (and optionally PYSCF_SERVICE_TOKEN) on the web app.
+Deploy on Hugging Face Spaces (Gradio SDK, CPU Basic Free, port 7860) or any
+Python host, and set PYSCF_SERVICE_URL (plus optional PYSCF_SERVICE_TOKEN).
 """
 
 from __future__ import annotations
@@ -633,3 +633,77 @@ async def benchmark(payload: BenchmarkPayload) -> dict[str, Any]:
             "total_time_seconds": elapsed,
         },
     }
+
+
+def _gradio_health() -> dict[str, Any]:
+    return health()
+
+
+def _gradio_quick_calculate(molecule: str, method: str, basis: str) -> dict[str, Any]:
+    payload = CalculatePayload(
+        molecule=molecule or "water",
+        method=method or "B3LYP",
+        basis=basis or "6-31g*",
+    )
+    try:
+        return run_pyscf_sync(payload)
+    except HTTPException as exc:
+        return {
+            "status": "rejected",
+            "http_status": exc.status_code,
+            "detail": exc.detail,
+        }
+
+
+def _mount_gradio_if_available(fastapi_app: FastAPI) -> FastAPI:
+    """Mount a Gradio inspection UI on `/` for Hugging Face Spaces while keeping REST routes live."""
+    try:
+        import gradio as gr
+    except ImportError:
+        return fastapi_app
+
+    with gr.Blocks(title="सूक्ष्म · Sūkṣma — PySCF Compute Engine") as demo:
+        gr.Markdown(
+            "# सूक्ष्म · Sūkṣma — PySCF Compute Engine\n"
+            "Genuine Gaussian-basis ab-initio Hartree-Fock & DFT microservice (`libcint` / `libxc`).\n\n"
+            "- **JSON Endpoints:** `GET /health`, `POST /calculate`, `POST /benchmark`\n"
+            "- **Methods:** `HF`, `B3LYP`, `PBE`, `PBE0`\n"
+            "- **Basis Sets:** `sto-3g`, `3-21g`, `6-31g*`, `def2-svp`, `def2-tzvp`, `cc-pvdz` (with Stuttgart-Dresden ECPs for Z=37..86)"
+        )
+        with gr.Row():
+            mol_input = gr.Dropdown(
+                choices=[*PRESET_MOLECULES.keys(), "Ag", "Au"],
+                value="water",
+                label="Preset Molecule or Element",
+            )
+            method_input = gr.Dropdown(
+                choices=list(ALLOWED_METHODS),
+                value="B3LYP",
+                label="Method",
+            )
+            basis_input = gr.Dropdown(
+                choices=list(ALLOWED_BASES),
+                value="6-31g*",
+                label="Basis Set",
+            )
+        with gr.Row():
+            run_btn = gr.Button("Run Quick PySCF SCF")
+            health_btn = gr.Button("Check Engine /health")
+        output_json = gr.JSON(label="PySCF Engine Output")
+        run_btn.click(
+            fn=_gradio_quick_calculate,
+            inputs=[mol_input, method_input, basis_input],
+            outputs=output_json,
+        )
+        health_btn.click(fn=_gradio_health, inputs=[], outputs=output_json)
+
+    return gr.mount_gradio_app(fastapi_app, demo, path="/")
+
+
+app = _mount_gradio_if_available(app)
+
+if __name__ == "__main__":
+    import uvicorn
+
+    port = int(os.environ.get("PORT", os.environ.get("GRADIO_SERVER_PORT", "7860")))
+    uvicorn.run(app, host="0.0.0.0", port=port)

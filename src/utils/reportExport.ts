@@ -1,4 +1,5 @@
 import type { CalculationOutput } from '../types/quantum';
+import { formatBenchmarkCsv } from '../quantum/benchmark';
 
 function csvCell(val: unknown): string {
   const str = String(val ?? '');
@@ -487,4 +488,23 @@ export function downloadMoleculePdf(calc: CalculationOutput): void {
   const blob = new Blob([pdfCopy.buffer], { type: 'application/pdf' });
   const filename = `${sanitizeFilename(calc.molecule)}_${calc.method.toLowerCase()}_${sanitizeFilename(calc.basis)}_report.pdf`;
   triggerBlobDownload(blob, filename);
+}
+
+/**
+ * Exports the currently displayed benchmark matrix as CSV directly from client state.
+ */
+export function downloadBenchmarkCsv(results: CalculationOutput[]): void {
+  const csv = formatBenchmarkCsv(results);
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+  triggerBlobDownload(blob, 'quantum_chem_benchmark.csv');
+}
+
+/**
+ * Exports the currently displayed benchmark matrix as JSON directly from client state.
+ */
+export function downloadBenchmarkJson(results: CalculationOutput[]): void {
+  const blob = new Blob([JSON.stringify(results, null, 2)], {
+    type: 'application/json;charset=utf-8',
+  });
+  triggerBlobDownload(blob, 'quantum_chem_benchmark.json');
 }

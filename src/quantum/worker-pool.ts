@@ -1,4 +1,5 @@
 import { Worker } from 'node:worker_threads';
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { resolveSystemSpec, type BasisId, type MethodId } from './constants';
@@ -13,26 +14,49 @@ const inflightCalcs = new Map<string, Promise<CalculationOutput>>();
 let latestBenchmark: CalculationOutput[] = [];
 
 function spawnCalcWorker(req: CalculationRequest): Promise<CalculationOutput> {
+  const workerPath = path.join(__dirname, 'calc-worker.ts');
+  // Bundled serverless runtimes (e.g. Vercel) cannot spawn TS files via `--import tsx`; compute in-process instead.
+  if (process.env.VERCEL || !fs.existsSync(workerPath)) {
+    return Promise.resolve().then(() => runSingleCalculation(req));
+  }
+
   return new Promise((resolve, reject) => {
-    const workerPath = path.join(__dirname, 'calc-worker.ts');
-    const worker = new Worker(workerPath, {
-      workerData: req,
-      execArgv: process.execArgv.length ? process.execArgv : ['--import', 'tsx'],
-    });
-    worker.on('message', (msg: { ok: boolean; result?: CalculationOutput; error?: string }) => {
-      if (msg.ok && msg.result) {
-        resolve(msg.result);
-      } else {
-        reject(new Error(msg.error || 'Worker calculation failed'));
-      }
-    });
-    worker.on('error', (err) => {
+    let settled = false;
+    const runInProcessFallback = (triggerErr?: Error) => {
+      if (settled) return;
+      settled = true;
       try {
         resolve(runSingleCalculation(req));
       } catch (syncErr) {
-        reject(syncErr instanceof Error ? syncErr : err);
+        reject(syncErr instanceof Error ? syncErr : triggerErr || new Error('Calculation failed'));
       }
-    });
+    };
+
+    try {
+      const worker = new Worker(workerPath, {
+        workerData: req,
+        execArgv: process.execArgv.length ? process.execArgv : ['--import', 'tsx'],
+      });
+      worker.on('message', (msg: { ok: boolean; result?: CalculationOutput; error?: string }) => {
+        if (settled) return;
+        settled = true;
+        if (msg.ok && msg.result) {
+          resolve(msg.result);
+        } else {
+          reject(new Error(msg.error || 'Worker calculation failed'));
+        }
+      });
+      worker.on('error', (err) => {
+        runInProcessFallback(err instanceof Error ? err : undefined);
+      });
+      worker.on('exit', (code) => {
+        if (!settled && code !== 0) {
+          runInProcessFallback(new Error(`Worker exited with code ${code}`));
+        }
+      });
+    } catch (err) {
+      runInProcessFallback(err instanceof Error ? err : undefined);
+    }
   });
 }
 

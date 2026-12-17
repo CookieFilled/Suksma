@@ -54,6 +54,57 @@ const PYSCF_BASES_SET = new Set<string>(PYSCF_SUPPORTED_BASES);
 const MAX_XYZ_LENGTH = 4096;
 let lastPyscfBenchmarkResults: CalculationOutput[] = [];
 
+const ELEMENT_Z_MAP = new Map<string, number>(
+  ELEMENTS.map((el) => [el.symbol.toLowerCase(), el.z])
+);
+
+function getMaxAtomicNumber(spec: ReturnType<typeof resolveSystemSpec>): number {
+  let maxZ = 0;
+  for (const atom of spec.atoms) {
+    const z = ELEMENT_Z_MAP.get(atom.element.toLowerCase()) ?? 0;
+    if (z > maxZ) maxZ = z;
+  }
+  return maxZ;
+}
+
+function shouldUseBuiltinForHeavyBasis(
+  spec: ReturnType<typeof resolveSystemSpec>,
+  method: string,
+  basis: string,
+  allowFallback: boolean
+): boolean {
+  if (!allowFallback) return false;
+  if (!ALLOWED_METHODS.has(method) || !ALLOWED_BASES.has(basis)) return false;
+  // PySCF only ships all-electron STO-3G / 6-31G* up to Kr (Z=36); Z>36 uses built-in scalar ECP on these bases.
+  return getMaxAtomicNumber(spec) > 36;
+}
+
+function loadAgentManifestTemplate(): Record<string, unknown> {
+  const candidates = [
+    path.join(__dirname, 'public', 'agent-manifest.json'),
+    path.join(process.cwd(), 'public', 'agent-manifest.json'),
+    path.join(__dirname, '..', 'public', 'agent-manifest.json'),
+  ];
+  for (const filePath of candidates) {
+    try {
+      if (fs.existsSync(filePath)) {
+        return JSON.parse(fs.readFileSync(filePath, 'utf8')) as Record<string, unknown>;
+      }
+    } catch {
+      // Try next location if unreadable
+    }
+  }
+  return {
+    version: 1,
+    brand: 'सूक्ष्म · Sūkṣma Assistant',
+    llm_router: {
+      base_url: '/api/llm/v1',
+      publisher_funded: true,
+      mock: false,
+    },
+  };
+}
+
 function toPyscfPayload(
   spec: ReturnType<typeof resolveSystemSpec>,
   method: string,
@@ -99,12 +150,12 @@ function rateLimit(maxRequests: number, windowMs: number, message: string) {
   };
 }
 
-async function startServer() {
+export function createApiApp(): express.Express {
   const app = express();
   app.set('trust proxy', 1);
   app.use(express.json({ limit: '256kb' }));
 
-  // Open Agentic Web MVP Profile 0.3 static artifact headers (CORS & Worker CSP)
+  // Open Agentic Web MVP Profile 0.3 static artifact headers (CORS, Bridge framing & Worker CSP)
   const PUBLIC_AGENTIC_FILES = new Set([
     '/agent-manifest.json',
     '/quantum_chem.network.json',
@@ -114,13 +165,26 @@ async function startServer() {
     '/.well-known/nsdeploy.json',
     '/.well-known/nsdeploy-agent.json',
     '/.well-known/agent-card.json',
+    '/site-actions.js',
+    '/bridge/agent-manifest.json',
+    '/bridge/action-bridge.html',
+    '/bridge/bridge-actions.js',
   ]);
 
   app.use((req, res, next) => {
     if (PUBLIC_AGENTIC_FILES.has(req.path)) {
       res.setHeader('Access-Control-Allow-Origin', '*');
-      res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
+      res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS');
       res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+      if (req.method === 'OPTIONS') {
+        res.status(204).end();
+        return;
+      }
+    }
+    if (req.path.startsWith('/api/')) {
+      res.setHeader('Access-Control-Allow-Origin', '*');
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
       if (req.method === 'OPTIONS') {
         res.status(204).end();
         return;
@@ -134,14 +198,13 @@ async function startServer() {
     }
     if (req.path.startsWith('/bridge/')) {
       res.removeHeader('X-Frame-Options');
+      res.setHeader('Content-Security-Policy', 'frame-ancestors *');
     }
     next();
   });
 
   // Dynamic origin-aware agent-manifest.json so publisher-funded base_url matches live host
-  const manifestRaw = JSON.parse(
-    fs.readFileSync(path.join(__dirname, 'public', 'agent-manifest.json'), 'utf8')
-  );
+  const manifestRaw = loadAgentManifestTemplate();
   app.get('/agent-manifest.json', (req, res) => {
     const resolvedBaseUrl = resolveManifestRouterBaseUrl({
       forwardedHost: req.get('x-forwarded-host'),
@@ -152,10 +215,14 @@ async function startServer() {
       referer: req.get('referer'),
       secFetchSite: req.get('sec-fetch-site'),
     });
+    const baseRouter =
+      manifestRaw.llm_router && typeof manifestRaw.llm_router === 'object'
+        ? (manifestRaw.llm_router as Record<string, unknown>)
+        : {};
     const dynamicManifest = {
       ...manifestRaw,
       llm_router: {
-        ...manifestRaw.llm_router,
+        ...baseRouter,
         base_url: resolvedBaseUrl,
       },
     };
@@ -340,23 +407,31 @@ async function startServer() {
       }
 
       if (pyscfConfig.baseUrl) {
-        const pyscfRes = await requestPyscfCalculation(
-          toPyscfPayload(resolvedSpec, method, basis),
-          pyscfConfig
+        const useBuiltinHeavy = shouldUseBuiltinForHeavyBasis(
+          resolvedSpec,
+          method,
+          basis,
+          pyscfConfig.allowFallback
         );
-        if (pyscfRes.ok) {
-          res.json(pyscfRes.data);
-          return;
-        }
-        const builtinCompatible = ALLOWED_METHODS.has(method) && ALLOWED_BASES.has(basis);
-        if (!pyscfRes.fallbackAllowed || !builtinCompatible) {
-          res.status(pyscfRes.status).json({
-            error: pyscfRes.error,
-            detail: builtinCompatible
-              ? pyscfRes.detail
-              : `${pyscfRes.detail} (${method}/${basis} requires the connected PySCF service.)`,
-          });
-          return;
+        if (!useBuiltinHeavy) {
+          const pyscfRes = await requestPyscfCalculation(
+            toPyscfPayload(resolvedSpec, method, basis),
+            pyscfConfig
+          );
+          if (pyscfRes.ok) {
+            res.json(pyscfRes.data);
+            return;
+          }
+          const builtinCompatible = ALLOWED_METHODS.has(method) && ALLOWED_BASES.has(basis);
+          if (!pyscfRes.fallbackAllowed || !builtinCompatible) {
+            res.status(pyscfRes.status).json({
+              error: pyscfRes.error,
+              detail: builtinCompatible
+                ? pyscfRes.detail
+                : `${pyscfRes.detail} (${method}/${basis} requires the connected PySCF service.)`,
+            });
+            return;
+          }
         }
       }
 
@@ -442,27 +517,34 @@ async function startServer() {
       }
 
       if (pyscfConfig.baseUrl) {
-        const items: PyscfCalculatePayload[] = [];
-        for (const sys of resolvedSpecs) {
-          for (const m of requestedMethods) {
-            items.push(toPyscfPayload(sys, m.type, m.basis));
-          }
-        }
-        const pyscfRes = await requestPyscfBenchmark(items, pyscfConfig);
-        if (pyscfRes.ok) {
-          lastPyscfBenchmarkResults = pyscfRes.data.results;
-          res.json(pyscfRes.data);
-          return;
-        }
-        const allBuiltinCompatible = requestedMethods.every(
-          (m) => ALLOWED_METHODS.has(m.type) && ALLOWED_BASES.has(m.basis)
+        const hasHeavyForBuiltinBasis = resolvedSpecs.some((sys) =>
+          requestedMethods.some((m) =>
+            shouldUseBuiltinForHeavyBasis(sys, m.type, m.basis, pyscfConfig.allowFallback)
+          )
         );
-        if (!pyscfRes.fallbackAllowed || !allBuiltinCompatible) {
-          res.status(pyscfRes.status).json({
-            error: pyscfRes.error,
-            detail: pyscfRes.detail,
-          });
-          return;
+        if (!hasHeavyForBuiltinBasis) {
+          const items: PyscfCalculatePayload[] = [];
+          for (const sys of resolvedSpecs) {
+            for (const m of requestedMethods) {
+              items.push(toPyscfPayload(sys, m.type, m.basis));
+            }
+          }
+          const pyscfRes = await requestPyscfBenchmark(items, pyscfConfig);
+          if (pyscfRes.ok) {
+            lastPyscfBenchmarkResults = pyscfRes.data.results;
+            res.json(pyscfRes.data);
+            return;
+          }
+          const allBuiltinCompatible = requestedMethods.every(
+            (m) => ALLOWED_METHODS.has(m.type) && ALLOWED_BASES.has(m.basis)
+          );
+          if (!pyscfRes.fallbackAllowed || !allBuiltinCompatible) {
+            res.status(pyscfRes.status).json({
+              error: pyscfRes.error,
+              detail: pyscfRes.detail,
+            });
+            return;
+          }
         }
       }
 
@@ -668,6 +750,12 @@ async function startServer() {
     }
   );
 
+  return app;
+}
+
+export async function startServer() {
+  const app = createApiApp();
+
   // --- Vite Dev Middleware or Static Production Dist ---
   if (process.env.NODE_ENV === 'production') {
     const distDir = path.resolve(__dirname, 'dist');
@@ -701,7 +789,9 @@ async function startServer() {
   });
 }
 
-startServer().catch((err) => {
-  console.error('Server failed to start:', err);
-  process.exit(1);
-});
+if (!process.env.VERCEL && process.env.NODE_ENV !== 'test') {
+  startServer().catch((err) => {
+    console.error('Server failed to start:', err);
+    process.exit(1);
+  });
+}

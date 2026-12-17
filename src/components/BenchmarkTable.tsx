@@ -2,6 +2,7 @@ import React from 'react';
 import { Download } from 'lucide-react';
 import { MaskedText } from './MaskedText';
 import { Magnetic } from './Magnetic';
+import { downloadBenchmarkCsv, downloadBenchmarkJson } from '../utils/reportExport';
 import type { BenchmarkResponse, CalculationOutput } from '../types/quantum';
 
 interface BenchmarkTableProps {
@@ -58,24 +59,24 @@ export const BenchmarkTable: React.FC<BenchmarkTableProps> = ({
           {benchmark && (
             <>
               <Magnetic strength={0.18} maxOffset={5}>
-                <a
-                  href={benchmark.csv_url}
-                  download="quantum_chem_benchmark.csv"
-                  className="qb-interactive rainbow-glass-track inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-[#1d1d1f] dark:text-[#f5f5f7] rounded-full whitespace-nowrap shrink-0"
+                <button
+                  type="button"
+                  onClick={() => downloadBenchmarkCsv(benchmark.results)}
+                  className="qb-interactive rainbow-glass-track inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-[#1d1d1f] dark:text-[#f5f5f7] rounded-full whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5 text-[#34A853]" aria-hidden="true" />
                   Benchmark CSV
-                </a>
+                </button>
               </Magnetic>
               <Magnetic strength={0.18} maxOffset={5}>
-                <a
-                  href={benchmark.json_url}
-                  download="quantum_chem_benchmark.json"
-                  className="qb-interactive rainbow-glass-track inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-[#1d1d1f] dark:text-[#f5f5f7] rounded-full whitespace-nowrap shrink-0"
+                <button
+                  type="button"
+                  onClick={() => downloadBenchmarkJson(benchmark.results)}
+                  className="qb-interactive rainbow-glass-track inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-[#1d1d1f] dark:text-[#f5f5f7] rounded-full whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5 text-[#4285F4]" aria-hidden="true" />
                   Benchmark JSON
-                </a>
+                </button>
               </Magnetic>
             </>
           )}

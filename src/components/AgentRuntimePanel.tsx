@@ -132,6 +132,7 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
               : 'HF/sto-3g, B3LYP/6-31g*';
 
             const heading = document.createElement('h2');
+            heading.tabIndex = -1;
             heading.textContent = 'Run Full Quantum Chemistry Benchmark?';
             const desc = document.createElement('p');
             desc.textContent =
