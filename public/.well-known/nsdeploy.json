@@ -1,0 +1,19 @@
+{
+  "protocol": "nsdeploy-link/v1",
+  "exports": [
+    {
+      "network": "quantum_chem",
+      "front_man": "quantum_coordinator",
+      "aliases": [
+        "quantum_chem",
+        "quantum_coordinator",
+        "suksma"
+      ],
+      "url": "quantum_chem"
+    }
+  ],
+  "imports": [],
+  "link_updates": {
+    "mode": "browser-local"
+  }
+}

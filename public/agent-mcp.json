@@ -1,0 +1,7 @@
+{
+  "protocol": "nsdeploy-agent-mcp/v1",
+  "network": "quantum_chem",
+  "front_man": "quantum_coordinator",
+  "available": false,
+  "reason": "This is a static-compatible agentic bundle with same-origin deterministic compute endpoints."
+}

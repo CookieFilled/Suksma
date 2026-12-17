@@ -1,0 +1,27 @@
+{
+  "name": "सूक्ष्म · Sūkṣma Agent",
+  "description": "Deterministic ab-initio quantum chemistry computation node (RHF / B3LYP) with Molden wavefunction validation, conforming to Open Agentic Web MVP Profile 0.3.",
+  "url": "/",
+  "version": "0.3.0",
+  "capabilities": {
+    "streaming": true,
+    "deterministicCompute": true,
+    "wavefunctionValidation": true
+  },
+  "skills": [
+    {
+      "id": "single-scf-calculation",
+      "name": "Single-Point Electronic Structure Calculation",
+      "description": "Computes total energy, HOMO/LUMO gap, dipole moment, Mulliken charges, and Molden round-trip validation for water, methane, ethylene, formaldehyde, or benzene."
+    },
+    {
+      "id": "benchmark-suite",
+      "name": "Multi-Molecule Method Benchmark",
+      "description": "Benchmarks HF/STO-3G vs B3LYP/6-31G* across 5 reference molecules with CSV and JSON exports."
+    }
+  ],
+  "defaultInputModes": ["text", "application/json"],
+  "defaultOutputModes": ["text", "application/json"],
+  "agenticWebManifest": "/agent-manifest.json",
+  "networkDefinition": "/quantum_chem.network.json"
+}

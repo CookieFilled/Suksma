@@ -1,0 +1,6 @@
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+pydantic==2.10.4
+numpy>=1.26.4,<2.3.0
+scipy>=1.13.0,<1.16.0
+pyscf>=2.7.0,<2.10.0

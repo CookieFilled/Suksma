@@ -1,0 +1,116 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { runSingleCalculation } from './validator';
+import { runBenchmarkSuite, formatBenchmarkCsv } from './benchmark';
+import { BENCHMARK_MOLECULES } from './constants';
+import { ELEMENTS } from './elements';
+
+test('Water HF/STO-3G matches Szabo & Ostlund and PySCF reference energy (-74.962947 Ha)', () => {
+  const res = runSingleCalculation('water', 'HF', 'sto-3g');
+  assert.equal(res.converged, true);
+  assert.ok(Math.abs(res.energy_hartree - -74.962947) < 0.005, `Expected ~ -74.963, got ${res.energy_hartree}`);
+  assert.equal(res.validation.checks.scf_converged, true);
+  assert.equal(res.validation.checks.iodata_roundtrip, true);
+  assert.ok(res.gap_ev > 0);
+});
+
+test('Methane HF/STO-3G has zero dipole by Td symmetry', () => {
+  const res = runSingleCalculation('methane', 'HF', 'sto-3g');
+  assert.equal(res.converged, true);
+  assert.ok(res.dipole_debye < 0.01);
+  assert.equal(res.validation.status, 'pass');
+  assert.equal(res.validation.checks.symmetry_zero_dipole, true);
+});
+
+test('Water B3LYP/6-31G* converges with smaller gap than HF/STO-3G', () => {
+  const hf = runSingleCalculation('water', 'HF', 'sto-3g');
+  const dft = runSingleCalculation('water', 'B3LYP', '6-31g*');
+  assert.equal(dft.converged, true);
+  assert.ok(dft.energy_hartree < -76.0, `Expected < -76.0 Ha, got ${dft.energy_hartree}`);
+  assert.ok(dft.gap_ev < hf.gap_ev, 'B3LYP/6-31G* gap should be smaller than HF/STO-3G');
+});
+
+test('Formaldehyde B3LYP/6-31G* converges with nonzero dipole', () => {
+  const res = runSingleCalculation('formaldehyde', 'B3LYP', '6-31g*');
+  assert.equal(res.converged, true);
+  assert.ok(res.dipole_debye > 1.5);
+});
+
+test('Open-shell UHF Hydrogen atom matches analytical STO-3G (-0.46658 Ha)', () => {
+  const res = runSingleCalculation({ molecule: 'H', method: 'HF', basis: 'sto-3g' });
+  assert.equal(res.converged, true);
+  assert.equal(res.spin_treatment, 'UHF');
+  assert.equal(res.multiplicity, 2);
+  assert.ok(Math.abs(res.energy_hartree - -0.466582) < 0.002, `Got ${res.energy_hartree}`);
+  assert.equal(res.validation.checks.iodata_roundtrip, true);
+});
+
+test('Open-shell transition metal Fe (Z=26) and heavy Au (Z=79) converge cleanly', () => {
+  const fe = runSingleCalculation({ molecule: 'Fe', method: 'HF', basis: 'sto-3g' });
+  console.log('Fe HF/STO-3G:', {
+    E: fe.energy_hartree,
+    mult: fe.multiplicity,
+    s2: fe.s2_expectation,
+    basis_model: fe.basis_model,
+    t: fe.time_seconds,
+  });
+  assert.equal(fe.converged, true);
+  assert.equal(fe.n_electrons, 26);
+  assert.equal(fe.multiplicity, 5);
+  assert.equal(fe.validation.checks.iodata_roundtrip, true);
+
+  const au = runSingleCalculation({ molecule: 'Au', method: 'B3LYP', basis: '6-31g*' });
+  console.log('Au B3LYP/6-31G*:', {
+    E: au.energy_hartree,
+    mult: au.multiplicity,
+    basis_model: au.basis_model,
+    gap: au.gap_ev,
+    t: au.time_seconds,
+  });
+  assert.equal(au.converged, true);
+  assert.equal(au.validation.checks.iodata_roundtrip, true);
+  assert.ok(Number.isFinite(au.energy_hartree));
+});
+
+test('Sample elements across all 7 periods (1..118 including Og) compute and pass Molden round-trip', () => {
+  const sampleSymbols = ['He', 'Li', 'N', 'O', 'Ne', 'Na', 'Cl', 'Ar', 'Ti', 'Cu', 'Br', 'Kr', 'Ag', 'Xe', 'Pt', 'U', 'Og'];
+  assert.equal(ELEMENTS.length, 118);
+  for (const sym of sampleSymbols) {
+    const res = runSingleCalculation({ molecule: sym, method: 'HF', basis: 'sto-3g' });
+    assert.equal(res.converged, true, `${sym} failed to converge`);
+    assert.equal(res.validation.checks.iodata_roundtrip, true, `${sym} Molden round-trip failed`);
+    assert.ok(Number.isFinite(res.energy_hartree), `${sym} energy non-finite`);
+  }
+});
+
+test('Custom XYZ (HCl polar diatomic) and fail-closed validation behave accurately', () => {
+  const hcl = runSingleCalculation({
+    name: 'Hydrogen Chloride',
+    xyz: 'H 0 0 0\nCl 0 0 1.275',
+    method: 'B3LYP',
+    basis: '6-31g*',
+  });
+  assert.equal(hcl.converged, true);
+  assert.equal(hcl.n_electrons, 18);
+  assert.ok(hcl.dipole_debye > 0.5, `Expected polar HCl dipole > 0.5 D, got ${hcl.dipole_debye}`);
+
+  assert.throws(
+    () => runSingleCalculation({ molecule: 'aspirin', method: 'HF', basis: 'sto-3g' }),
+    /Unsupported complex system/i
+  );
+  assert.throws(
+    () => runSingleCalculation({ molecule: 'H', spin: 0, method: 'HF', basis: 'sto-3g' }),
+    /parity mismatch/i
+  );
+});
+
+test('Full 5x2 benchmark runs and formats valid CSV', () => {
+  const bench = runBenchmarkSuite(BENCHMARK_MOLECULES, [
+    { type: 'HF', basis: 'sto-3g' },
+    { type: 'B3LYP', basis: '6-31g*' },
+  ]);
+  assert.equal(bench.results.length, 10);
+  assert.equal(bench.summary.failed, 0);
+  const csv = formatBenchmarkCsv(bench.results);
+  assert.equal(csv.trim().split('\n').length, 11);
+});

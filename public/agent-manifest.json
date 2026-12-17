@@ -1,0 +1,84 @@
+{
+  "brand": "सूक्ष्म · Sūkṣma Assistant",
+  "networks": [
+    {
+      "name": "quantum_chem",
+      "front_man": "quantum_coordinator",
+      "hocon": "./quantum_chem.network.json",
+      "description": "Deterministic quantum chemistry workbench (RHF/UHF/B3LYP) for all 118 elements (H..Og) and custom XYZ geometries with Molden round-trip validation.",
+      "tags": [
+        "agentified-website",
+        "quantum-chemistry",
+        "scientific-computing"
+      ],
+      "sample_queries": [
+        "Calculate the HOMO-LUMO gap and dipole moment of water at HF/STO-3G",
+        "Solve open-shell Iron (Fe) at HF/STO-3G",
+        "Run the full 5-molecule benchmark across both methods",
+        "Calculate the energy of aspirin at CCSD(T)"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "/api/llm/v1",
+    "publisher_funded": true,
+    "mock": false,
+    "byok_router": "https://generativelanguage.googleapis.com/v1beta/openai"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Local agents and page-local deterministic compute actions; read-only capabilities shared via bridge."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "quantum_chem",
+    "front_man": "quantum_coordinator",
+    "available": false,
+    "reason": "This is a static-compatible agentic bundle with same-origin deterministic compute endpoints."
+  },
+  "theme": {
+    "primary": "#0284c7"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "quantum_chem",
+        "front_man": "quantum_coordinator",
+        "aliases": [
+          "quantum_chem",
+          "quantum_coordinator",
+          "suksma"
+        ],
+        "url": "quantum_chem"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "get_supported_molecules",
+      "get_supported_methods",
+      "get_workbench_state",
+      "run_calculation",
+      "benchmark_molecules",
+      "get_quantum_capabilities"
+    ]
+  }
+}
