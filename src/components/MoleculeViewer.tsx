@@ -27,6 +27,7 @@ interface MoleculeViewerProps {
   spin?: number;
   calculation: CalculationOutput | null;
   visible?: boolean;
+  fillHeight?: boolean;
 }
 
 export const MoleculeViewer: React.FC<MoleculeViewerProps> = ({
@@ -36,6 +37,7 @@ export const MoleculeViewer: React.FC<MoleculeViewerProps> = ({
   spin,
   calculation,
   visible = true,
+  fillHeight = false,
 }) => {
   const { reducedMotion } = useMotionEngine();
   const [renderMode, setRenderMode] = useState<MoleculeRenderMode>('ball-stick');
@@ -229,9 +231,9 @@ export const MoleculeViewer: React.FC<MoleculeViewerProps> = ({
     hoveredAtom !== null ? (calculation?.mulliken_charges[hoveredAtom]?.charge ?? null) : null;
 
   return (
-    <div className="flex flex-col gap-2.5">
+    <div className={fillHeight ? 'flex-1 min-h-0 flex flex-col gap-2' : 'flex flex-col gap-2.5'}>
       {/* Compact IDE Viewport Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2 min-w-0">
           <h3 className="text-xs font-semibold uppercase tracking-wide text-[#0f172a] dark:text-[#ffffff]">
             3D Molecular Viewport
@@ -254,7 +256,11 @@ export const MoleculeViewer: React.FC<MoleculeViewerProps> = ({
       </div>
 
       {/* Non-Blurred Crisp WebGL Stage inside Prismatic Frame */}
-      <div className="prism-stage-frame bg-white/45 dark:bg-[#111420]/65 overflow-hidden">
+      <div
+        className={`prism-stage-frame bg-white/45 dark:bg-[#111420]/65 overflow-hidden ${
+          fillHeight ? 'flex-1 min-h-[150px] flex flex-col' : ''
+        }`}
+      >
         <div
           ref={stageRef}
           data-molecule-parallax
@@ -262,7 +268,9 @@ export const MoleculeViewer: React.FC<MoleculeViewerProps> = ({
           data-render-mode={renderMode}
           role="img"
           aria-label={`Interactive 3D molecular model of ${displayName}`}
-          className="relative w-full h-60 2xl:h-72 cursor-grab active:cursor-grabbing select-none touch-none overflow-hidden"
+          className={`relative w-full cursor-grab active:cursor-grabbing select-none touch-none overflow-hidden ${
+            fillHeight ? 'h-60 lg:h-full lg:flex-1 min-h-[150px]' : 'h-60 2xl:h-72'
+          }`}
         >
           {webglUnavailable ? (
             <div className="w-full h-full flex items-center justify-center px-6 text-center text-xs font-mono text-[#616670] dark:text-[#858585]">
@@ -332,7 +340,7 @@ export const MoleculeViewer: React.FC<MoleculeViewerProps> = ({
       </div>
 
       {/* Crisp IDE Render Mode Toolbar + Telemetry Footer */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
         <div
           role="group"
           aria-label="3D Render style"
@@ -413,7 +421,7 @@ export const MoleculeViewer: React.FC<MoleculeViewerProps> = ({
       </div>
 
       {/* Inline Geometry Summary */}
-      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono tabular-nums text-[#616670] dark:text-[#858585]">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono tabular-nums text-[#616670] dark:text-[#858585] shrink-0">
         {activeHoverAtom && hoveredAtom !== null ? (
           <span className="text-[#0f172a] dark:text-[#ffffff]">
             Atom #{hoveredAtom + 1} ({activeHoverAtom.element}, Z={activeHoverAtom.atomicNumber}): (

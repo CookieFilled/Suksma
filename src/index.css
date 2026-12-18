@@ -450,6 +450,87 @@
   scrollbar-gutter: stable;
 }
 
+/* Resizable desktop IDE columns & split middle panes */
+@media (min-width: 1024px) {
+  .ide-resizable-col {
+    width: var(--pane-w);
+  }
+  .ide-resizable-bottom {
+    height: var(--pane-h);
+  }
+}
+
+.ide-splitter-v {
+  position: relative;
+  width: 6px;
+  flex-shrink: 0;
+  cursor: col-resize;
+  user-select: none;
+  touch-action: none;
+}
+
+.ide-splitter-v::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 1px;
+  transform: translateX(-50%);
+  background: var(--vscode-border);
+  transition: width 120ms ease, background 150ms ease;
+}
+
+.ide-splitter-v:hover::before,
+.ide-splitter-v[data-dragging='true']::before {
+  width: 2.5px;
+  background: linear-gradient(180deg, #4285f4, #ea4335, #fbbc05, #34a853);
+}
+
+.ide-splitter-h {
+  position: relative;
+  height: 10px;
+  flex-shrink: 0;
+  cursor: row-resize;
+  user-select: none;
+  touch-action: none;
+}
+
+.ide-splitter-h::before {
+  content: '';
+  position: absolute;
+  left: 20px;
+  right: 20px;
+  top: 50%;
+  height: 2px;
+  border-radius: 999px;
+  transform: translateY(-50%);
+  background: rgba(100, 116, 139, 0.22);
+  transition: height 120ms ease, background 150ms ease;
+}
+
+.dark .ide-splitter-h::before {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.ide-splitter-h:hover::before,
+.ide-splitter-h[data-dragging='true']::before {
+  height: 3px;
+  background: linear-gradient(90deg, #4285f4, #ea4335, #fbbc05, #34a853);
+}
+
+body.is-resizing-col,
+body.is-resizing-col * {
+  cursor: col-resize !important;
+  user-select: none !important;
+}
+
+body.is-resizing-row,
+body.is-resizing-row * {
+  cursor: row-resize !important;
+  user-select: none !important;
+}
+
 /* Official nsDeploy Browser Runtime Styled as Frosted Glass VS Code Copilot */
 #agent-app {
   --ns-font: 'IBM Plex Sans', 'Noto Sans Devanagari', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;

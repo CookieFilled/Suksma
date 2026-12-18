@@ -5,11 +5,13 @@ import type { CalculationOutput } from '../types/quantum';
 interface OrbitalAndScfProps {
   calculation: CalculationOutput | null;
   mode?: 'orbitals' | 'scf' | 'both';
+  fillHeight?: boolean;
 }
 
 export const OrbitalAndScfCharts: React.FC<OrbitalAndScfProps> = ({
   calculation,
   mode = 'both',
+  fillHeight = false,
 }) => {
   const [spinChannel, setSpinChannel] = useState<'alpha' | 'beta'>('alpha');
 
@@ -79,10 +81,18 @@ export const OrbitalAndScfCharts: React.FC<OrbitalAndScfProps> = ({
   const showScf = mode === 'scf' || mode === 'both';
 
   return (
-    <div className={mode === 'both' ? 'grid grid-cols-1 xl:grid-cols-2 gap-6' : 'space-y-2'}>
+    <div
+      className={
+        mode === 'both'
+          ? 'grid grid-cols-1 xl:grid-cols-2 gap-6'
+          : fillHeight
+            ? 'h-full min-h-0 flex flex-col'
+            : 'space-y-2'
+      }
+    >
       {showOrbitals && (
-        <div>
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+        <div className={fillHeight && mode === 'orbitals' ? 'h-full min-h-0 flex flex-col' : ''}>
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5 shrink-0">
             <h3 className="text-sm font-display font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
               Frontier Orbitals
             </h3>
@@ -127,7 +137,12 @@ export const OrbitalAndScfCharts: React.FC<OrbitalAndScfProps> = ({
           </div>
           <svg
             viewBox="0 0 290 235"
-            className="w-full h-48 2xl:h-56"
+            preserveAspectRatio="xMidYMid meet"
+            className={
+              fillHeight && mode === 'orbitals'
+                ? 'w-full h-48 lg:h-auto lg:flex-1 lg:min-h-0'
+                : 'w-full h-48 2xl:h-56'
+            }
             role="img"
             aria-label="HOMO LUMO orbital energy ladder"
           >
@@ -195,8 +210,8 @@ export const OrbitalAndScfCharts: React.FC<OrbitalAndScfProps> = ({
       )}
 
       {showScf && (
-        <div>
-          <div className="flex items-baseline justify-between gap-2 mb-2">
+        <div className={fillHeight && mode === 'scf' ? 'h-full min-h-0 flex flex-col' : ''}>
+          <div className="flex items-baseline justify-between gap-2 mb-1.5 shrink-0">
             <h3 className="text-sm font-display font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
               SCF Convergence
             </h3>
@@ -206,7 +221,12 @@ export const OrbitalAndScfCharts: React.FC<OrbitalAndScfProps> = ({
           </div>
           <svg
             viewBox="0 0 290 235"
-            className="w-full h-48 2xl:h-56"
+            preserveAspectRatio="xMidYMid meet"
+            className={
+              fillHeight && mode === 'scf'
+                ? 'w-full h-48 lg:h-auto lg:flex-1 lg:min-h-0'
+                : 'w-full h-48 2xl:h-56'
+            }
             role="img"
             aria-label="SCF energy convergence per iteration"
           >

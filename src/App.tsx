@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import {
   Play,
+  Layers,
   FileCode2,
   Check,
   AlertTriangle,
@@ -112,6 +113,10 @@ export default function App() {
   const [leftSidebarOpen, setLeftSidebarOpen] = useState<boolean>(true);
   const [bottomPanelOpen, setBottomPanelOpen] = useState<boolean>(true);
   const [rightSidebarOpen, setRightSidebarOpen] = useState<boolean>(true);
+  const [leftPanelWidth, setLeftPanelWidth] = useState<number>(272);
+  const [rightPanelWidth, setRightPanelWidth] = useState<number>(380);
+  const [bottomPanelRatio, setBottomPanelRatio] = useState<number>(0.42);
+  const [activeSplitter, setActiveSplitter] = useState<'left' | 'right' | 'bottom' | null>(null);
   const [secSystemOpen, setSecSystemOpen] = useState<boolean>(true);
   const [secChargeOpen, setSecChargeOpen] = useState<boolean>(true);
   const [secTheoryOpen, setSecTheoryOpen] = useState<boolean>(true);
@@ -144,6 +149,73 @@ export default function App() {
 
   const { scrollTo, refreshScroll } = useMotionEngine();
   const pageRef = useRef<HTMLDivElement | null>(null);
+  const workspaceRowRef = useRef<HTMLDivElement | null>(null);
+  const middleSplitRef = useRef<HTMLDivElement | null>(null);
+  const resizeCleanupRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    return () => {
+      resizeCleanupRef.current?.();
+    };
+  }, []);
+
+  const beginResize = (kind: 'left' | 'right' | 'bottom', e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    resizeCleanupRef.current?.();
+
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const startLeft = leftPanelWidth;
+    const startRight = rightPanelWidth;
+    const startBottom = bottomPanelRatio;
+    const cls = kind === 'bottom' ? 'is-resizing-row' : 'is-resizing-col';
+
+    setActiveSplitter(kind);
+    document.body.classList.add(cls);
+
+    const onMove = (ev: PointerEvent) => {
+      const rowRect = workspaceRowRef.current?.getBoundingClientRect();
+      if (kind === 'left') {
+        const navW = 48;
+        const maxLeft = rowRect
+          ? Math.min(460, rowRect.width - navW - (rightSidebarOpen ? rightPanelWidth : 0) - 340)
+          : 460;
+        const nextW = Math.max(210, Math.min(Math.max(210, maxLeft), startLeft + (ev.clientX - startX)));
+        setLeftPanelWidth(Math.round(nextW));
+      } else if (kind === 'right') {
+        const navW = 48;
+        const maxRight = rowRect
+          ? Math.min(
+              560,
+              rowRect.width - navW - (leftSidebarOpen && workspaceTab === 'workbench' ? leftPanelWidth : 0) - 340
+            )
+          : 560;
+        const nextW = Math.max(290, Math.min(Math.max(290, maxRight), startRight - (ev.clientX - startX)));
+        setRightPanelWidth(Math.round(nextW));
+      } else {
+        const midRect = middleSplitRef.current?.getBoundingClientRect();
+        if (!midRect || midRect.height <= 0) return;
+        const deltaRatio = (ev.clientY - startY) / midRect.height;
+        const nextRatio = Math.max(0.24, Math.min(0.72, startBottom - deltaRatio));
+        setBottomPanelRatio(Number(nextRatio.toFixed(4)));
+      }
+    };
+
+    const stop = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', stop);
+      window.removeEventListener('pointercancel', stop);
+      document.body.classList.remove('is-resizing-col', 'is-resizing-row');
+      setActiveSplitter(null);
+      resizeCleanupRef.current = null;
+    };
+
+    resizeCleanupRef.current = stop;
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', stop);
+    window.addEventListener('pointercancel', stop);
+  };
 
   const toggleTheme = () => {
     setDarkMode((prev) => {
@@ -437,46 +509,14 @@ export default function App() {
             >
               <PanelRight className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
-
-            <span className="h-4 w-px bg-black/[0.08] dark:bg-white/[0.1] mx-1" aria-hidden="true" />
-
-            <Magnetic strength={0.14} maxOffset={4}>
-              <button
-                type="button"
-                onClick={toggleTheme}
-                aria-label={darkMode ? 'Switch to light theme' : 'Switch to dark theme'}
-                title={darkMode ? 'Switch to Light+ theme' : 'Switch to Dark+ theme'}
-                className="qb-interactive rainbow-glass-track inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium rounded-md whitespace-nowrap cursor-pointer"
-              >
-                {darkMode ? (
-                  <>
-                    <Sun className="w-3 h-3 text-[#FBBC05]" aria-hidden="true" />
-                    <span className="hidden sm:inline">Light</span>
-                  </>
-                ) : (
-                  <>
-                    <Moon className="w-3 h-3 text-[#4285F4]" aria-hidden="true" />
-                    <span className="hidden sm:inline">Dark</span>
-                  </>
-                )}
-              </button>
-            </Magnetic>
-
-            <Magnetic strength={0.16} maxOffset={4} disabled={benchLoading}>
-              <button
-                type="button"
-                onClick={runFullBenchmark}
-                disabled={benchLoading}
-                className="qb-interactive rainbow-cta-btn px-2.5 py-1 text-[11px] font-medium disabled:opacity-50 whitespace-nowrap cursor-pointer"
-              >
-                {benchLoading ? 'Benchmarking...' : 'Run Benchmark'}
-              </button>
-            </Magnetic>
           </div>
         </header>
 
         {/* Main Frosted Glass VS Code Workbench Body */}
-        <div className="flex-1 min-h-0 flex flex-col lg:flex-row lg:overflow-hidden">
+        <div
+          ref={workspaceRowRef}
+          className="flex-1 min-h-0 flex flex-col lg:flex-row lg:overflow-hidden"
+        >
           {/* Far-Left Activity Bar (Frosted Glass) */}
           <nav
             aria-label="Activity bar"
@@ -549,14 +589,32 @@ export default function App() {
                 <Grid3X3 className="w-5 h-5" strokeWidth={1.75} aria-hidden="true" />
               </button>
             </div>
+
+            {/* Single Dark / Light Theme Toggle at Left Bottom */}
+            <div className="flex flex-col items-center w-full border-t border-black/[0.08] dark:border-white/[0.09] pt-1">
+              <button
+                type="button"
+                title={darkMode ? 'Switch to light theme' : 'Switch to dark theme'}
+                aria-label={darkMode ? 'Switch to light theme' : 'Switch to dark theme'}
+                onClick={toggleTheme}
+                className="w-full h-11 flex items-center justify-center text-[#5c6370] dark:text-[#8b93a6] hover:text-[#0f172a] dark:hover:text-[#ffffff] transition-colors cursor-pointer"
+              >
+                {darkMode ? (
+                  <Sun className="w-5 h-5 text-[#FBBC05]" strokeWidth={1.75} aria-hidden="true" />
+                ) : (
+                  <Moon className="w-5 h-5 text-[#4285F4]" strokeWidth={1.75} aria-hidden="true" />
+                )}
+              </button>
+            </div>
           </nav>
 
-          {/* Left Primary Side Bar (Frosted Glass Explorer) */}
+          {/* Left Primary Side Bar (Resizable Frosted Glass Explorer) */}
           <aside
             aria-label="Quantum systems explorer"
+            style={{ '--pane-w': `${leftPanelWidth}px` } as React.CSSProperties}
             className={
               workspaceTab === 'workbench' && leftSidebarOpen
-                ? 'ide-glass-pane w-full lg:w-[276px] shrink-0 border-b lg:border-b-0 lg:border-r border-black/[0.08] dark:border-white/[0.09] flex flex-col min-h-0'
+                ? 'ide-glass-pane ide-resizable-col w-full shrink-0 border-b lg:border-b-0 border-black/[0.08] dark:border-white/[0.09] flex flex-col min-h-0'
                 : 'hidden'
             }
           >
@@ -979,7 +1037,7 @@ export default function App() {
             </div>
 
             {/* Sticky Frosted Execution Footer */}
-            <div className="p-2.5 border-t border-black/[0.08] dark:border-white/[0.09] shrink-0">
+            <div className="p-2.5 border-t border-black/[0.08] dark:border-white/[0.09] space-y-1.5 shrink-0">
               <Magnetic className="block w-full" strength={0.12} maxOffset={4} disabled={calcLoading}>
                 <button
                   type="button"
@@ -991,8 +1049,42 @@ export default function App() {
                   {calcLoading ? 'Solving SCF Equations...' : 'Run Calculation'}
                 </button>
               </Magnetic>
+              <Magnetic className="block w-full" strength={0.1} maxOffset={3} disabled={benchLoading}>
+                <button
+                  type="button"
+                  onClick={runFullBenchmark}
+                  disabled={benchLoading}
+                  className="qb-interactive rainbow-glass-track w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md disabled:opacity-50 cursor-pointer"
+                >
+                  <Layers className="w-3.5 h-3.5 text-[#34A853]" aria-hidden="true" />
+                  {benchLoading ? 'Benchmarking...' : 'Run Benchmark'}
+                </button>
+              </Magnetic>
             </div>
           </aside>
+
+          {/* Resizable Splitter: Left Explorer <-> Middle Workspace */}
+          {workspaceTab === 'workbench' && leftSidebarOpen && (
+            <div
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="Resize left explorer panel"
+              aria-valuenow={leftPanelWidth}
+              aria-valuemin={210}
+              aria-valuemax={460}
+              data-testid="splitter-left"
+              data-dragging={activeSplitter === 'left'}
+              tabIndex={0}
+              title="Drag to resize Explorer (double-click to reset)"
+              onPointerDown={(e) => beginResize('left', e)}
+              onDoubleClick={() => setLeftPanelWidth(272)}
+              onKeyDown={(e) => {
+                if (e.key === 'ArrowLeft') setLeftPanelWidth((w) => Math.max(210, w - 16));
+                if (e.key === 'ArrowRight') setLeftPanelWidth((w) => Math.min(460, w + 16));
+              }}
+              className="ide-splitter-v hidden lg:block"
+            />
+          )}
 
           {/* Center Frosted Glass Editor Workspace */}
           <main className="ide-glass-editor flex-1 min-w-0 min-h-0 flex flex-col">
@@ -1132,18 +1224,24 @@ export default function App() {
                 </motion.div>
               </div>
 
-              <div data-lenis-prevent className="flex-1 min-h-0 flex flex-col gap-2.5 p-2.5 ide-scroll-pane">
+              <div
+                ref={middleSplitRef}
+                className="flex-1 min-h-0 flex flex-col p-2.5 overflow-hidden"
+              >
                 {calcError && (
                   <div
                     role="alert"
-                    className="px-3 py-2 bg-rose-50 dark:bg-[#2d1619] border border-rose-300 dark:border-[#6e242a] rounded text-xs font-mono text-rose-700 dark:text-[#f48771] shrink-0"
+                    className="mb-2 px-3 py-2 bg-rose-50 dark:bg-[#2d1619] border border-rose-300 dark:border-[#6e242a] rounded text-xs font-mono text-rose-700 dark:text-[#f48771] shrink-0"
                   >
                     {calcError}
                   </div>
                 )}
 
-                {/* Window 1: Independent 3D Molecular Viewport */}
-                <div className="ide-panel p-3 shrink-0">
+                {/* Middle Panel 1: Independent Resizable 3D Molecular Viewport */}
+                <div
+                  data-testid="viewport-window"
+                  className="ide-panel p-2.5 flex-1 min-h-[160px] flex flex-col overflow-hidden"
+                >
                   <MoleculeViewer
                     molecule={activeMoleculeForViewer}
                     xyz={systemMode === 'xyz' ? xyzText : undefined}
@@ -1151,13 +1249,51 @@ export default function App() {
                     spin={parsedSpin}
                     calculation={calculation}
                     visible={workspaceTab === 'workbench'}
+                    fillHeight
                   />
                 </div>
 
-                {/* Window 2: Persistent Minimizable Analysis Dock */}
-                <div data-testid="analysis-window" className="ide-panel shrink-0 overflow-hidden">
+                {/* Resizable Horizontal Splitter: Middle Panel 1 <-> Middle Panel 2 */}
+                {bottomPanelOpen && (
                   <div
-                    className={`h-8 px-3 flex items-center justify-between bg-black/[0.025] dark:bg-black/[0.18] ${
+                    role="separator"
+                    aria-orientation="horizontal"
+                    aria-label="Resize 3D viewport and analysis panel"
+                    aria-valuenow={Math.round(bottomPanelRatio * 100)}
+                    aria-valuemin={24}
+                    aria-valuemax={72}
+                    data-testid="splitter-bottom"
+                    data-dragging={activeSplitter === 'bottom'}
+                    tabIndex={0}
+                    title="Drag to resize panels (double-click to reset)"
+                    onPointerDown={(e) => beginResize('bottom', e)}
+                    onDoubleClick={() => setBottomPanelRatio(0.42)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'ArrowUp') setBottomPanelRatio((r) => Math.min(0.72, Number((r + 0.04).toFixed(3))));
+                      if (e.key === 'ArrowDown') setBottomPanelRatio((r) => Math.max(0.24, Number((r - 0.04).toFixed(3))));
+                    }}
+                    className="ide-splitter-h hidden lg:block"
+                  />
+                )}
+
+                {/* Middle Panel 2: Independent Resizable & Minimizable Analysis Panel */}
+                <div
+                  data-testid="analysis-window"
+                  style={
+                    bottomPanelOpen
+                      ? ({ '--pane-h': `${(bottomPanelRatio * 100).toFixed(2)}%` } as React.CSSProperties)
+                      : undefined
+                  }
+                  className={`ide-panel shrink-0 flex flex-col overflow-hidden ${
+                    bottomPanelOpen ? 'ide-resizable-bottom mt-2 lg:mt-0' : 'mt-2'
+                  } ${
+                    activeSplitter === 'bottom'
+                      ? ''
+                      : 'transition-[height] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)]'
+                  }`}
+                >
+                  <div
+                    className={`h-8 px-3 shrink-0 flex items-center justify-between bg-black/[0.025] dark:bg-black/[0.18] ${
                       bottomPanelOpen ? 'border-b border-black/[0.07] dark:border-white/[0.08]' : ''
                     }`}
                   >
@@ -1231,31 +1367,28 @@ export default function App() {
                     </div>
                   </div>
 
-                  <AnimatePresence initial={false}>
-                    {bottomPanelOpen && (
-                      <motion.div
-                        key="analysis-dock-body"
-                        initial={{ height: 0, opacity: 0 }}
-                        animate={{ height: 'auto', opacity: 1 }}
-                        exit={{ height: 0, opacity: 0 }}
-                        transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-                        className="overflow-hidden"
-                      >
-                        <div className="p-3.5">
-                          <AnimatePresence mode="wait" initial={false}>
-                            <motion.div
-                              key={inspectorTab}
-                              initial={{ opacity: 0, y: 4 }}
-                              animate={{ opacity: 1, y: 0 }}
-                              exit={{ opacity: 0, y: -4 }}
-                              transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-                            >
+                  {bottomPanelOpen && (
+                    <div
+                      data-lenis-prevent
+                      className={`flex-1 min-h-0 flex flex-col ${
+                        inspectorTab === 'wavefunction' ? 'ide-scroll-pane p-3' : 'overflow-hidden p-2.5'
+                      }`}
+                    >
+                      <AnimatePresence mode="wait" initial={false}>
+                        <motion.div
+                          key={inspectorTab}
+                          initial={{ opacity: 0, y: 4 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -4 }}
+                          transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+                          className={inspectorTab === 'wavefunction' ? '' : 'h-full min-h-0 flex flex-col'}
+                        >
                     {inspectorTab === 'orbitals' && (
-                      <OrbitalAndScfCharts calculation={calculation} mode="orbitals" />
+                      <OrbitalAndScfCharts calculation={calculation} mode="orbitals" fillHeight />
                     )}
 
                     {inspectorTab === 'scf' && (
-                      <OrbitalAndScfCharts calculation={calculation} mode="scf" />
+                      <OrbitalAndScfCharts calculation={calculation} mode="scf" fillHeight />
                     )}
 
                     {inspectorTab === 'wavefunction' && (
@@ -1360,12 +1493,10 @@ export default function App() {
                         )}
                       </div>
                     )}
-                            </motion.div>
-                          </AnimatePresence>
-                        </div>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
+                        </motion.div>
+                      </AnimatePresence>
+                    </div>
+                  )}
                 </div>
               </div>
             </section>
@@ -1417,12 +1548,36 @@ export default function App() {
             )}
           </main>
 
-          {/* Right Secondary Side Bar (Frosted Glass Agentic Copilot) */}
+          {/* Resizable Splitter: Middle Workspace <-> Right Copilot */}
+          {rightSidebarOpen && (
+            <div
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="Resize right copilot panel"
+              aria-valuenow={rightPanelWidth}
+              aria-valuemin={290}
+              aria-valuemax={560}
+              data-testid="splitter-right"
+              data-dragging={activeSplitter === 'right'}
+              tabIndex={0}
+              title="Drag to resize Copilot (double-click to reset)"
+              onPointerDown={(e) => beginResize('right', e)}
+              onDoubleClick={() => setRightPanelWidth(380)}
+              onKeyDown={(e) => {
+                if (e.key === 'ArrowLeft') setRightPanelWidth((w) => Math.min(560, w + 16));
+                if (e.key === 'ArrowRight') setRightPanelWidth((w) => Math.max(290, w - 16));
+              }}
+              className="ide-splitter-v hidden lg:block"
+            />
+          )}
+
+          {/* Right Secondary Side Bar (Resizable Frosted Glass Agentic Copilot) */}
           <aside
             aria-label="Secondary agent sidebar"
+            style={{ '--pane-w': `${rightPanelWidth}px` } as React.CSSProperties}
             className={
               rightSidebarOpen
-                ? 'ide-glass-pane w-full lg:w-[368px] xl:w-[392px] shrink-0 border-t lg:border-t-0 lg:border-l border-black/[0.08] dark:border-white/[0.09] flex flex-col min-h-0'
+                ? 'ide-glass-pane ide-resizable-col w-full shrink-0 border-t lg:border-t-0 border-black/[0.08] dark:border-white/[0.09] flex flex-col min-h-0'
                 : 'hidden'
             }
           >
@@ -1479,6 +1634,18 @@ export default function App() {
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-300" aria-hidden="true" />
               सूक्ष्म · {calculation?.engine_mode === 'pyscf' ? 'PySCF' : 'Builtin-TS'}
             </span>
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label="Toggle mobile theme"
+              className="lg:hidden h-full px-2 inline-flex items-center justify-center hover:bg-black/[0.06] dark:hover:bg-white/[0.08] cursor-pointer"
+            >
+              {darkMode ? (
+                <Sun className="w-3.5 h-3.5 text-[#FBBC05]" aria-hidden="true" />
+              ) : (
+                <Moon className="w-3.5 h-3.5 text-[#4285F4]" aria-hidden="true" />
+              )}
+            </button>
             <div className="hidden sm:flex items-center gap-3 px-3 truncate">
               <span>{calculation ? `${calculation.formula} (${calculation.point_group})` : activeMoleculeForViewer}</span>
               <span className="opacity-50">|</span>
