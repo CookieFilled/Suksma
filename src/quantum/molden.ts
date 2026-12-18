@@ -84,7 +84,7 @@ export function serializeMolden(internal: InternalScfData): string {
 }
 
 /**
- * Independent Molden parser (iodata round-trip verification equivalent).
+ * Independent Molden [GTO]/[MO] parser for wavefunction round-trip verification.
  * Extracts atom count, MO energies (Hartree), and MO occupations.
  */
 export function parseMolden(moldenText: string): ParsedMoldenData {

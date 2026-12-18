@@ -114,3 +114,28 @@ test('Full 5x2 benchmark runs and formats valid CSV', () => {
   const csv = formatBenchmarkCsv(bench.results);
   assert.equal(csv.trim().split('\n').length, 11);
 });
+
+test('Frontier orbitals capture real HOMO bonding / LUMO antibonding phase and molden_roundtrip flag', () => {
+  const water = runSingleCalculation('water', 'HF', 'sto-3g');
+  assert.equal(water.validation.checks.molden_roundtrip, true);
+  assert.equal(water.validation.checks.iodata_roundtrip, true);
+  assert.ok(water.frontier_orbitals?.homo);
+  assert.ok(water.frontier_orbitals?.lumo);
+  assert.equal(water.frontier_orbitals.homo.contributions.length, water.atoms.length);
+
+  // Oxygen (index 0) carries the dominant non-bonding p lone pair in Water HOMO
+  const oxygenWeight = water.frontier_orbitals.homo.contributions[0].weight;
+  const hWeight = water.frontier_orbitals.homo.contributions[1].weight;
+  assert.ok(oxygenWeight > hWeight * 4, `Expected O HOMO lone pair dominance (${oxygenWeight} vs ${hWeight})`);
+
+  // Ethylene C=C pi HOMO is in-phase (dot > 0) while pi* LUMO is out-of-phase (dot < 0)
+  const eth = runSingleCalculation('ethylene', 'HF', 'sto-3g');
+  const homoC = eth.frontier_orbitals?.homo?.contributions.filter((c) => c.element === 'C') ?? [];
+  const lumoC = eth.frontier_orbitals?.lumo?.contributions.filter((c) => c.element === 'C') ?? [];
+  assert.equal(homoC.length, 2);
+  assert.equal(lumoC.length, 2);
+  const dot = (a: [number, number, number], b: [number, number, number]) =>
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  assert.ok(dot(homoC[0].p, homoC[1].p) > 0.1, 'Expected in-phase pi C-C overlap in ethylene HOMO');
+  assert.ok(dot(lumoC[0].p, lumoC[1].p) < -0.1, 'Expected out-of-phase pi* C-C node in ethylene LUMO');
+});

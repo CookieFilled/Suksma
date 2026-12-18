@@ -25,9 +25,33 @@ export interface ValidationResult {
   checks: {
     scf_converged: boolean;
     symmetry_zero_dipole?: boolean;
+    molden_roundtrip?: boolean;
     iodata_roundtrip: boolean;
   };
   notes: string[];
+}
+
+export interface FrontierOrbitalAtomContrib {
+  atomIndex: number;
+  element: string;
+  s: number;
+  p: [number, number, number];
+  dNorm: number;
+  weight: number;
+}
+
+export interface FrontierOrbitalSpec {
+  label: 'HOMO' | 'LUMO';
+  index: number;
+  spin: 'alpha' | 'beta' | 'restricted';
+  energy_ev: number;
+  occupation: number;
+  contributions: FrontierOrbitalAtomContrib[];
+}
+
+export interface FrontierOrbitalsData {
+  homo: FrontierOrbitalSpec | null;
+  lumo: FrontierOrbitalSpec | null;
 }
 
 export interface AtomCoordinate {
@@ -86,6 +110,7 @@ export interface CalculationOutput {
   mulliken_charges: Array<{ atomIndex: number; element: string; charge: number }>;
   scf_history: ScfIteration[];
   molden_preview: string;
+  frontier_orbitals?: FrontierOrbitalsData;
   time_seconds: number;
   validation: ValidationResult;
 }

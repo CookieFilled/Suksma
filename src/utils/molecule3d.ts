@@ -6,7 +6,7 @@
 import { getElementBySymbol, type ElementCategory } from '../quantum/elements';
 import type { AtomCoordinate } from '../types/quantum';
 
-export type MoleculeRenderMode = 'ball-stick' | 'space-fill';
+export type MoleculeRenderMode = 'ball-stick' | 'space-fill' | 'homo' | 'lumo';
 export type BondOrder = 1 | 1.5 | 2 | 3;
 
 export type Vec3Tuple = [number, number, number];
@@ -102,10 +102,15 @@ export function computeAtomVisualRadius(
   atomCount: number
 ): number {
   if (atomCount <= 1) {
-    return mode === 'space-fill' ? 1.18 : 0.78;
+    if (mode === 'space-fill') return 1.18;
+    if (mode === 'homo' || mode === 'lumo') return 0.38;
+    return 0.78;
   }
   if (mode === 'space-fill') {
     return Math.max(0.76, Math.min(1.85, covalentRadiusAng * 1.48 + 0.34));
+  }
+  if (mode === 'homo' || mode === 'lumo') {
+    return Math.max(0.18, Math.min(0.44, covalentRadiusAng * 0.3 + 0.08));
   }
   return Math.max(0.27, Math.min(0.68, covalentRadiusAng * 0.44 + 0.14));
 }
@@ -393,7 +398,16 @@ export function computeDefaultCameraOffset(
   atomCount: number,
   mode: MoleculeRenderMode = 'ball-stick'
 ): Vec3Tuple {
-  const mult = atomCount <= 1 ? 3.5 : mode === 'space-fill' ? 3.35 : 3.0;
+  const mult =
+    atomCount <= 1
+      ? mode === 'homo' || mode === 'lumo'
+        ? 3.7
+        : 3.5
+      : mode === 'space-fill'
+        ? 3.35
+        : mode === 'homo' || mode === 'lumo'
+          ? 3.45
+          : 3.0;
   const distance = Math.max(4.1, boundingRadius * mult);
   const id = moleculeId.toLowerCase();
 

@@ -11,6 +11,17 @@
   },
   "headers": [
     {
+      "source": "/((?!api/|assets/|bridge/|runtime/|\\.well-known/|agent-manifest\\.json|agent-mcp\\.json|links\\.json|quantum_chem\\.network\\.json|quantum_chem\\.hocon|site-actions\\.js).*)",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; worker-src 'self' blob:; frame-src 'self' https: http://localhost:* http://127.0.0.1:*; object-src 'none'; base-uri 'self'; frame-ancestors 'self'; require-trusted-types-for 'script'; trusted-types agentify-website"
+        },
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" }
+      ]
+    },
+    {
       "source": "/(agent-manifest\\.json|quantum_chem\\.network\\.json|quantum_chem\\.hocon|links\\.json|agent-mcp\\.json|site-actions\\.js)",
       "headers": [
         { "key": "Access-Control-Allow-Origin", "value": "*" },
@@ -34,7 +45,10 @@
         { "key": "Access-Control-Allow-Origin", "value": "*" },
         { "key": "Access-Control-Allow-Methods", "value": "GET, HEAD, OPTIONS" },
         { "key": "Access-Control-Allow-Headers", "value": "Content-Type" },
-        { "key": "Content-Security-Policy", "value": "frame-ancestors *" }
+        {
+          "key": "Content-Security-Policy",
+          "value": "frame-ancestors *; default-src 'self'; script-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'"
+        }
       ]
     },
     {

@@ -159,7 +159,8 @@ export const PipelineShowcase: React.FC<PipelineShowcaseProps> = ({ calculation 
           {
             label: 'Molden Check',
             value: calculation
-              ? calculation.validation.checks.iodata_roundtrip
+              ? (calculation.validation.checks.molden_roundtrip ??
+                calculation.validation.checks.iodata_roundtrip)
                 ? 'Verified'
                 : 'Mismatch'
               : '--',

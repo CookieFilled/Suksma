@@ -82,7 +82,7 @@ export function formatBenchmarkCsv(results: CalculationOutput[]): string {
     'dipole_debye',
     'time_seconds',
     'validation_status',
-    'iodata_roundtrip',
+    'molden_roundtrip',
   ];
   const rows = results.map((r) =>
     [
@@ -105,7 +105,7 @@ export function formatBenchmarkCsv(results: CalculationOutput[]): string {
       r.dipole_debye.toFixed(3),
       r.time_seconds.toFixed(3),
       r.validation.status,
-      r.validation.checks.iodata_roundtrip,
+      r.validation.checks.molden_roundtrip ?? r.validation.checks.iodata_roundtrip,
     ].join(',')
   );
   return [headers.join(','), ...rows].join('\n') + '\n';

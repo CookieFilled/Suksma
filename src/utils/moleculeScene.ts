@@ -20,7 +20,11 @@ import {
   type MoleculeRenderMode,
   type Vec3Tuple,
 } from './molecule3d';
-import type { AtomCoordinate } from '../types/quantum';
+import type {
+  AtomCoordinate,
+  FrontierOrbitalSpec,
+  FrontierOrbitalsData,
+} from '../types/quantum';
 
 export interface MoleculeSceneInput {
   moleculeKey: string;
@@ -29,6 +33,7 @@ export interface MoleculeSceneInput {
   mode: MoleculeRenderMode;
   dipoleVector: Vec3Tuple;
   dipoleMagnitude: number;
+  frontierOrbitals?: FrontierOrbitalsData | null;
   resetCamera: boolean;
 }
 
@@ -137,6 +142,21 @@ function tuneAtomHex(hex: string, symbol: string, isDark: boolean): string {
   return hex;
 }
 
+function createOrbitalLobeGeometry(): THREE.LatheGeometry {
+  const pts: THREE.Vector2[] = [];
+  const steps = 28;
+  for (let i = 0; i <= steps; i++) {
+    const alpha = (Math.PI / 2) * (1 - i / steps);
+    const r = Math.pow(Math.cos(alpha), 1.45);
+    const y = r * Math.cos(alpha);
+    const rho = r * Math.sin(alpha) * 1.15;
+    pts.push(new THREE.Vector2(rho, y));
+  }
+  const geo = new THREE.LatheGeometry(pts, 32);
+  geo.computeVertexNormals();
+  return geo;
+}
+
 function disposeObjectMaterials(root: THREE.Object3D, sharedGeos: Set<THREE.BufferGeometry>): void {
   const disposedMats = new Set<THREE.Material>();
   root.traverse((obj) => {
@@ -188,6 +208,7 @@ export class MoleculeSceneController {
   private readonly unitCone: THREE.ConeGeometry;
   private readonly orbitalTrackGeo: THREE.TorusGeometry;
   private readonly electronBeadGeo: THREE.SphereGeometry;
+  private readonly orbitalLobeGeo: THREE.LatheGeometry;
   private readonly sharedGeos: Set<THREE.BufferGeometry>;
 
   private readonly raycaster = new THREE.Raycaster();
@@ -262,7 +283,7 @@ export class MoleculeSceneController {
     canvas.style.height = '100%';
     canvas.style.display = 'block';
     canvas.setAttribute('data-testid', 'molecule-webgl-canvas');
-    container.innerHTML = '';
+    container.replaceChildren();
     container.appendChild(canvas);
 
     // Procedural studio reflection environment (zero external HDR assets).
@@ -311,6 +332,7 @@ export class MoleculeSceneController {
     this.unitCone = new THREE.ConeGeometry(1, 1, 22);
     this.orbitalTrackGeo = new THREE.TorusGeometry(1, 0.014, 10, 72);
     this.electronBeadGeo = new THREE.SphereGeometry(0.056, 16, 12);
+    this.orbitalLobeGeo = createOrbitalLobeGeometry();
 
     this.sharedGeos = new Set<THREE.BufferGeometry>([
       this.unitSphere,
@@ -319,6 +341,7 @@ export class MoleculeSceneController {
       this.unitCone,
       this.orbitalTrackGeo,
       this.electronBeadGeo,
+      this.orbitalLobeGeo,
     ]);
 
     // Grounded contact shadow disc + delicate concentric calibration rings (offset on Y to prevent Z-fighting).
@@ -548,15 +571,25 @@ export class MoleculeSceneController {
       });
     }
 
-    // For single elements (e.g. Fe, Au, Og), sculpt translucent valence density shell + tilted orbital rings.
-    if (geom.atoms.length === 1) {
+    // For single elements (e.g. Fe, Au, Og), sculpt translucent valence density shell in structural modes.
+    if (geom.atoms.length === 1 && (input.mode === 'ball-stick' || input.mode === 'space-fill')) {
       this.buildSingleAtomAccents(geom.atoms[0], input.mode);
     }
 
-    // Covalent multi-order bonds in Ball-and-Stick mode.
-    if (input.mode === 'ball-stick') {
+    // Covalent multi-order bonds in Ball-and-Stick and Orbital modes.
+    const showBonds = input.mode !== 'space-fill';
+    if (showBonds) {
       for (const bond of geom.bonds) {
         this.addBondMesh(bond, geom.atoms, geom.planeNormal, getBondMaterial, collarMat, aromaticMat);
+      }
+    }
+
+    // 3D HOMO / LUMO molecular orbital phase lobes overlay.
+    if (input.mode === 'homo' || input.mode === 'lumo') {
+      const targetOrbital =
+        input.mode === 'homo' ? input.frontierOrbitals?.homo : input.frontierOrbitals?.lumo;
+      if (targetOrbital) {
+        this.addFrontierOrbitalLobes(targetOrbital, geom);
       }
     }
 
@@ -567,7 +600,7 @@ export class MoleculeSceneController {
 
     // Dispose unused template materials held only in local lookup map.
     materialCache.forEach((m) => m.dispose());
-    const hasBondsRendered = input.mode === 'ball-stick' && geom.bonds.length > 0;
+    const hasBondsRendered = showBonds && geom.bonds.length > 0;
     const hasAromatic = hasBondsRendered && geom.bonds.some((b) => b.order === 1.5);
     if (!hasBondsRendered) {
       collarMat.dispose();
@@ -874,6 +907,112 @@ export class MoleculeSceneController {
     this.dipoleTipWorld = dir.clone().multiplyScalar(totalLen + 0.54);
   }
 
+  private addFrontierOrbitalLobes(
+    orbital: FrontierOrbitalSpec,
+    geom: CenteredMoleculeGeometry
+  ): void {
+    if (!orbital.contributions || orbital.contributions.length !== geom.atoms.length) return;
+    let maxAmp = 0;
+    for (const c of orbital.contributions) {
+      if (c.weight > maxAmp) maxAmp = c.weight;
+    }
+    if (maxAmp < 1e-6) return;
+
+    const posMat = new THREE.MeshPhysicalMaterial({
+      color: this.isDark ? 0x38bdf8 : 0x2563eb,
+      metalness: 0.04,
+      roughness: 0.16,
+      clearcoat: 0.65,
+      transparent: true,
+      opacity: this.isDark ? 0.64 : 0.58,
+      depthWrite: false,
+      side: THREE.FrontSide,
+      emissive: this.isDark ? 0x0284c7 : 0x1d4ed8,
+      emissiveIntensity: this.isDark ? 0.22 : 0.12,
+    });
+    const negMat = new THREE.MeshPhysicalMaterial({
+      color: this.isDark ? 0xfb7185 : 0xe11d48,
+      metalness: 0.04,
+      roughness: 0.16,
+      clearcoat: 0.65,
+      transparent: true,
+      opacity: this.isDark ? 0.64 : 0.58,
+      depthWrite: false,
+      side: THREE.FrontSide,
+      emissive: this.isDark ? 0xe11d48 : 0xbe123c,
+      emissiveIntensity: this.isDark ? 0.22 : 0.12,
+    });
+
+    const placeLobe = (
+      origin: Vec3Tuple,
+      dirX: number,
+      dirY: number,
+      dirZ: number,
+      length: number,
+      mat: THREE.Material
+    ) => {
+      if (length < 0.09) return;
+      _vDir.set(dirX, dirY, dirZ).normalize();
+      const lobe = new THREE.Mesh(this.orbitalLobeGeo, mat);
+      lobe.position.set(origin[0], origin[1], origin[2]);
+      lobe.quaternion.setFromUnitVectors(_vUp, _vDir);
+      lobe.scale.set(length * 0.72, length * 1.08, length * 0.72);
+      lobe.renderOrder = 3;
+      this.moleculeGroup.add(lobe);
+    };
+
+    const baseScale = geom.atoms.length === 1 ? 1.48 : 1.06;
+    let lobesAdded = 0;
+
+    for (let i = 0; i < geom.atoms.length; i++) {
+      const atom = geom.atoms[i];
+      const contrib = orbital.contributions[i];
+      const totalRel = contrib.weight / maxAmp;
+      if (totalRel < 0.14) continue;
+
+      const sNorm = contrib.s / maxAmp;
+      const pxNorm = contrib.p[0] / maxAmp;
+      const pyNorm = contrib.p[1] / maxAmp;
+      const pzNorm = contrib.p[2] / maxAmp;
+      const pMag = Math.hypot(pxNorm, pyNorm, pzNorm);
+      const dNormRel = contrib.dNorm / maxAmp;
+      const ampRadius = baseScale * (0.45 + 0.7 * Math.sqrt(totalRel));
+
+      if (dNormRel > Math.max(Math.abs(sNorm), pMag) * 1.15 && dNormRel >= 0.25) {
+        const dLen = ampRadius * 1.08;
+        placeLobe(atom.position, 0.92, 0.26, 0.28, dLen, posMat);
+        placeLobe(atom.position, -0.92, -0.26, -0.28, dLen, posMat);
+        placeLobe(atom.position, -0.28, 0.24, 0.92, dLen, negMat);
+        placeLobe(atom.position, 0.28, -0.24, -0.92, dLen, negMat);
+        lobesAdded += 4;
+      } else if (pMag >= Math.abs(sNorm) * 0.35 && pMag >= 0.08) {
+        const ux = pxNorm / pMag;
+        const uy = pyNorm / pMag;
+        const uz = pzNorm / pMag;
+        const posAmp = pMag + 0.55 * sNorm;
+        const negAmp = -pMag + 0.55 * sNorm;
+        const denom = Math.max(pMag + Math.abs(sNorm) * 0.55, 1e-4);
+        const l1 = ampRadius * 1.16 * Math.min(1.25, Math.abs(posAmp) / denom);
+        const l2 = ampRadius * 1.16 * Math.min(1.25, Math.abs(negAmp) / denom);
+        placeLobe(atom.position, ux, uy, uz, l1, posAmp >= 0 ? posMat : negMat);
+        placeLobe(atom.position, -ux, -uy, -uz, l2, negAmp >= 0 ? posMat : negMat);
+        lobesAdded += 2;
+      } else if (Math.abs(sNorm) >= 0.14) {
+        const sSphere = new THREE.Mesh(this.unitSphere, sNorm >= 0 ? posMat : negMat);
+        sSphere.position.set(atom.position[0], atom.position[1], atom.position[2]);
+        sSphere.scale.setScalar(ampRadius * 0.78);
+        sSphere.renderOrder = 3;
+        this.moleculeGroup.add(sSphere);
+        lobesAdded += 1;
+      }
+    }
+
+    if (lobesAdded === 0) {
+      posMat.dispose();
+      negMat.dispose();
+    }
+  }
+
   public zoomBy(factor: number): void {
     const base = this.targetCamPos ? this.targetCamPos.clone() : this.camera.position.clone();
     const offset = base.sub(this.controls.target);
@@ -1173,6 +1312,6 @@ export class MoleculeSceneController {
     this.microBumpTexture.dispose();
     this.envTexture.dispose();
     this.renderer.dispose();
-    this.container.innerHTML = '';
+    this.container.replaceChildren();
   }
 }

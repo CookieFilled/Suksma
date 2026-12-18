@@ -70,7 +70,9 @@ export function buildMoleculeCsv(calc: CalculationOutput): string {
     csvRow([
       'Validation',
       'Molden Round-Trip Audit',
-      calc.validation.checks.iodata_roundtrip ? 'PASS' : 'FAIL',
+      (calc.validation.checks.molden_roundtrip ?? calc.validation.checks.iodata_roundtrip)
+        ? 'PASS'
+        : 'FAIL',
       '',
     ])
   );

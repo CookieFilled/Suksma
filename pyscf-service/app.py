@@ -332,13 +332,206 @@ def resolve_atoms(payload: CalculatePayload) -> tuple[list[tuple[str, tuple[floa
     return atoms, meta
 
 
-def audit_molden_text(molden_text: str, expected_electrons: int) -> bool:
-    if "[Molden Format]" not in molden_text or "[MO]" not in molden_text:
+def audit_molden_text(
+    molden_text: str,
+    expected_atoms: int,
+    expected_electrons: int,
+    expected_mos: int,
+) -> bool:
+    if "[Molden Format]" not in molden_text or "[GTO]" not in molden_text or "[MO]" not in molden_text:
+        return False
+    in_atoms = False
+    atom_rows = 0
+    for raw_line in molden_text.splitlines():
+        line = raw_line.strip()
+        if not line:
+            continue
+        if line.startswith("["):
+            in_atoms = line.upper().startswith("[ATOMS]")
+            continue
+        if in_atoms and len(line.split()) >= 6:
+            atom_rows += 1
+    if atom_rows != expected_atoms:
+        return False
+    enes = re.findall(r"Ene\s*=\s*([0-9.eE+-]+)", molden_text)
+    if len(enes) < expected_mos:
         return False
     occs = [float(val) for val in re.findall(r"Occup\s*=\s*([0-9.eE+-]+)", molden_text)]
     if not occs:
         return False
     return abs(sum(occs) - expected_electrons) < 1e-2
+
+
+def _extract_single_orbital(
+    mol: Any,
+    mo_vec: Any,
+    labels: list[Any],
+    label_name: str,
+    mo_idx: int,
+    spin_name: str,
+    energy_ev: float,
+    occupation: float,
+    full_z_list: list[int],
+    atom_charges: Any,
+) -> dict[str, Any]:
+    natm = int(mol.natm)
+    accum = [
+        {
+            "atomIndex": i,
+            "element": str(mol.atom_symbol(i)),
+            "s": 0.0,
+            "px": 0.0,
+            "py": 0.0,
+            "pz": 0.0,
+            "d_sq": 0.0,
+        }
+        for i in range(natm)
+    ]
+
+    # Determine core shell cutoffs only for all-electron atoms; ECP atoms start numbering at valence
+    atom_max_s_n = [0] * natm
+    atom_max_p_n = [0] * natm
+    parsed_labels: list[tuple[int, int, str, str]] = []
+    for ao_idx, lbl in enumerate(labels):
+        atom_id = int(lbl[0])
+        nl_str = str(lbl[2]).strip().lower()
+        comp_str = str(lbl[3]).strip().lower()
+        m = re.match(r"(\d+)\s*([spdfg])", nl_str)
+        n_q = int(m.group(1)) if m else 0
+        ang = m.group(2) if m else (comp_str[:1] if comp_str[:1] in ("x", "y", "z") else "s")
+        if ang in ("x", "y", "z"):
+            ang = "p"
+        parsed_labels.append((atom_id, n_q, ang, comp_str))
+        if ang == "s" and n_q > atom_max_s_n[atom_id]:
+            atom_max_s_n[atom_id] = n_q
+        elif ang == "p" and n_q > atom_max_p_n[atom_id]:
+            atom_max_p_n[atom_id] = n_q
+
+    for ao_idx, (atom_id, n_q, ang, comp_str) in enumerate(parsed_labels):
+        coeff = float(mo_vec[ao_idx])
+        if not math.isfinite(coeff):
+            continue
+        has_ecp = int(atom_charges[atom_id]) < full_z_list[atom_id]
+        full_z = full_z_list[atom_id]
+        entry = accum[atom_id]
+        if ang == "s":
+            core_s_limit = 0 if (has_ecp or full_z <= 2) else (1 if full_z <= 10 else 2)
+            is_core = n_q > 0 and n_q <= core_s_limit and atom_max_s_n[atom_id] > core_s_limit
+            if not is_core:
+                entry["s"] += coeff
+        elif ang == "p" or comp_str in ("x", "y", "z", "px", "py", "pz"):
+            core_p_limit = 0 if (has_ecp or full_z <= 10) else 2
+            is_core = n_q > 0 and n_q <= core_p_limit and atom_max_p_n[atom_id] > core_p_limit
+            if not is_core:
+                if comp_str in ("x", "px"):
+                    entry["px"] += coeff
+                elif comp_str in ("y", "py"):
+                    entry["py"] += coeff
+                elif comp_str in ("z", "pz"):
+                    entry["pz"] += coeff
+        else:
+            entry["d_sq"] += coeff * coeff
+
+    dom_idx = 0
+    dom_amp = -1.0
+    for idx, entry in enumerate(accum):
+        d_norm = math.sqrt(entry["d_sq"])
+        mag = math.sqrt(entry["s"] ** 2 + entry["px"] ** 2 + entry["py"] ** 2 + entry["pz"] ** 2 + d_norm ** 2)
+        entry["dNorm"] = d_norm
+        entry["weight"] = mag
+        if mag > dom_amp:
+            dom_amp = mag
+            dom_idx = idx
+
+    global_flip = 1.0
+    if dom_amp > 1e-6:
+        dom = accum[dom_idx]
+        p_max = max(abs(dom["px"]), abs(dom["py"]), abs(dom["pz"]))
+        if abs(dom["s"]) >= p_max:
+            lead = dom["s"]
+        elif abs(dom["pz"]) >= abs(dom["py"]) and abs(dom["pz"]) >= abs(dom["px"]):
+            lead = dom["pz"]
+        elif abs(dom["py"]) >= abs(dom["px"]):
+            lead = dom["py"]
+        else:
+            lead = dom["px"]
+        if lead < 0:
+            global_flip = -1.0
+
+    contributions = [
+        {
+            "atomIndex": e["atomIndex"],
+            "element": e["element"],
+            "s": round(e["s"] * global_flip, 5),
+            "p": [
+                round(e["px"] * global_flip, 5),
+                round(e["py"] * global_flip, 5),
+                round(e["pz"] * global_flip, 5),
+            ],
+            "dNorm": round(e["dNorm"], 5),
+            "weight": round(e["weight"], 5),
+        }
+        for e in accum
+    ]
+
+    return {
+        "label": label_name,
+        "index": mo_idx,
+        "spin": spin_name,
+        "energy_ev": round(float(energy_ev), 3),
+        "occupation": round(float(occupation), 3),
+        "contributions": contributions,
+    }
+
+
+def extract_frontier_orbitals(
+    mol: Any,
+    mf: Any,
+    is_open: bool,
+    n_alpha: int,
+    mo_energies_ev: list[float],
+    mo_occupations: list[float],
+    full_z_list: list[int],
+    atom_charges: Any,
+) -> dict[str, Any]:
+    coeff_mat = mf.mo_coeff[0] if is_open else mf.mo_coeff
+    nmo = int(coeff_mat.shape[1])
+    labels = mol.ao_labels(fmt=None)
+    spin_name = "alpha" if is_open else "restricted"
+
+    homo = None
+    if 0 < n_alpha <= nmo:
+        homo_idx = n_alpha - 1
+        homo = _extract_single_orbital(
+            mol,
+            coeff_mat[:, homo_idx],
+            labels,
+            "HOMO",
+            homo_idx,
+            spin_name,
+            mo_energies_ev[homo_idx],
+            mo_occupations[homo_idx],
+            full_z_list,
+            atom_charges,
+        )
+
+    lumo = None
+    if n_alpha < nmo:
+        lumo_idx = n_alpha
+        lumo = _extract_single_orbital(
+            mol,
+            coeff_mat[:, lumo_idx],
+            labels,
+            "LUMO",
+            lumo_idx,
+            spin_name,
+            mo_energies_ev[lumo_idx],
+            mo_occupations[lumo_idx],
+            full_z_list,
+            atom_charges,
+        )
+
+    return {"homo": homo, "lumo": lumo}
 
 
 def build_cache_key(
@@ -507,14 +700,26 @@ def run_pyscf_sync(payload: CalculatePayload) -> dict[str, Any]:
         else:
             molden.orbital_coeff(mol, buf, mf.mo_coeff, ene=mf.mo_energy, occ=mf.mo_occ)
         molden_full = buf.getvalue()
-        molden_ok = audit_molden_text(molden_full, n_elec)
+        expected_mos = len(mo_energies_ev) * (2 if is_open else 1)
+        molden_ok = audit_molden_text(molden_full, int(mol.natm), n_elec, expected_mos)
         molden_preview = molden_full[:4000]
 
         atom_charges = mol.atom_charges()
+        full_z_list = [SYMBOL_TO_Z[atoms[i][0].lower()] for i in range(mol.natm)]
+        frontier_orbitals = extract_frontier_orbitals(
+            mol,
+            mf,
+            is_open,
+            n_alpha,
+            mo_energies_ev,
+            mo_occupations,
+            full_z_list,
+            atom_charges,
+        )
         atoms_out = [
             {
                 "element": atoms[i][0],
-                "atomicNumber": SYMBOL_TO_Z[atoms[i][0].lower()],
+                "atomicNumber": full_z_list[i],
                 "effectiveCharge": float(atom_charges[i]),
                 "coordsAng": [round(float(c), 6) for c in atoms[i][1]],
             }
@@ -531,6 +736,7 @@ def run_pyscf_sync(payload: CalculatePayload) -> dict[str, Any]:
     elapsed = round(time.perf_counter() - started, 4)
     checks: dict[str, Any] = {
         "scf_converged": converged,
+        "molden_roundtrip": molden_ok,
         "iodata_roundtrip": molden_ok,
     }
     notes: list[str] = [f"Computed with genuine PySCF {pyscf.__version__} (libcint/libxc)."]
@@ -585,6 +791,7 @@ def run_pyscf_sync(payload: CalculatePayload) -> dict[str, Any]:
         "mulliken_charges": mulliken_list,
         "scf_history": scf_history,
         "molden_preview": molden_preview,
+        "frontier_orbitals": frontier_orbitals,
         "time_seconds": elapsed,
         "validation": {
             "status": status,

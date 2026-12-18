@@ -297,7 +297,7 @@ export function createApiApp(): express.Express {
       validation_checks: [
         'scf_converged (DIIS RHF/UHF energy + density matrix convergence)',
         'symmetry_zero_dipole (|mu| < 0.01 D for atomic, Td, D2h, D6h, D_inf_h systems)',
-        'iodata_roundtrip (Alpha/Beta Molden serialization & independent orbital/electron audit)',
+        'molden_roundtrip (Alpha/Beta Molden [GTO]/[MO] serialization & orbital/electron audit; also exposed as iodata_roundtrip)',
         'experimental_dipole_comparison (informational comparison vs NIST gas-phase values)',
       ],
       output_schema: {

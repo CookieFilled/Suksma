@@ -1145,12 +1145,16 @@ export default function App() {
                             </span>
                             <span
                               className={
-                                calculation.validation.checks.iodata_roundtrip
+                                (calculation.validation.checks.molden_roundtrip ??
+                                calculation.validation.checks.iodata_roundtrip)
                                   ? 'text-emerald-700 dark:text-emerald-400 font-semibold'
                                   : 'text-rose-700 dark:text-rose-400 font-semibold'
                               }
                             >
-                              {calculation.validation.checks.iodata_roundtrip ? 'Verified' : 'Mismatch'}
+                              {(calculation.validation.checks.molden_roundtrip ??
+                              calculation.validation.checks.iodata_roundtrip)
+                                ? 'Verified'
+                                : 'Mismatch'}
                             </span>
                           </div>
 

@@ -1,9 +1,9 @@
 // Registers deterministic quantum chemistry site actions with the nsDeploy browser runtime.
 // Every action wraps real backend API routes (/api/*) and updates the React workbench cleanly.
 
-const BENCHMARK_MOLECULES = ['water', 'methane', 'ethylene', 'formaldehyde', 'benzene'];
-const METHODS = ['HF', 'B3LYP', 'PBE', 'PBE0'];
-const BASES = ['sto-3g', '3-21g', '6-31g*', 'def2-svp', 'def2-tzvp', 'cc-pvdz'];
+export const BENCHMARK_MOLECULES = ['water', 'methane', 'ethylene', 'formaldehyde', 'benzene'];
+export const METHODS = ['HF', 'B3LYP', 'PBE', 'PBE0'];
+export const BASES = ['sto-3g', '3-21g', '6-31g*', 'def2-svp', 'def2-tzvp', 'cc-pvdz'];
 
 async function postJson(url, payload) {
   const resp = await fetch(url, {
@@ -23,7 +23,7 @@ async function postJson(url, payload) {
   return data;
 }
 
-async function resolvePubchemByName(query) {
+export async function resolvePubchemByName(query) {
   const resp = await fetch(`/api/resolve-molecule?name=${encodeURIComponent(query)}`);
   const data = await resp.json().catch(() => ({}));
   if (!resp.ok) {
@@ -44,6 +44,69 @@ async function resolvePubchemByName(query) {
     xyz: data.xyz,
     source: data.source,
   };
+}
+
+export function summarizeCalculation(result, pubchemMeta = null) {
+  return {
+    molecule: result.molecule,
+    name: result.name,
+    formula: result.formula,
+    point_group: result.point_group,
+    engine: result.engine,
+    engine_mode: result.engine_mode,
+    ...(pubchemMeta || {}),
+    method: result.method,
+    spin_treatment: result.spin_treatment,
+    basis: result.basis,
+    basis_model: result.basis_model,
+    charge: result.charge,
+    spin: result.spin,
+    multiplicity: result.multiplicity,
+    n_basis: result.n_basis,
+    n_electrons: result.n_electrons,
+    converged: result.converged,
+    iterations: result.iterations,
+    energy_hartree: result.energy_hartree,
+    homo_ev: result.homo_ev,
+    lumo_ev: result.lumo_ev,
+    gap_ev: result.gap_ev,
+    s2_expectation: result.s2_expectation,
+    dipole_debye: result.dipole_debye,
+    time_seconds: result.time_seconds,
+    validation: result.validation,
+  };
+}
+
+export async function executeCalculationWithAutoPubchem(args) {
+  let calcArgs = args || {};
+  let pubchemMeta = null;
+  let result = await postJson('/api/calculate', calcArgs);
+  if (
+    result.ok === false &&
+    result.error === 'Unsupported or invalid chemical system' &&
+    !calcArgs.xyz &&
+    calcArgs.molecule
+  ) {
+    const resolved = await resolvePubchemByName(calcArgs.molecule);
+    if (!resolved.ok) {
+      return { ok: false, error: resolved };
+    }
+    pubchemMeta = {
+      pubchem_cid: resolved.cid,
+      pubchem_formula: resolved.formula,
+      pubchem_source: resolved.source,
+    };
+    calcArgs = {
+      ...calcArgs,
+      xyz: resolved.xyz,
+      charge: calcArgs.charge !== undefined ? calcArgs.charge : resolved.charge,
+    };
+    result = await postJson('/api/calculate', calcArgs);
+  }
+  if (result.ok === false) {
+    return { ok: false, error: result };
+  }
+  return { ok: true, result, pubchemMeta };
 }
 
 export function registerActions(actions) {
@@ -187,65 +250,14 @@ export function registerActions(actions) {
       },
     },
     execute: async (args) => {
-      let calcArgs = args;
-      let pubchemMeta = null;
-      let result = await postJson('/api/calculate', calcArgs);
-      if (
-        result.ok === false &&
-        result.error === 'Unsupported or invalid chemical system' &&
-        !args?.xyz &&
-        args?.molecule
-      ) {
-        const resolved = await resolvePubchemByName(args.molecule);
-        if (!resolved.ok) {
-          return resolved;
-        }
-        pubchemMeta = {
-          pubchem_cid: resolved.cid,
-          pubchem_formula: resolved.formula,
-          pubchem_source: resolved.source,
-        };
-        calcArgs = {
-          ...args,
-          xyz: resolved.xyz,
-          charge: args.charge !== undefined ? args.charge : resolved.charge,
-        };
-        result = await postJson('/api/calculate', calcArgs);
-      }
-      if (result.ok === false) {
-        return result;
+      const outcome = await executeCalculationWithAutoPubchem(args);
+      if (!outcome.ok) {
+        return outcome.error;
       }
       if (typeof window !== 'undefined' && window.__qchemWorkbench?.setCalculationResult) {
-        window.__qchemWorkbench.setCalculationResult(result);
+        window.__qchemWorkbench.setCalculationResult(outcome.result);
       }
-      return {
-        molecule: result.molecule,
-        name: result.name,
-        formula: result.formula,
-        point_group: result.point_group,
-        engine: result.engine,
-        engine_mode: result.engine_mode,
-        ...(pubchemMeta || {}),
-        method: result.method,
-        spin_treatment: result.spin_treatment,
-        basis: result.basis,
-        basis_model: result.basis_model,
-        charge: result.charge,
-        spin: result.spin,
-        multiplicity: result.multiplicity,
-        n_basis: result.n_basis,
-        n_electrons: result.n_electrons,
-        converged: result.converged,
-        iterations: result.iterations,
-        energy_hartree: result.energy_hartree,
-        homo_ev: result.homo_ev,
-        lumo_ev: result.lumo_ev,
-        gap_ev: result.gap_ev,
-        s2_expectation: result.s2_expectation,
-        dipole_debye: result.dipole_debye,
-        time_seconds: result.time_seconds,
-        validation: result.validation,
-      };
+      return summarizeCalculation(outcome.result, outcome.pubchemMeta);
     },
   });
 
