@@ -3153,16 +3153,36 @@ async function requestPyscfBenchmark(items, config = readPyscfConfig(), fetchImp
   }
 }
 var cachedHealth = null;
+function describePyscfHost(baseUrl) {
+  if (!baseUrl) return { service_host: null, hosting_provider: null };
+  try {
+    const u = new URL(baseUrl);
+    const host = u.host || null;
+    const hostname = u.hostname.toLowerCase();
+    let provider = "Remote PySCF Service";
+    if (hostname.endsWith(".hf.space") || hostname === "huggingface.co") {
+      provider = "Hugging Face Spaces";
+    } else if (hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1") {
+      provider = "Localhost Python Runtime";
+    }
+    return { service_host: host, hosting_provider: provider };
+  } catch {
+    return { service_host: null, hosting_provider: null };
+  }
+}
 async function probePyscfHealth(config = readPyscfConfig(), fetchImpl = fetch, bypassCache = false) {
   const now = Date.now();
   if (!bypassCache && cachedHealth && cachedHealth.url === config.baseUrl && now - cachedHealth.checkedAt < HEALTH_CACHE_TTL_MS) {
     return cachedHealth.value;
   }
+  const hostInfo = describePyscfHost(config.baseUrl);
   if (!config.baseUrl) {
     const unconfigured = {
       configured: false,
       reachable: false,
       version: null,
+      service_host: null,
+      hosting_provider: null,
       methods: [],
       bases: [],
       ecp_bases: [],
@@ -3184,6 +3204,8 @@ async function probePyscfHealth(config = readPyscfConfig(), fetchImpl = fetch, b
       configured: true,
       reachable: true,
       version: typeof data.version === "string" ? data.version : null,
+      service_host: hostInfo.service_host,
+      hosting_provider: hostInfo.hosting_provider,
       methods: Array.isArray(data.methods) ? data.methods.filter((v) => typeof v === "string") : [...PYSCF_SUPPORTED_METHODS],
       bases: Array.isArray(data.bases) ? data.bases.filter((v) => typeof v === "string") : [...PYSCF_SUPPORTED_BASES],
       ecp_bases: Array.isArray(data.ecp_bases) ? data.ecp_bases.filter((v) => typeof v === "string") : ["def2-svp", "def2-tzvp"],
@@ -3196,6 +3218,8 @@ async function probePyscfHealth(config = readPyscfConfig(), fetchImpl = fetch, b
       configured: true,
       reachable: false,
       version: null,
+      service_host: hostInfo.service_host,
+      hosting_provider: hostInfo.hosting_provider,
       methods: [],
       bases: [],
       ecp_bases: [],
@@ -3961,6 +3985,9 @@ function createApiApp() {
         pyscf_configured: pyscf.configured,
         pyscf_reachable: pyscf.reachable,
         pyscf_version: pyscf.version,
+        pyscf_provider: pyscf.hosting_provider,
+        pyscf_host: pyscf.service_host,
+        execution_topology: pyscf.reachable ? `Frontend & /api/* proxy run on this site, dispatching PySCF computations server-side to \u0938\u0942\u0915\u094D\u0937\u094D\u092E \xB7 S\u016Bk\u1E63ma's dedicated compute backend on ${pyscf.hosting_provider || "remote Python service"}${pyscf.service_host ? ` (${pyscf.service_host})` : ""}; Built-in TS SCF/DFT fallback runs in Node.js.` : "Built-in TS SCF/DFT solver executes directly inside this site Node.js runtime (remote PySCF microservice not attached).",
         allow_fallback: pyscf.allow_fallback,
         available_methods: availableMethods,
         available_bases: availableBases

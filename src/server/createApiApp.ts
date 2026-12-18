@@ -263,6 +263,11 @@ export function createApiApp(): express.Express {
         pyscf_configured: pyscf.configured,
         pyscf_reachable: pyscf.reachable,
         pyscf_version: pyscf.version,
+        pyscf_provider: pyscf.hosting_provider,
+        pyscf_host: pyscf.service_host,
+        execution_topology: pyscf.reachable
+          ? `Frontend & /api/* proxy run on this site, dispatching PySCF computations server-side to सूक्ष्म · Sūkṣma's dedicated compute backend on ${pyscf.hosting_provider || 'remote Python service'}${pyscf.service_host ? ` (${pyscf.service_host})` : ''}; Built-in TS SCF/DFT fallback runs in Node.js.`
+          : 'Built-in TS SCF/DFT solver executes directly inside this site Node.js runtime (remote PySCF microservice not attached).',
         allow_fallback: pyscf.allow_fallback,
         available_methods: availableMethods,
         available_bases: availableBases,

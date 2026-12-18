@@ -23,6 +23,8 @@ export interface PyscfHealthStatus {
   configured: boolean;
   reachable: boolean;
   version: string | null;
+  service_host: string | null;
+  hosting_provider: string | null;
   methods: string[];
   bases: string[];
   ecp_bases: string[];
@@ -256,6 +258,27 @@ export async function requestPyscfBenchmark(
 
 let cachedHealth: { url: string | null; checkedAt: number; value: PyscfHealthStatus } | null = null;
 
+function describePyscfHost(baseUrl: string | null): {
+  service_host: string | null;
+  hosting_provider: string | null;
+} {
+  if (!baseUrl) return { service_host: null, hosting_provider: null };
+  try {
+    const u = new URL(baseUrl);
+    const host = u.host || null;
+    const hostname = u.hostname.toLowerCase();
+    let provider = 'Remote PySCF Service';
+    if (hostname.endsWith('.hf.space') || hostname === 'huggingface.co') {
+      provider = 'Hugging Face Spaces';
+    } else if (hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '::1') {
+      provider = 'Localhost Python Runtime';
+    }
+    return { service_host: host, hosting_provider: provider };
+  } catch {
+    return { service_host: null, hosting_provider: null };
+  }
+}
+
 export async function probePyscfHealth(
   config: PyscfClientConfig = readPyscfConfig(),
   fetchImpl: FetchLike = fetch,
@@ -266,11 +289,15 @@ export async function probePyscfHealth(
     return cachedHealth.value;
   }
 
+  const hostInfo = describePyscfHost(config.baseUrl);
+
   if (!config.baseUrl) {
     const unconfigured: PyscfHealthStatus = {
       configured: false,
       reachable: false,
       version: null,
+      service_host: null,
+      hosting_provider: null,
       methods: [],
       bases: [],
       ecp_bases: [],
@@ -298,6 +325,8 @@ export async function probePyscfHealth(
       configured: true,
       reachable: true,
       version: typeof data.version === 'string' ? data.version : null,
+      service_host: hostInfo.service_host,
+      hosting_provider: hostInfo.hosting_provider,
       methods: Array.isArray(data.methods) ? data.methods.filter((v): v is string => typeof v === 'string') : [...PYSCF_SUPPORTED_METHODS],
       bases: Array.isArray(data.bases) ? data.bases.filter((v): v is string => typeof v === 'string') : [...PYSCF_SUPPORTED_BASES],
       ecp_bases: Array.isArray(data.ecp_bases) ? data.ecp_bases.filter((v): v is string => typeof v === 'string') : ['def2-svp', 'def2-tzvp'],
@@ -310,6 +339,8 @@ export async function probePyscfHealth(
       configured: true,
       reachable: false,
       version: null,
+      service_host: hostInfo.service_host,
+      hosting_provider: hostInfo.hosting_provider,
       methods: [],
       bases: [],
       ecp_bases: [],

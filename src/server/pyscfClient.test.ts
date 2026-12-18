@@ -129,12 +129,14 @@ test('probePyscfHealth reads version, methods, and bases cleanly', async () => {
     )) as typeof fetch;
 
   const health = await probePyscfHealth(
-    { baseUrl: 'http://pyscf.internal:8000', token: '', timeoutMs: 5000, allowFallback: true },
+    { baseUrl: 'https://ripiece-suksma-pyscf.hf.space', token: '', timeoutMs: 5000, allowFallback: true },
     healthyFetch,
     true
   );
   assert.equal(health.configured, true);
   assert.equal(health.reachable, true);
   assert.equal(health.version, '2.8.0');
+  assert.equal(health.service_host, 'ripiece-suksma-pyscf.hf.space');
+  assert.equal(health.hosting_provider, 'Hugging Face Spaces');
   assert.deepEqual(health.bases, ['sto-3g', '6-31g*', 'def2-svp']);
 });
