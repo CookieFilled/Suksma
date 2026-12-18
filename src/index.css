@@ -9,21 +9,54 @@
     --font-devanagari: 'Noto Sans Devanagari', 'Plus Jakarta Sans', system-ui, sans-serif;
     --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
 
-    /* Rainbow Prism Palette */
-    --prism-blue: #4285f4;
-    --prism-red: #ea4335;
-    --prism-yellow: #fbbc05;
-    --prism-green: #34a853;
-    --prism-violet: #8b5cf6;
+    /* VS Code Light+ Modern Palette */
+    --vscode-bg: #ffffff;
+    --vscode-chrome: #f3f3f3;
+    --vscode-surface: #f8f8f8;
+    --vscode-elevated: #ececec;
+    --vscode-hover: #e8e8e8;
+    --vscode-active: #e4eef9;
+    --vscode-border: #e5e5e5;
+    --vscode-border-strong: #cecece;
+    --vscode-fg: #1f2328;
+    --vscode-fg-strong: #0f172a;
+    --vscode-muted: #616670;
+    --vscode-accent: #005fb8;
+    --vscode-accent-hover: #004c94;
+    --vscode-statusbar: #005fb8;
+    --vscode-statusbar-fg: #ffffff;
   }
 
   html {
     font-family: var(--font-sans);
-    background-color: #fafbfe;
-    color: #1d1d1f;
+    background-color: var(--vscode-chrome);
+    color: var(--vscode-fg);
     color-scheme: light;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  html.dark {
+    /* VS Code Dark+ Modern Palette */
+    --vscode-bg: #1e1e1e;
+    --vscode-chrome: #181818;
+    --vscode-surface: #252526;
+    --vscode-elevated: #2d2d2d;
+    --vscode-hover: #2a2d2e;
+    --vscode-active: #04395e;
+    --vscode-border: #2b2b2b;
+    --vscode-border-strong: #3c3c3c;
+    --vscode-fg: #cccccc;
+    --vscode-fg-strong: #ffffff;
+    --vscode-muted: #858585;
+    --vscode-accent: #0078d4;
+    --vscode-accent-hover: #1f8ad2;
+    --vscode-statusbar: #181818;
+    --vscode-statusbar-fg: #cccccc;
+
+    background-color: var(--vscode-chrome);
+    color: var(--vscode-fg);
+    color-scheme: dark;
   }
 
   html.lenis,
@@ -43,12 +76,6 @@
     overflow: hidden;
   }
 
-  html.dark {
-    background-color: #07070a;
-    color: #f5f5f7;
-    color-scheme: dark;
-  }
-
   h1, h2, h3, .font-display {
     font-family: var(--font-display);
   }
@@ -62,373 +89,138 @@
   font-family: var(--font-devanagari);
 }
 
-/* --- Rainbow Liquid Glass System (Light + OLED Dark) --- */
-
-/* Luminous diffused aurora pools behind frosted glass layers */
-.suksma-glass-backdrop {
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 0;
-  background-color: #f3f6fc;
-  background-image:
-    radial-gradient(62% 54% at 8% 12%, rgba(66, 133, 244, 0.28) 0%, rgba(66, 133, 244, 0) 70%),
-    radial-gradient(54% 48% at 92% 14%, rgba(234, 67, 53, 0.22) 0%, rgba(234, 67, 53, 0) 68%),
-    radial-gradient(56% 52% at 16% 88%, rgba(251, 188, 5, 0.24) 0%, rgba(251, 188, 5, 0) 70%),
-    radial-gradient(58% 54% at 86% 86%, rgba(52, 168, 83, 0.24) 0%, rgba(52, 168, 83, 0) 70%),
-    linear-gradient(125deg, rgba(66, 133, 244, 0.08) 0%, rgba(234, 67, 53, 0.06) 34%, rgba(251, 188, 5, 0.07) 68%, rgba(52, 168, 83, 0.08) 100%);
+/* Crisp VS Code Thin Scrollbars */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
 }
 
-.dark .suksma-glass-backdrop {
-  background-color: #05060a;
-  background-image:
-    radial-gradient(60% 52% at 10% 10%, rgba(66, 133, 244, 0.26) 0%, rgba(66, 133, 244, 0) 70%),
-    radial-gradient(54% 48% at 90% 14%, rgba(234, 67, 53, 0.20) 0%, rgba(234, 67, 53, 0) 68%),
-    radial-gradient(54% 50% at 14% 88%, rgba(251, 188, 5, 0.16) 0%, rgba(251, 188, 5, 0) 70%),
-    radial-gradient(58% 54% at 86% 84%, rgba(52, 168, 83, 0.20) 0%, rgba(52, 168, 83, 0) 70%);
+::-webkit-scrollbar-track {
+  background: transparent;
 }
 
-.rainbow-glass-header {
+::-webkit-scrollbar-thumb {
+  background: rgba(121, 121, 121, 0.32);
+  border-radius: 0;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(121, 121, 121, 0.54);
+}
+
+/* VS Code Surface & Structural Primitives */
+.ide-chrome {
+  background-color: var(--vscode-chrome);
+  color: var(--vscode-fg);
+}
+
+.ide-editor-bg {
+  background-color: var(--vscode-bg);
+  color: var(--vscode-fg);
+}
+
+.ide-panel {
+  background-color: var(--vscode-bg);
+  border: 1px solid var(--vscode-border);
+  border-radius: 6px;
+}
+
+.ide-stage-frame {
   position: relative;
-  background: rgba(255, 255, 255, 0.56);
-  backdrop-filter: blur(26px) saturate(210%);
-  -webkit-backdrop-filter: blur(26px) saturate(210%);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.72);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.92),
-    0 4px 24px -8px rgba(66, 133, 244, 0.18);
+  background-color: var(--vscode-bg);
+  border: 1px solid var(--vscode-border-strong);
+  border-radius: 6px;
 }
 
-.rainbow-glass-header::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: -1px;
-  height: 1.5px;
-  pointer-events: none;
-  background: linear-gradient(
-    90deg,
-    rgba(66, 133, 244, 0) 0%,
-    rgba(66, 133, 244, 0.55) 20%,
-    rgba(234, 67, 53, 0.50) 42%,
-    rgba(251, 188, 5, 0.54) 64%,
-    rgba(52, 168, 83, 0.55) 82%,
-    rgba(66, 133, 244, 0) 100%
-  );
+.ide-btn-primary {
+  background-color: var(--vscode-accent);
+  color: #ffffff;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  transition: background-color 140ms ease, opacity 140ms ease;
 }
 
-.dark .rainbow-glass-header {
-  background: rgba(14, 15, 22, 0.58);
-  border-bottom-color: rgba(255, 255, 255, 0.12);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.14),
-    0 4px 28px -8px rgba(66, 133, 244, 0.28);
+.ide-btn-primary:hover:not(:disabled) {
+  background-color: var(--vscode-accent-hover);
 }
 
-/* Frosted rainbow glass tab track */
-.rainbow-glass-track {
-  position: relative;
-  background: linear-gradient(
-    135deg,
-    rgba(255, 255, 255, 0.56) 0%,
-    rgba(248, 250, 255, 0.44) 50%,
-    rgba(255, 255, 255, 0.52) 100%
-  );
-  backdrop-filter: blur(22px) saturate(210%);
-  -webkit-backdrop-filter: blur(22px) saturate(210%);
-  box-shadow:
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.96),
-    inset 0 -1px 0 rgba(15, 23, 42, 0.05),
-    0 6px 22px -6px rgba(66, 133, 244, 0.18),
-    0 2px 10px -4px rgba(234, 67, 53, 0.10);
+.ide-btn-secondary {
+  background-color: var(--vscode-surface);
+  color: var(--vscode-fg);
+  border: 1px solid var(--vscode-border-strong);
+  border-radius: 4px;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
 }
 
-.rainbow-glass-track::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  padding: 1.15px;
-  pointer-events: none;
-  background: linear-gradient(
-    115deg,
-    rgba(66, 133, 244, 0.46),
-    rgba(234, 67, 53, 0.36),
-    rgba(251, 188, 5, 0.42),
-    rgba(52, 168, 83, 0.44),
-    rgba(66, 133, 244, 0.46)
-  );
-  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-  -webkit-mask-composite: xor;
-  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-  mask-composite: exclude;
+.ide-btn-secondary:hover:not(:disabled) {
+  background-color: var(--vscode-hover);
 }
 
-.dark .rainbow-glass-track {
-  background: linear-gradient(
-    135deg,
-    rgba(30, 32, 44, 0.58) 0%,
-    rgba(20, 22, 30, 0.48) 100%
-  );
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.16),
-    0 6px 22px -6px rgba(0, 0, 0, 0.65),
-    0 2px 14px -4px rgba(66, 133, 244, 0.22);
+.ide-input {
+  background-color: var(--vscode-surface);
+  color: var(--vscode-fg-strong);
+  border: 1px solid var(--vscode-border-strong);
+  border-radius: 4px;
+  transition: border-color 120ms ease;
 }
 
-.dark .rainbow-glass-track::before {
-  background: linear-gradient(
-    115deg,
-    rgba(96, 165, 250, 0.52),
-    rgba(248, 113, 113, 0.42),
-    rgba(251, 191, 36, 0.44),
-    rgba(74, 222, 128, 0.46),
-    rgba(96, 165, 250, 0.52)
-  );
+.ide-input:focus {
+  outline: none;
+  border-color: var(--vscode-accent);
 }
 
-/* Active liquid glass pill inside tab tracks */
-.rainbow-glass-pill {
-  background: linear-gradient(
-    135deg,
-    rgba(255, 255, 255, 0.88) 0%,
-    rgba(247, 250, 255, 0.78) 50%,
-    rgba(255, 252, 246, 0.84) 100%
-  );
-  box-shadow:
-    inset 0 1.5px 0 rgba(255, 255, 255, 1),
-    0 4px 14px -3px rgba(66, 133, 244, 0.28),
-    0 1px 8px -2px rgba(52, 168, 83, 0.18);
-}
-
-.rainbow-glass-pill::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  padding: 1.35px;
-  pointer-events: none;
-  background: linear-gradient(
-    120deg,
-    rgba(66, 133, 244, 0.82),
-    rgba(234, 67, 53, 0.72),
-    rgba(251, 188, 5, 0.76),
-    rgba(52, 168, 83, 0.78),
-    rgba(66, 133, 244, 0.82)
-  );
-  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-  -webkit-mask-composite: xor;
-  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-  mask-composite: exclude;
-}
-
-.dark .rainbow-glass-pill {
-  background: linear-gradient(
-    135deg,
-    rgba(52, 56, 72, 0.82) 0%,
-    rgba(36, 38, 50, 0.74) 100%
-  );
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.24),
-    0 4px 16px -2px rgba(66, 133, 244, 0.34),
-    0 1px 10px -2px rgba(234, 67, 53, 0.22);
-}
-
-.dark .rainbow-glass-pill::before {
-  background: linear-gradient(
-    120deg,
-    rgba(96, 165, 250, 0.84),
-    rgba(248, 113, 113, 0.72),
-    rgba(251, 191, 36, 0.74),
-    rgba(74, 222, 128, 0.78),
-    rgba(96, 165, 250, 0.84)
-  );
-}
-
-/* Luminous white & rainbow frosted liquid-glass cards (1-level translucent surface) */
-.glass-card {
-  position: relative;
-  background: linear-gradient(
-    145deg,
-    rgba(255, 255, 255, 0.56) 0%,
-    rgba(255, 255, 255, 0.36) 55%,
-    rgba(244, 248, 255, 0.48) 100%
-  );
-  backdrop-filter: blur(28px) saturate(210%);
-  -webkit-backdrop-filter: blur(28px) saturate(210%);
-  border-radius: 24px;
-  box-shadow:
-    inset 0 1.5px 1px rgba(255, 255, 255, 0.98),
-    inset 0 -1px 1px rgba(66, 133, 244, 0.14),
-    0 18px 42px -14px rgba(15, 23, 42, 0.12),
-    0 6px 22px -6px rgba(66, 133, 244, 0.14);
-}
-
-.glass-card::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  padding: 1.25px;
-  pointer-events: none;
-  background: linear-gradient(
-    135deg,
-    rgba(66, 133, 244, 0.44) 0%,
-    rgba(234, 67, 53, 0.32) 34%,
-    rgba(251, 188, 5, 0.36) 68%,
-    rgba(52, 168, 83, 0.40) 100%
-  );
-  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-  -webkit-mask-composite: xor;
-  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-  mask-composite: exclude;
-}
-
-.dark .glass-card {
-  background: linear-gradient(
-    145deg,
-    rgba(28, 30, 42, 0.54) 0%,
-    rgba(16, 17, 25, 0.40) 100%
-  );
-  box-shadow:
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.22),
-    inset 0 -1px 0 rgba(66, 133, 244, 0.14),
-    0 20px 46px -14px rgba(0, 0, 0, 0.78),
-    0 6px 24px -6px rgba(66, 133, 244, 0.20);
-}
-
-.dark .glass-card::before {
-  background: linear-gradient(
-    135deg,
-    rgba(96, 165, 250, 0.46) 0%,
-    rgba(248, 113, 113, 0.32) 34%,
-    rgba(251, 191, 36, 0.34) 68%,
-    rgba(74, 222, 128, 0.42) 100%
-  );
-}
-
-/* Non-blurred WebGL stage perimeter (preserves crisp Three.js rendering with subtle rainbow bezel) */
-.prism-stage-frame {
-  position: relative;
-  border-radius: 18px;
-  box-shadow:
-    inset 0 0 0 1.25px rgba(66, 133, 244, 0.24),
-    0 10px 26px -10px rgba(66, 133, 244, 0.18);
-}
-
-.dark .prism-stage-frame {
-  box-shadow:
-    inset 0 0 0 1.25px rgba(96, 165, 250, 0.28),
-    0 12px 30px -10px rgba(0, 0, 0, 0.68);
-}
-
-/* High-contrast 4-color Google spectrum wordmark gradient */
 .brand-suksma-gradient {
-  background-image: linear-gradient(
-    90deg,
-    #1a73e8 0%,
-    #d93025 36%,
-    #e37400 68%,
-    #188038 100%
-  );
+  background-image: linear-gradient(90deg, #0078d4 0%, #3794ff 55%, #4ec9b0 100%);
 }
 
 .dark .brand-suksma-gradient {
-  background-image: linear-gradient(
-    90deg,
-    #8ab4f8 0%,
-    #f28b82 36%,
-    #fdd663 68%,
-    #81c995 100%
-  );
+  background-image: linear-gradient(90deg, #4fc1ff 0%, #3794ff 55%, #4ec9b0 100%);
 }
 
-/* Iridescent subtle primary glass button */
-.rainbow-cta-btn {
-  background: linear-gradient(135deg, #2563eb 0%, #4285f4 55%, #0ea5e9 100%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.35),
-    0 6px 18px -6px rgba(66, 133, 244, 0.55);
-}
-
-.rainbow-cta-btn:hover:not(:disabled) {
-  background: linear-gradient(135deg, #1d4ed8 0%, #3b82f6 55%, #0284c7 100%);
-}
-
-/* Smooth GPU-composited hover micro-dynamics */
 .qb-interactive {
   transition:
-    transform 200ms cubic-bezier(0.16, 1, 0.3, 1),
-    border-color 180ms ease,
-    background-color 180ms ease,
-    color 180ms ease,
-    box-shadow 180ms ease;
-}
-
-.qb-interactive:hover:not(:disabled) {
-  transform: translate3d(0, -1px, 0);
-}
-
-.qb-interactive:active:not(:disabled) {
-  transform: translate3d(0, 0, 0) scale(0.99);
-}
-
-/* When driven by Magnetic spring wrapper, let the shared ticker own transform */
-[data-magnetic="ready"] > .qb-interactive {
-  transition:
-    border-color 180ms ease,
-    background-color 180ms ease,
-    color 180ms ease,
-    box-shadow 180ms ease;
-}
-
-[data-magnetic="ready"] > .qb-interactive:hover:not(:disabled),
-[data-magnetic="ready"] > .qb-interactive:active:not(:disabled) {
-  transform: none;
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease,
+    opacity 140ms ease;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .qb-interactive,
-  .qb-interactive:hover:not(:disabled),
-  .qb-interactive:active:not(:disabled) {
+  .qb-interactive {
     transition: none;
-    transform: none;
   }
 }
 
-/* Official nsDeploy Browser Runtime Integration Styling + Liquid Glass Chatbox */
+/* Official nsDeploy Browser Runtime Styled as VS Code Copilot Side Bar */
 #agent-app {
   --ns-font: 'IBM Plex Sans', 'Noto Sans Devanagari', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-  --ns-bg: rgba(255, 255, 255, 0.62);
-  --ns-fg: #1d1d1f;
-  --ns-primary: #2563eb;
-  --ns-accent: #4285f4;
-  --ns-border: rgba(255, 255, 255, 0.65);
-  --ns-panelbg: rgba(255, 255, 255, 0.42);
-  --ns-msgbg: rgba(255, 255, 255, 0.68);
-  --ns-muted: #5f6368;
+  --ns-bg: var(--vscode-bg);
+  --ns-fg: var(--vscode-fg);
+  --ns-primary: var(--vscode-accent);
+  --ns-accent: #3794ff;
+  --ns-border: var(--vscode-border-strong);
+  --ns-panelbg: var(--vscode-chrome);
+  --ns-msgbg: var(--vscode-surface);
+  --ns-muted: var(--vscode-muted);
   font-family: var(--ns-font);
   position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
 }
 
-.dark #agent-app {
-  --ns-bg: rgba(24, 26, 36, 0.62);
-  --ns-fg: #f5f5f7;
-  --ns-primary: #3b82f6;
-  --ns-accent: #60a5fa;
-  --ns-border: rgba(255, 255, 255, 0.14);
-  --ns-panelbg: rgba(20, 22, 32, 0.48);
-  --ns-msgbg: rgba(34, 36, 48, 0.66);
-  --ns-muted: #98989d;
-}
-
-/* Critical: override runtime ui.js min-height:480px so #ns-input / #ns-send never overflow behind [data-ns-slot="agents"] */
 #agent-app.ns-composed-app [data-ns-slot="chat"] {
-  height: 400px;
-  min-height: 400px;
+  height: 380px;
+  min-height: 320px;
   position: relative;
   z-index: 2;
+}
+
+#agent-app .ns-title,
+#agent-app h1,
+#agent-app h2 {
+  font-size: 13px !important;
+  font-weight: 600 !important;
 }
 
 #agent-app.ns-composed-app [data-ns-slot="chat"] > .ns-chat {
@@ -442,21 +234,15 @@
 #agent-app .ns-chat {
   background: var(--ns-panelbg);
   color: var(--ns-fg);
-  border: 1px solid var(--ns-border);
-  backdrop-filter: blur(18px) saturate(185%);
-  -webkit-backdrop-filter: blur(18px) saturate(185%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
-  border-radius: 16px;
-}
-
-.dark #agent-app .ns-chat {
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  border: 1px solid var(--vscode-border-strong);
+  border-radius: 6px;
 }
 
 #agent-app .ns-msgs {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
+  padding: 8px;
 }
 
 #agent-app .ns-inputbar {
@@ -465,29 +251,35 @@
   flex-wrap: nowrap;
   align-items: center;
   gap: 6px;
-  padding: 8px 10px;
-  background: transparent;
-  border-top: 1px solid var(--ns-border);
+  padding: 8px;
+  background: var(--vscode-surface);
+  border-top: 1px solid var(--vscode-border-strong);
 }
 
 #agent-app .ns-inputbar input.ns-input,
 #agent-app .ns-inputbar textarea.ns-input {
   flex: 1 1 0%;
   min-width: 0;
-  padding: 7px 10px;
-  font-size: 13px;
-  background: var(--ns-bg);
-  color: var(--ns-fg);
-  border: 1px solid var(--ns-border);
-  border-radius: 11px;
+  padding: 6px 9px;
+  font-size: 12.5px;
+  background: var(--vscode-bg);
+  color: var(--vscode-fg-strong);
+  border: 1px solid var(--vscode-border-strong);
+  border-radius: 4px;
+}
+
+#agent-app .ns-inputbar input.ns-input:focus,
+#agent-app .ns-inputbar textarea.ns-input:focus {
+  outline: none;
+  border-color: var(--vscode-accent);
 }
 
 #agent-app .ns-inputbar button {
   flex-shrink: 0;
   white-space: nowrap;
-  padding: 7px 11px;
+  padding: 6px 11px;
   font-size: 12px;
-  border-radius: 11px;
+  border-radius: 4px;
 }
 
 #agent-app .ns-input::placeholder {
@@ -495,59 +287,69 @@
 }
 
 #agent-app .ns-send {
-  background: linear-gradient(135deg, #2563eb 0%, #4285f4 100%);
+  background: var(--vscode-accent);
   color: #ffffff;
+  border: 1px solid transparent;
+}
+
+#agent-app .ns-send:hover:not(:disabled) {
+  background: var(--vscode-accent-hover);
 }
 
 #agent-app [data-ns-slot="agents"] {
   position: relative;
   z-index: 1;
-  margin-top: 10px;
+  margin-top: 8px;
 }
 
 #agent-app .ns-agents,
 #agent-app .ns-agent-card,
 #agent-app .ns-settings {
-  background: var(--ns-panelbg);
+  background: var(--vscode-surface);
   color: var(--ns-fg);
-  border: 1px solid var(--ns-border);
-  border-radius: 14px;
+  border: 1px solid var(--vscode-border-strong);
+  border-radius: 4px;
 }
 
 #agent-app .ns-anode {
-  border: 1px solid var(--ns-border);
-  background: var(--ns-bg);
-  border-radius: 10px;
+  border: 1px solid var(--vscode-border-strong);
+  background: var(--vscode-bg);
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 11px;
 }
 
 #agent-app .ns-settings input,
 #agent-app .ns-settings select {
-  background: var(--ns-bg);
-  color: var(--ns-fg);
-  border: 1px solid var(--ns-border);
-  border-radius: 10px;
+  background: var(--vscode-bg);
+  color: var(--vscode-fg-strong);
+  border: 1px solid var(--vscode-border-strong);
+  border-radius: 4px;
 }
 
 #agent-app .ns-header {
   flex-wrap: wrap;
   gap: 8px;
-  padding: 2px 0 10px;
-  border-bottom: 1px solid var(--ns-border);
+  padding: 0 0 8px;
+  border-bottom: 1px solid var(--vscode-border);
 }
 
 #agent-app .ns-llmbadge {
-  border: none;
+  border: 1px solid var(--vscode-border-strong);
+  background: var(--vscode-surface);
+  font-family: var(--font-mono);
   font-weight: 500;
   font-size: 11px;
-  padding: 4px 10px;
-  border-radius: 9999px;
+  padding: 2px 8px;
+  border-radius: 4px;
 }
 
 #agent-app .ns-devtoggle {
-  border: 1px solid var(--ns-border);
-  background: var(--ns-panelbg);
-  border-radius: 9999px;
-  padding: 4px 10px;
+  border: 1px solid var(--vscode-border-strong);
+  background: var(--vscode-surface);
+  border-radius: 4px;
+  padding: 2px 8px;
+  font-size: 11px;
 }
 
 #agent-app .ns-brand {
@@ -579,7 +381,7 @@
 }
 
 #agent-app .ns-w-toggle {
-  font-size: 13px;
+  font-size: 12.5px;
 }
 
 #agent-app button {
@@ -592,22 +394,25 @@
 
 #agent-app .ns-devtoggle:not(.on):hover,
 #agent-app .ns-modal-close:hover {
-  background: transparent;
+  background: var(--vscode-hover);
 }
 
 #agent-app .ns-consent {
   background: #fffbeb;
-  color: #0f172a;
+  color: #1f2328;
+  border: 1px solid #f59e0b;
+  border-radius: 4px;
 }
 
 .dark #agent-app .ns-consent {
-  background: #1f1b12;
+  background: #2b2210;
   color: #fef3c7;
   border-color: #78350f;
 }
 
 #agent-app .ns-msg {
   overflow-wrap: break-word;
+  border-radius: 4px;
 }
 
 #agent-app .ns-consent-actions {
@@ -624,28 +429,22 @@ body > dialog.assistant-review {
   width: 90%;
   max-height: 85vh;
   overflow: auto;
-  border: 1px solid #cbd5e1;
-  border-radius: 14px;
-  padding: 24px;
-  background: #ffffff;
-  color: #0f172a;
-  font-family: 'IBM Plex Sans', system-ui, sans-serif;
-  box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.15);
-}
-
-html.dark body > dialog.assistant-review {
-  background: #12151b;
-  color: #f1f5f9;
-  border-color: #262c36;
+  border: 1px solid var(--vscode-border-strong);
+  border-radius: 6px;
+  padding: 20px;
+  background: var(--vscode-bg);
+  color: var(--vscode-fg-strong);
+  font-family: var(--font-sans);
+  box-shadow: 0 18px 38px rgb(0 0 0 / 0.35);
 }
 
 body > dialog.assistant-review::backdrop {
-  background: rgb(11 13 16 / 0.65);
+  background: rgb(0 0 0 / 0.65);
 }
 
 body > dialog.assistant-review h2 {
   margin: 0 0 8px;
-  font-size: 1.125rem;
+  font-size: 1rem;
   font-weight: 600;
 }
 
@@ -653,17 +452,13 @@ body > dialog.assistant-review dl {
   display: grid;
   grid-template-columns: fit-content(40%) 1fr;
   gap: 6px 16px;
-  margin: 14px 0;
-  font-size: 0.875rem;
+  margin: 12px 0;
+  font-size: 0.8125rem;
 }
 
 body > dialog.assistant-review dt {
   font-weight: 600;
-  color: #475569;
-}
-
-html.dark body > dialog.assistant-review dt {
-  color: #94a3b8;
+  color: var(--vscode-muted);
 }
 
 body > dialog.assistant-review dd {
@@ -674,33 +469,28 @@ body > dialog.assistant-review dd {
 
 body > dialog.assistant-review .review-actions {
   display: flex;
-  gap: 10px;
-  margin-top: 18px;
+  gap: 8px;
+  margin-top: 16px;
 }
 
 body > dialog.assistant-review .review-confirm {
-  background: #2563eb;
+  background: var(--vscode-accent);
   color: #ffffff;
   border: none;
-  border-radius: 9999px;
-  padding: 8px 16px;
-  font-size: 0.875rem;
+  border-radius: 4px;
+  padding: 6px 14px;
+  font-size: 0.8125rem;
   font-weight: 500;
   cursor: pointer;
 }
 
 body > dialog.assistant-review .review-decline {
   background: transparent;
-  color: #334155;
-  border: 1px solid #cbd5e1;
-  border-radius: 9999px;
-  padding: 8px 16px;
-  font-size: 0.875rem;
+  color: var(--vscode-fg);
+  border: 1px solid var(--vscode-border-strong);
+  border-radius: 4px;
+  padding: 6px 14px;
+  font-size: 0.8125rem;
   font-weight: 500;
   cursor: pointer;
-}
-
-html.dark body > dialog.assistant-review .review-decline {
-  color: #cbd5e1;
-  border-color: #334155;
 }

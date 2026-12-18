@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { motion } from 'motion/react';
 import type { CalculationOutput } from '../types/quantum';
 
 interface OrbitalAndScfProps {
@@ -88,7 +87,7 @@ export const OrbitalAndScfCharts: React.FC<OrbitalAndScfProps> = ({
             </h3>
             <div className="flex items-center gap-2">
               {isOpenShell && (
-                <div className="relative inline-flex rounded-full rainbow-glass-track p-0.5 text-[10px] font-mono">
+                <div className="inline-flex rounded-[4px] border border-[#cecece] dark:border-[#3c3c3c] bg-[#f8f8f8] dark:bg-[#252526] p-0.5 text-[10px] font-mono">
                   {(
                     [
                       { id: 'alpha', label: `Alpha (${calculation.n_alpha})` },
@@ -101,19 +100,12 @@ export const OrbitalAndScfCharts: React.FC<OrbitalAndScfProps> = ({
                         key={ch.id}
                         type="button"
                         onClick={() => setSpinChannel(ch.id)}
-                        className={`relative px-2 py-0.5 rounded-full transition-colors z-10 ${
+                        className={`px-2 py-0.5 rounded-[3px] transition-colors cursor-pointer ${
                           active
-                            ? 'text-[#1d1d1f] dark:text-[#f5f5f7]'
-                            : 'text-[#5f6368] dark:text-[#98989d]'
+                            ? 'bg-[#005fb8] dark:bg-[#0078d4] text-white'
+                            : 'text-[#616670] dark:text-[#858585] hover:text-[#1f2328] dark:hover:text-[#ffffff]'
                         }`}
                       >
-                        {active && (
-                          <motion.span
-                            layoutId="orbital-spin-pill"
-                            transition={{ type: 'spring', stiffness: 440, damping: 34 }}
-                            className="absolute inset-0 rounded-full rainbow-glass-pill -z-10"
-                          />
-                        )}
                         {ch.label}
                       </button>
                     );
@@ -281,7 +273,7 @@ export const BenchmarkCharts: React.FC<BenchmarkChartsProps> = ({ results }) => 
   const maxTime = Math.max(...results.map((r) => r.time_seconds), 1);
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 pt-6 border-t border-black/[0.06] dark:border-white/[0.08]">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 pt-5 border-t border-[#e5e5e5] dark:border-[#2b2b2b]">
       <div>
         <div className="flex items-center justify-between mb-3">
           <h4 className="text-sm font-display font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">

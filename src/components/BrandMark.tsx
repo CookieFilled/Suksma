@@ -6,7 +6,7 @@ interface BrandMarkProps {
   size?: 'header' | 'inline';
 }
 
-const PRISM_DOTS = ['#4285F4', '#EA4335', '#FBBC05', '#34A853'] as const;
+const PRISM_DOTS = ['#3794ff', '#4ec9b0', '#dcdcaa', '#c586c0'] as const;
 
 /**
  * Displays "सूक्ष्म" in Hindi Devanagari script by default and smoothly
@@ -19,30 +19,30 @@ export const BrandMark: React.FC<BrandMarkProps> = ({ onClick, size = 'header' }
     <span className="inline-flex items-center gap-2.5 whitespace-nowrap">
       <span
         aria-hidden="true"
-        className="grid grid-cols-2 gap-[2.5px] p-1 rounded-lg bg-white/80 dark:bg-white/10 ring-1 ring-black/[0.06] dark:ring-white/[0.12] shadow-xs transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]"
+        className="grid grid-cols-2 gap-[2px] p-[3px] rounded-[4px] bg-[#ececec] dark:bg-[#252526] border border-[#cecece] dark:border-[#3c3c3c] transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)]"
         style={{
-          transform: hovered ? 'rotate(90deg) scale(1.05)' : 'rotate(0deg) scale(1)',
+          transform: hovered ? 'rotate(90deg) scale(1.04)' : 'rotate(0deg) scale(1)',
         }}
       >
         {PRISM_DOTS.map((color) => (
           <span
             key={color}
             style={{ backgroundColor: color }}
-            className="w-1.5 h-1.5 rounded-full"
+            className="w-1 h-1 rounded-[1px]"
           />
         ))}
       </span>
 
-      <span className="relative inline-grid place-items-center min-w-[82px] text-left">
+      <span className="relative inline-grid place-items-center min-w-[66px] text-left">
         <motion.span
           lang="hi"
           initial={false}
           animate={{
             opacity: hovered ? 0 : 1,
-            y: hovered ? -7 : 0,
+            y: hovered ? -5 : 0,
           }}
-          transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
-          className="col-start-1 row-start-1 font-devanagari font-bold tracking-normal text-[#1d1d1f] dark:text-[#f5f5f7] leading-none"
+          transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+          className="col-start-1 row-start-1 font-devanagari font-bold tracking-normal text-[#1f2328] dark:text-[#cccccc] leading-none"
         >
           सूक्ष्म
         </motion.span>
@@ -51,10 +51,10 @@ export const BrandMark: React.FC<BrandMarkProps> = ({ onClick, size = 'header' }
           initial={false}
           animate={{
             opacity: hovered ? 1 : 0,
-            y: hovered ? 0 : 7,
+            y: hovered ? 0 : 5,
           }}
-          transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
-          className="col-start-1 row-start-1 font-display font-semibold tracking-[-0.025em] brand-suksma-gradient bg-clip-text text-transparent leading-none"
+          transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+          className="col-start-1 row-start-1 font-display font-semibold tracking-[-0.02em] brand-suksma-gradient bg-clip-text text-transparent leading-none"
         >
           Sūkṣma
         </motion.span>
@@ -89,7 +89,7 @@ export const BrandMark: React.FC<BrandMarkProps> = ({ onClick, size = 'header' }
       onMouseLeave={() => setHovered(false)}
       onFocus={() => setHovered(true)}
       onBlur={() => setHovered(false)}
-      className="group relative inline-flex items-center px-2.5 py-1 -ml-2.5 rounded-full text-[18px] whitespace-nowrap shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4285F4]/50"
+      className="group relative inline-flex items-center px-2 py-1 rounded text-[13px] whitespace-nowrap shrink-0 cursor-pointer hover:bg-[#e8e8e8] dark:hover:bg-[#2a2d2e] focus:outline-none focus-visible:ring-1 focus-visible:ring-[#0078d4]"
     >
       {labelContent}
     </button>

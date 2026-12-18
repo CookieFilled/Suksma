@@ -1,7 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { KeyRound } from 'lucide-react';
-import { MaskedText } from './MaskedText';
-import { Magnetic } from './Magnetic';
+import { KeyRound, Sparkles, Terminal } from 'lucide-react';
 import type {
   BenchmarkResponse,
   CalculationOutput,
@@ -266,60 +264,72 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
     <aside
       id="agent-network"
       aria-label="Open Agentic Web Assistant"
-      className="flex flex-col gap-3.5"
+      className="flex flex-col h-full min-h-0"
     >
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <MaskedText
-            as="h2"
-            text="Agentic Web Console"
-            immediate
-            delay={0.08}
-            className="text-base font-display font-semibold tracking-tight text-[#1d1d1f] dark:text-[#f5f5f7]"
+      {/* Secondary Side Bar Title Row */}
+      <div className="h-9 px-3 flex items-center justify-between gap-2 border-b border-[#e5e5e5] dark:border-[#2b2b2b] shrink-0">
+        <div className="flex items-center gap-2 min-w-0">
+          <Sparkles className="w-3.5 h-3.5 text-[#005fb8] dark:text-[#3794ff] shrink-0" aria-hidden="true" />
+          <span className="text-[11px] font-semibold tracking-wider uppercase text-[#1f2328] dark:text-[#cccccc] truncate">
+            Agentic Copilot
+          </span>
+          <span
+            aria-hidden="true"
+            className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+              bootedOk ? 'bg-emerald-500' : 'bg-amber-400 animate-pulse'
+            }`}
           />
-          <p id="assistant-status" role="status" className="text-xs text-[#6e6e73] dark:text-[#98989d] mt-0.5">
-            {statusText}
-          </p>
         </div>
-        <Magnetic strength={0.18} maxOffset={5}>
-          <button
-            type="button"
-            onClick={openByokSettings}
-            title="Optional: supply your own LLM API key instead of the site default Gemini proxy"
-            className="qb-interactive rainbow-glass-track inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#1d1d1f] dark:text-[#f5f5f7] rounded-full whitespace-nowrap shrink-0"
-          >
-            <KeyRound className="w-3.5 h-3.5 text-[#4285F4]" aria-hidden="true" />
-            BYOK
-          </button>
-        </Magnetic>
+        <button
+          type="button"
+          onClick={openByokSettings}
+          title="Optional: supply your own LLM API key instead of the site default Gemini proxy"
+          className="qb-interactive ide-btn-secondary inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-mono whitespace-nowrap shrink-0 cursor-pointer"
+        >
+          <KeyRound className="w-3 h-3 text-[#005fb8] dark:text-[#3794ff]" aria-hidden="true" />
+          BYOK
+        </button>
       </div>
 
-      {bootedOk && (
-        <div className="divide-y divide-black/[0.05] dark:divide-white/[0.07] border-y border-black/[0.05] dark:border-white/[0.07]">
-          {SAMPLE_PROMPTS.map((q) => (
-            <button
-              key={q}
-              type="button"
-              onClick={() => sendSampleQuery(q)}
-              className="w-full text-left text-xs py-2 px-1 text-[#0071e3] dark:text-[#0a84ff] hover:underline truncate transition-colors"
-            >
-              {q}
-            </button>
-          ))}
+      <div className="p-3 flex flex-col gap-2.5 flex-1 min-h-0 overflow-y-auto">
+        <p
+          id="assistant-status"
+          role="status"
+          className="text-[11px] font-mono text-[#616670] dark:text-[#858585] truncate"
+          title={statusText}
+        >
+          {statusText}
+        </p>
+
+        {bootedOk && (
+          <div className="space-y-1">
+            {SAMPLE_PROMPTS.map((q) => (
+              <button
+                key={q}
+                type="button"
+                onClick={() => sendSampleQuery(q)}
+                className="w-full text-left font-mono text-[11px] py-1.5 px-2 rounded border border-[#e5e5e5] dark:border-[#2b2b2b] bg-[#ffffff] dark:bg-[#1e1e1e] text-[#005fb8] dark:text-[#4fc1ff] hover:bg-[#e8e8e8] dark:hover:bg-[#2a2d2e] hover:border-[#0078d4] truncate transition-colors flex items-center gap-1.5 cursor-pointer"
+                title={q}
+              >
+                <Terminal className="w-3 h-3 opacity-70 shrink-0" aria-hidden="true" />
+                <span className="truncate">{q}</span>
+              </button>
+            ))}
+          </div>
+        )}
+
+        {/* Official nsDeploy runtime mount */}
+        <div id="agent-app" className="w-full flex-1 min-h-0">
+          <div data-ns-slot="header" />
+          <div data-ns-slot="chat" data-lenis-prevent />
+          <div data-ns-slot="agents" className="mt-2" />
+          <div data-ns-slot="settings" className="mt-2" />
         </div>
-      )}
 
-      {/* Official nsDeploy runtime mount */}
-      <div id="agent-app" className="w-full">
-        <div data-ns-slot="header" />
-        <div data-ns-slot="chat" data-lenis-prevent />
-        <div data-ns-slot="agents" className="mt-2.5" />
-        <div data-ns-slot="settings" className="mt-2" />
+        <p className="text-[11px] text-[#616670] dark:text-[#858585] leading-relaxed border-t border-[#e5e5e5] dark:border-[#2b2b2b] pt-2">
+          Default inference routes via the site Gemini proxy (no key required). Optional BYOK keys stay browser-local.
+        </p>
       </div>
-
-      <p className="text-[11px] text-[#5f6368] dark:text-[#98989d] leading-relaxed">
-        Default inference runs through the site Google Gemini proxy without a key. Optional BYOK keys stay browser-local and are never sent to the site proxy.
-      </p>
     </aside>
   );
 };

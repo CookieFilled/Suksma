@@ -1,6 +1,4 @@
 import React, { useMemo, useState } from 'react';
-import { motion } from 'motion/react';
-import { MaskedText } from './MaskedText';
 import type { CalculationOutput } from '../types/quantum';
 
 interface PipelineShowcaseProps {
@@ -187,36 +185,31 @@ export const PipelineShowcase: React.FC<PipelineShowcaseProps> = ({ calculation 
       id="pipeline"
       data-testid="pipeline-showcase"
       data-active-stage={activeStage}
-      className="space-y-6"
+      className="space-y-4"
     >
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="max-w-2xl">
-          <MaskedText
-            as="h2"
-            immediate
-            text="Deterministic Solver Pipeline"
-            className="text-xl font-display font-semibold tracking-tight text-[#1d1d1f] dark:text-[#f5f5f7]"
-          />
-          <p className="text-sm text-[#6e6e73] dark:text-[#98989d] mt-1">
+          <h2 className="text-base font-display font-semibold tracking-tight text-[#0f172a] dark:text-[#ffffff]">
+            Deterministic Solver Pipeline
+          </h2>
+          <p className="text-xs font-mono text-[#616670] dark:text-[#858585] mt-0.5">
             Inspect each execution phase populated directly from the active molecule calculation.
           </p>
         </div>
-        <span className="text-xs font-mono tabular-nums text-[#6e6e73] dark:text-[#98989d] whitespace-nowrap shrink-0">
-          Stage {activeStage + 1} of {stages.length}
+        <span className="text-xs font-mono tabular-nums text-[#616670] dark:text-[#858585] whitespace-nowrap shrink-0">
+          Stage {activeStage + 1} / {stages.length}
         </span>
       </div>
 
-      {/* Rainbow Liquid Glass Stage Switcher + Spectrum Progress Line */}
-      <div className="space-y-3">
+      {/* VS Code Stage Tab Strip + Progress Bar */}
+      <div className="space-y-2">
         <div
           role="tablist"
           aria-label="Quantum solver pipeline stages"
-          className="inline-flex flex-wrap items-center p-1 rounded-full rainbow-glass-track"
+          className="inline-flex flex-wrap items-center rounded-[4px] border border-[#cecece] dark:border-[#3c3c3c] bg-[#f8f8f8] dark:bg-[#252526] p-0.5"
         >
           {stages.map((item, index) => {
             const selected = index === activeStage;
-            const stageColors = ['#4285F4', '#EA4335', '#FBBC05', '#34A853'];
-            const dotColor = stageColors[index % stageColors.length];
             return (
               <button
                 key={item.id}
@@ -226,24 +219,13 @@ export const PipelineShowcase: React.FC<PipelineShowcaseProps> = ({ calculation 
                 aria-controls={`pipeline-panel-${item.id}`}
                 id={`pipeline-tab-${item.id}`}
                 onClick={() => setActiveStage(index)}
-                className={`relative px-4 py-1.5 rounded-full text-xs font-medium transition-colors z-10 whitespace-nowrap inline-flex items-center gap-1.5 ${
+                className={`px-3 py-1 rounded-[3px] text-xs font-mono transition-colors whitespace-nowrap inline-flex items-center gap-1.5 cursor-pointer ${
                   selected
-                    ? 'text-[#1d1d1f] dark:text-[#f5f5f7]'
-                    : 'text-[#5f6368] dark:text-[#98989d] hover:text-[#1d1d1f] dark:hover:text-[#f5f5f7]'
+                    ? 'bg-[#005fb8] dark:bg-[#0078d4] text-white font-medium'
+                    : 'text-[#616670] dark:text-[#cccccc] hover:bg-[#e8e8e8] dark:hover:bg-[#2a2d2e]'
                 }`}
               >
-                {selected && (
-                  <motion.span
-                    layoutId="pipeline-stage-pill"
-                    transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-                    className="absolute inset-0 rounded-full rainbow-glass-pill -z-10"
-                  />
-                )}
-                <span
-                  aria-hidden="true"
-                  style={{ backgroundColor: dotColor, opacity: selected ? 1 : 0.45 }}
-                  className="w-1.5 h-1.5 rounded-full transition-opacity"
-                />
+                <span>{index + 1}.</span>
                 {item.shortLabel}
               </button>
             );
@@ -251,44 +233,40 @@ export const PipelineShowcase: React.FC<PipelineShowcaseProps> = ({ calculation 
         </div>
 
         <div
-          className="h-1 w-full bg-black/[0.06] dark:bg-white/[0.08] overflow-hidden rounded-full"
+          className="h-[2px] w-full bg-[#e5e5e5] dark:bg-[#2b2b2b] overflow-hidden"
           aria-hidden="true"
         >
           <div
-            className="h-full w-full origin-left bg-gradient-to-r from-[#4285F4] via-[#EA4335] via-[#FBBC05] to-[#34A853] transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]"
+            className="h-full w-full origin-left bg-[#005fb8] dark:bg-[#0078d4] transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)]"
             style={{ transform: `scaleX(${(activeStage + 1) / stages.length})` }}
           />
         </div>
       </div>
 
-      {/* Selective Glass Stage Card */}
-      <motion.div
-        key={stage.id}
+      {/* Stage Details Panel */}
+      <div
         id={`pipeline-panel-${stage.id}`}
         role="tabpanel"
         aria-labelledby={`pipeline-tab-${stage.id}`}
-        initial={{ opacity: 0.92, y: 4 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.14, ease: [0.16, 1, 0.3, 1] }}
-        className="glass-card p-6 space-y-6"
+        className="ide-panel p-5 space-y-5"
       >
         <div>
-          <h3 className="text-lg font-display font-semibold tracking-tight text-[#1d1d1f] dark:text-[#f5f5f7]">
+          <h3 className="text-sm font-display font-semibold tracking-tight text-[#0f172a] dark:text-[#ffffff]">
             {stage.title}
           </h3>
-          <p className="text-sm text-[#6e6e73] dark:text-[#98989d] mt-1.5 leading-relaxed max-w-3xl">
+          <p className="text-xs text-[#616670] dark:text-[#cccccc] mt-1 leading-relaxed max-w-3xl">
             {stage.summary}
           </p>
         </div>
 
-        <dl className="grid grid-cols-2 sm:grid-cols-4 gap-6 py-4 border-y border-black/[0.06] dark:border-white/[0.08]">
+        <dl className="grid grid-cols-2 sm:grid-cols-4 gap-5 py-3.5 border-y border-[#e5e5e5] dark:border-[#2b2b2b]">
           {stage.metrics.map((metric) => (
             <div key={metric.label} className="min-w-0">
-              <dt className="text-xs text-[#6e6e73] dark:text-[#98989d] truncate">
+              <dt className="text-[11px] font-mono text-[#616670] dark:text-[#858585] truncate">
                 {metric.label}
               </dt>
               <dd
-                className="text-sm sm:text-base font-mono font-semibold tabular-nums text-[#1d1d1f] dark:text-[#f5f5f7] mt-1 truncate"
+                className="text-sm font-mono font-semibold tabular-nums text-[#0f172a] dark:text-[#ffffff] mt-1 truncate"
                 title={metric.value}
               >
                 {metric.value}
@@ -297,18 +275,18 @@ export const PipelineShowcase: React.FC<PipelineShowcaseProps> = ({ calculation 
           ))}
         </dl>
 
-        <div className="min-w-0 space-y-2">
-          <div className="text-xs font-medium text-[#6e6e73] dark:text-[#98989d]">
+        <div className="min-w-0 space-y-1.5">
+          <div className="text-[11px] font-mono text-[#616670] dark:text-[#858585]">
             {stage.artifactTitle}
           </div>
           <pre
             data-lenis-prevent
-            className="max-w-full p-4 bg-[#1d1d1f] dark:bg-[#141416] text-[#f5f5f7] rounded-2xl text-xs font-mono leading-relaxed overflow-x-auto"
+            className="max-w-full p-3.5 bg-[#f3f3f3] dark:bg-[#181818] border border-[#e5e5e5] dark:border-[#2b2b2b] text-[#1f2328] dark:text-[#d4d4d4] rounded text-xs font-mono leading-relaxed overflow-x-auto"
           >
             {stage.artifactLines.join('\n')}
           </pre>
         </div>
-      </motion.div>
+      </div>
     </section>
   );
 };

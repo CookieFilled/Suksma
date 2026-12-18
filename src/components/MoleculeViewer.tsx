@@ -1,5 +1,4 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { motion } from 'motion/react';
 import { Minus, Plus, RotateCcw, Tag } from 'lucide-react';
 import { resolveSystemSpec } from '../quantum/constants';
 import { getElementBySymbol } from '../quantum/elements';
@@ -228,30 +227,30 @@ export const MoleculeViewer: React.FC<MoleculeViewerProps> = ({
     hoveredAtom !== null ? (calculation?.mulliken_charges[hoveredAtom]?.charge ?? null) : null;
 
   return (
-    <div className="flex flex-col gap-3">
-      {/* Open Apple Header Row */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h3 className="text-sm font-display font-semibold tracking-[-0.01em] text-[#1d1d1f] dark:text-[#f5f5f7]">
-            3D Molecular Geometry &amp; Dipole
+    <div className="flex flex-col gap-2.5">
+      {/* Compact IDE Viewport Header */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-[#0f172a] dark:text-[#ffffff]">
+            3D Molecular Viewport
           </h3>
-          <p className="text-xs text-[#6e6e73] dark:text-[#98989d]">
-            {displayName} ({displayFormula}) · Point Group {displayPointGroup} · Drag to orbit
-          </p>
+          <span className="text-[11px] font-mono text-[#616670] dark:text-[#858585] truncate">
+            {displayName} ({displayFormula}) · PG {displayPointGroup}
+          </span>
         </div>
         <button
           type="button"
           onClick={() => controllerRef.current?.resetView()}
           aria-label="Reset molecule orientation"
-          className="qb-interactive rainbow-glass-track inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#1d1d1f] dark:text-[#f5f5f7] rounded-full whitespace-nowrap shrink-0"
+          className="qb-interactive ide-btn-secondary inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-mono whitespace-nowrap shrink-0 cursor-pointer"
         >
-          <RotateCcw className="w-3.5 h-3.5 text-[#4285F4]" aria-hidden="true" />
+          <RotateCcw className="w-3 h-3 text-[#005fb8] dark:text-[#3794ff]" aria-hidden="true" />
           Reset
         </button>
       </div>
 
-      {/* Non-Blurred 3D Studio WebGL Viewport with subtle chromatic perimeter frame */}
-      <div className="prism-stage-frame bg-white/45 dark:bg-[#0e1018]/55 overflow-hidden">
+      {/* Non-Blurred Crisp WebGL Stage */}
+      <div className="ide-stage-frame overflow-hidden">
         <div
           ref={stageRef}
           data-molecule-parallax
@@ -262,7 +261,7 @@ export const MoleculeViewer: React.FC<MoleculeViewerProps> = ({
           className="relative w-full h-72 cursor-grab active:cursor-grabbing select-none touch-none overflow-hidden"
         >
           {webglUnavailable ? (
-            <div className="w-full h-full flex items-center justify-center px-6 text-center text-xs text-[#6e6e73] dark:text-[#98989d]">
+            <div className="w-full h-full flex items-center justify-center px-6 text-center text-xs font-mono text-[#616670] dark:text-[#858585]">
               WebGL 3D rendering is unavailable in this browser. Enable hardware or software WebGL acceleration to inspect {displayName} in 3D.
             </div>
           ) : (
@@ -277,14 +276,14 @@ export const MoleculeViewer: React.FC<MoleculeViewerProps> = ({
                     }}
                     className="absolute top-0 left-0 flex flex-col items-center leading-none opacity-0 will-change-transform"
                   >
-                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-white/92 dark:bg-[#1c1c1e]/92 shadow-xs text-[10px] font-mono leading-none text-[#1d1d1f] dark:text-[#f5f5f7] whitespace-nowrap">
+                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[3px] border border-[#cecece] dark:border-[#3c3c3c] bg-white/95 dark:bg-[#1e1e1e]/95 text-[10px] font-mono leading-none text-[#1f2328] dark:text-[#cccccc] whitespace-nowrap">
                       <span
                         style={{ backgroundColor: badge.cpk }}
-                        className="w-1.5 h-1.5 rounded-full border border-black/15 shrink-0"
+                        className="w-1.5 h-1.5 rounded-[2px] border border-black/20 shrink-0"
                       />
                       <span className="font-semibold">{badge.symbol}</span>
                       {badge.charge !== null && renderMode === 'ball-stick' && (
-                        <span className="text-[9px] tabular-nums text-[#6e6e73] dark:text-[#98989d]">
+                        <span className="text-[9px] tabular-nums text-[#616670] dark:text-[#858585]">
                           {badge.charge >= 0 ? '+' : ''}
                           {badge.charge.toFixed(2)}
                         </span>
@@ -295,28 +294,28 @@ export const MoleculeViewer: React.FC<MoleculeViewerProps> = ({
                 {showDipoleLabel && (
                   <div
                     ref={dipoleLabelRef}
-                    className="absolute top-0 left-0 px-2 py-0.5 rounded-md bg-white/94 dark:bg-[#1c1c1e]/94 shadow-xs text-[10px] font-mono font-semibold tabular-nums text-[#0071e3] dark:text-[#0a84ff] whitespace-nowrap opacity-0 will-change-transform"
+                    className="absolute top-0 left-0 px-1.5 py-0.5 rounded-[3px] border border-[#005fb8]/40 dark:border-[#0078d4]/60 bg-white/95 dark:bg-[#1e1e1e]/95 text-[10px] font-mono font-semibold tabular-nums text-[#005fb8] dark:text-[#4fc1ff] whitespace-nowrap opacity-0 will-change-transform"
                   >
                     mu = {dipoleMag.toFixed(3)} D
                   </div>
                 )}
                 {(renderMode === 'homo' || renderMode === 'lumo') && (
-                  <div className="absolute top-2.5 left-2.5 inline-flex items-center gap-2.5 px-2.5 py-1 rounded-full bg-white/90 dark:bg-[#1c1c1e]/90 shadow-xs text-[10px] font-mono text-[#1d1d1f] dark:text-[#f5f5f7]">
+                  <div className="absolute top-2.5 left-2.5 inline-flex items-center gap-2.5 px-2.5 py-1 rounded-[4px] border border-[#cecece] dark:border-[#3c3c3c] bg-white/95 dark:bg-[#181818]/95 text-[10px] font-mono text-[#1f2328] dark:text-[#cccccc]">
                     <span className="inline-flex items-center gap-1">
-                      <span className="w-2 h-2 rounded-full bg-[#2563eb] dark:bg-[#38bdf8]" />
+                      <span className="w-2 h-2 rounded-[2px] bg-[#2563eb] dark:bg-[#38bdf8]" />
                       +
                     </span>
                     <span className="inline-flex items-center gap-1">
-                      <span className="w-2 h-2 rounded-full bg-[#e11d48] dark:bg-[#fb7185]" />
+                      <span className="w-2 h-2 rounded-[2px] bg-[#e11d48] dark:bg-[#fb7185]" />
                       -
                     </span>
                     {activeOrbital ? (
-                      <span className="tabular-nums text-[#5f6368] dark:text-[#98989d]">
+                      <span className="tabular-nums text-[#616670] dark:text-[#9cdcfe]">
                         {activeOrbital.label} #{activeOrbital.index + 1} ·{' '}
                         {activeOrbital.energy_ev.toFixed(2)} eV (occ {activeOrbital.occupation})
                       </span>
                     ) : (
-                      <span className="text-[#5f6368] dark:text-[#98989d]">
+                      <span className="text-[#616670] dark:text-[#858585]">
                         Run calculation to compute {renderMode.toUpperCase()} lobes
                       </span>
                     )}
@@ -328,12 +327,12 @@ export const MoleculeViewer: React.FC<MoleculeViewerProps> = ({
         </div>
       </div>
 
-      {/* Rainbow Glass Render Controls + Coordinate Telemetry Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
+      {/* Crisp IDE Render Mode Toolbar + Telemetry Footer */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div
           role="group"
           aria-label="3D Render style"
-          className="relative inline-flex items-center rounded-full rainbow-glass-track p-0.5 text-[11px]"
+          className="inline-flex items-center rounded-[4px] border border-[#cecece] dark:border-[#3c3c3c] bg-[#f8f8f8] dark:bg-[#252526] p-0.5 text-[11px]"
         >
           {(
             [
@@ -354,53 +353,47 @@ export const MoleculeViewer: React.FC<MoleculeViewerProps> = ({
                 disabled={disabled}
                 onClick={() => setRenderMode(opt.id)}
                 aria-pressed={active}
-                className={`relative px-3 py-1 rounded-full font-medium transition-colors z-10 whitespace-nowrap disabled:opacity-35 ${
+                className={`px-2.5 py-1 rounded-[3px] font-mono transition-colors whitespace-nowrap disabled:opacity-35 cursor-pointer ${
                   active
-                    ? 'text-[#1d1d1f] dark:text-[#f5f5f7]'
-                    : 'text-[#5f6368] dark:text-[#98989d] hover:text-[#1d1d1f] dark:hover:text-[#f5f5f7]'
+                    ? 'bg-[#005fb8] dark:bg-[#0078d4] text-white font-medium'
+                    : 'text-[#616670] dark:text-[#cccccc] hover:bg-[#e8e8e8] dark:hover:bg-[#2a2d2e]'
                 }`}
               >
-                {active && (
-                  <motion.span
-                    layoutId="viewer-render-pill"
-                    transition={{ type: 'spring', stiffness: 440, damping: 34 }}
-                    className="absolute inset-0 rounded-full rainbow-glass-pill -z-10"
-                  />
-                )}
                 {opt.label}
               </button>
             );
           })}
         </div>
 
-        <div className="inline-flex items-center gap-2">
+        <div className="inline-flex items-center gap-1.5">
           <button
             type="button"
             onClick={() => setShowLabels((v) => !v)}
             aria-pressed={showLabels}
-            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium transition-colors ${
+            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[4px] border text-[11px] font-mono transition-colors cursor-pointer ${
               showLabels
-                ? 'bg-[#e8f2fc] dark:bg-[#0a84ff]/20 text-[#0071e3] dark:text-[#0a84ff]'
-                : 'bg-[#f2f2f7] dark:bg-[#1c1c1e] text-[#6e6e73] dark:text-[#98989d] hover:text-[#1d1d1f] dark:hover:text-[#f5f5f7]'
+                ? 'bg-[#e4eef9] dark:bg-[#04395e] border-[#005fb8]/50 dark:border-[#0078d4] text-[#005fb8] dark:text-[#ffffff]'
+                : 'bg-[#f8f8f8] dark:bg-[#252526] border-[#cecece] dark:border-[#3c3c3c] text-[#616670] dark:text-[#858585] hover:text-[#1f2328] dark:hover:text-[#ffffff]'
             }`}
           >
             <Tag className="w-3 h-3" aria-hidden="true" />
             Labels
           </button>
-          <div className="inline-flex items-center rounded-full bg-[#f2f2f7] dark:bg-[#1c1c1e] p-0.5">
+          <div className="inline-flex items-center rounded-[4px] border border-[#cecece] dark:border-[#3c3c3c] bg-[#f8f8f8] dark:bg-[#252526]">
             <button
               type="button"
               onClick={() => controllerRef.current?.zoomBy(1.22)}
               aria-label="Zoom out 3D molecule"
-              className="p-1.5 rounded-full text-[#6e6e73] dark:text-[#98989d] hover:text-[#1d1d1f] dark:hover:text-white transition-colors"
+              className="p-1.5 text-[#616670] dark:text-[#cccccc] hover:bg-[#e8e8e8] dark:hover:bg-[#2a2d2e] transition-colors cursor-pointer"
             >
               <Minus className="w-3 h-3" aria-hidden="true" />
             </button>
+            <span className="h-4 w-px bg-[#cecece] dark:bg-[#3c3c3c]" aria-hidden="true" />
             <button
               type="button"
               onClick={() => controllerRef.current?.zoomBy(0.82)}
               aria-label="Zoom in 3D molecule"
-              className="p-1.5 rounded-full text-[#6e6e73] dark:text-[#98989d] hover:text-[#1d1d1f] dark:hover:text-white transition-colors"
+              className="p-1.5 text-[#616670] dark:text-[#cccccc] hover:bg-[#e8e8e8] dark:hover:bg-[#2a2d2e] transition-colors cursor-pointer"
             >
               <Plus className="w-3 h-3" aria-hidden="true" />
             </button>
@@ -408,10 +401,10 @@ export const MoleculeViewer: React.FC<MoleculeViewerProps> = ({
         </div>
       </div>
 
-      {/* Inline Unboxed Geometry Summary */}
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono tabular-nums text-[#6e6e73] dark:text-[#98989d]">
+      {/* Inline Geometry Summary */}
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono tabular-nums text-[#616670] dark:text-[#858585]">
         {activeHoverAtom && hoveredAtom !== null ? (
-          <span className="text-[#1d1d1f] dark:text-[#f5f5f7]">
+          <span className="text-[#0f172a] dark:text-[#ffffff]">
             Atom #{hoveredAtom + 1} ({activeHoverAtom.element}, Z={activeHoverAtom.atomicNumber}): (
             {activeHoverAtom.coordsAng.map((v) => v.toFixed(3)).join(', ')}) A
             {activeHoverCharge !== null &&

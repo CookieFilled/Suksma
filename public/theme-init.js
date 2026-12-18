@@ -1,6 +1,6 @@
 (function () {
   try {
     var saved = localStorage.getItem('suksma_theme');
-    if (saved === 'dark') document.documentElement.classList.add('dark');
+    if (saved !== 'light') document.documentElement.classList.add('dark');
   } catch (e) {}
 })();

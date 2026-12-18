@@ -461,7 +461,7 @@ export class MoleculeSceneController {
   public applyTheme(isDark: boolean): void {
     const changed = this.isDark !== isDark;
     this.isDark = isDark;
-    const bgHex = isDark ? 0x141416 : 0xf5f5f7;
+    const bgHex = isDark ? 0x191a1f : 0xf7f8fa;
     this.scene.background = new THREE.Color(bgHex);
     this.scene.fog = new THREE.Fog(bgHex, 15, 36);
 

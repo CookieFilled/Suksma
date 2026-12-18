@@ -12,6 +12,18 @@ import {
   Grid3X3,
   FileSpreadsheet,
   FileText,
+  Atom,
+  BarChart3,
+  GitBranch,
+  ShieldCheck,
+  Search,
+  PanelLeft,
+  PanelBottom,
+  PanelRight,
+  ChevronDown,
+  ChevronRight,
+  Sparkles,
+  Terminal,
 } from 'lucide-react';
 import {
   BENCHMARK_MOLECULES,
@@ -25,11 +37,7 @@ import { BenchmarkTable } from './components/BenchmarkTable';
 import { AgentRuntimePanel } from './components/AgentRuntimePanel';
 import { SpecConformancePanel } from './components/SpecConformancePanel';
 import { PeriodicTableModal } from './components/PeriodicTableModal';
-import { AmbientFieldCanvas } from './components/AmbientFieldCanvas';
-import { CursorTrailCanvas } from './components/CursorTrailCanvas';
 import { BrandMark } from './components/BrandMark';
-import { MaskedText } from './components/MaskedText';
-import { Magnetic } from './components/Magnetic';
 import { PipelineShowcase } from './components/PipelineShowcase';
 import { useMotionEngine } from './motion/SmoothScrollProvider';
 import { downloadMoleculeCsv, downloadMoleculePdf } from './utils/reportExport';
@@ -47,17 +55,17 @@ type WorkspaceTab = 'workbench' | 'benchmarks' | 'pipeline' | 'protocol';
 type SystemMode = 'presets' | 'elements' | 'xyz';
 type InspectorTab = 'orbitals' | 'scf' | 'wavefunction';
 
-const WORKSPACE_TABS: Array<{ id: WorkspaceTab; label: string; dotColor: string }> = [
-  { id: 'workbench', label: 'Workbench', dotColor: '#4285F4' },
-  { id: 'benchmarks', label: 'Benchmarks', dotColor: '#EA4335' },
-  { id: 'pipeline', label: 'Pipeline', dotColor: '#FBBC05' },
-  { id: 'protocol', label: 'Protocol', dotColor: '#34A853' },
+const WORKSPACE_TABS: Array<{ id: WorkspaceTab; label: string; fileTag: string; dotColor: string }> = [
+  { id: 'workbench', label: 'Workbench', fileTag: 'viewport.3d', dotColor: '#3794ff' },
+  { id: 'benchmarks', label: 'Benchmarks', fileTag: 'suite_5x2.csv', dotColor: '#4ec9b0' },
+  { id: 'pipeline', label: 'Pipeline', fileTag: 'scf.trace', dotColor: '#dcdcaa' },
+  { id: 'protocol', label: 'Protocol', fileTag: 'manifest.json', dotColor: '#c586c0' },
 ];
 
-const INSPECTOR_TABS: Array<{ id: InspectorTab; label: string; dotColor: string }> = [
-  { id: 'orbitals', label: 'Orbitals', dotColor: '#4285F4' },
-  { id: 'scf', label: 'SCF Curve', dotColor: '#EA4335' },
-  { id: 'wavefunction', label: 'Wavefunction', dotColor: '#34A853' },
+const INSPECTOR_TABS: Array<{ id: InspectorTab; label: string }> = [
+  { id: 'orbitals', label: 'Orbitals' },
+  { id: 'scf', label: 'SCF Curve' },
+  { id: 'wavefunction', label: 'Wavefunction' },
 ];
 
 const QUICK_ELEMENTS = ['H', 'C', 'N', 'O', 'Fe', 'Cu', 'Ag', 'Au', 'Og'];
@@ -94,11 +102,17 @@ export default function App() {
     if (typeof document !== 'undefined') {
       return document.documentElement.classList.contains('dark');
     }
-    return false;
+    return true;
   });
 
   const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>('workbench');
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>('orbitals');
+  const [leftSidebarOpen, setLeftSidebarOpen] = useState<boolean>(true);
+  const [bottomPanelOpen, setBottomPanelOpen] = useState<boolean>(true);
+  const [rightSidebarOpen, setRightSidebarOpen] = useState<boolean>(true);
+  const [secSystemOpen, setSecSystemOpen] = useState<boolean>(true);
+  const [secChargeOpen, setSecChargeOpen] = useState<boolean>(true);
+  const [secTheoryOpen, setSecTheoryOpen] = useState<boolean>(true);
 
   const [systemMode, setSystemMode] = useState<SystemMode>('presets');
   const [molecule, setMolecule] = useState<MoleculeId>('water');
@@ -346,962 +360,1118 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div aria-hidden="true" className="suksma-glass-backdrop" />
-      <AmbientFieldCanvas />
-      <CursorTrailCanvas />
       <div
         ref={pageRef}
-        className="relative z-10 min-h-screen bg-transparent text-[#1d1d1f] dark:text-[#f5f5f7] flex flex-col transition-colors duration-200"
+        className="min-h-screen lg:h-screen lg:overflow-hidden ide-chrome flex flex-col select-none sm:select-auto"
       >
-        {/* Strict 3-Zone Rainbow Liquid Glass Header */}
-        <header className="rainbow-glass-header sticky top-0 z-30">
-          <div className="max-w-[1440px] mx-auto px-6 py-3 flex items-center justify-between gap-8">
-            {/* Zone 1: सूक्ष्म -> Sūkṣma Hover Wordmark */}
-            <Magnetic strength={0.12} maxOffset={4}>
-              <BrandMark onClick={() => switchWorkspaceTab('workbench')} />
-            </Magnetic>
-
-            {/* Zone 2: Rainbow Liquid Glass Workspace Tabs (Desktop) */}
-            <nav
-              role="tablist"
-              aria-label="Primary workspace navigation"
-              className="hidden md:flex items-center p-1 rounded-full rainbow-glass-track"
-            >
-              {WORKSPACE_TABS.map((tab) => {
-                const active = workspaceTab === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    onClick={() => switchWorkspaceTab(tab.id)}
-                    className={`relative px-4 py-1.5 rounded-full text-xs font-medium transition-colors z-10 whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 ${
-                      active
-                        ? 'text-[#1d1d1f] dark:text-[#f5f5f7]'
-                        : 'text-[#5f6368] dark:text-[#98989d] hover:text-[#1d1d1f] dark:hover:text-[#f5f5f7]'
-                    }`}
-                  >
-                    {active && (
-                      <motion.span
-                        layoutId="workspace-tab-pill"
-                        transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-                        className="absolute inset-0 rounded-full rainbow-glass-pill -z-10"
-                      />
-                    )}
-                    <span
-                      aria-hidden="true"
-                      style={{ backgroundColor: tab.dotColor, opacity: active ? 1 : 0.45 }}
-                      className="w-1.5 h-1.5 rounded-full transition-opacity"
-                    />
-                    {tab.label}
-                  </button>
-                );
-              })}
-            </nav>
-
-            {/* Zone 3: 1 Primary CTA */}
-            <div className="flex items-center shrink-0">
-              <Magnetic strength={0.22} maxOffset={6} disabled={benchLoading}>
-                <button
-                  type="button"
-                  onClick={runFullBenchmark}
-                  disabled={benchLoading}
-                  className="qb-interactive rainbow-cta-btn px-4 py-1.5 text-xs font-medium text-white disabled:opacity-50 rounded-full whitespace-nowrap shrink-0"
-                >
-                  {benchLoading ? 'Benchmarking...' : 'Run Benchmark'}
-                </button>
-              </Magnetic>
+        {/* VS Code Title Bar & Command Center */}
+        <header className="h-10 px-2.5 flex items-center justify-between gap-3 border-b border-[#e5e5e5] dark:border-[#2b2b2b] bg-[#f3f3f3] dark:bg-[#181818] shrink-0 z-30">
+          <div className="flex items-center gap-2 min-w-0">
+            <BrandMark onClick={() => switchWorkspaceTab('workbench')} />
+            <div className="hidden xl:flex items-center gap-0.5 text-[11px] text-[#616670] dark:text-[#cccccc]">
+              <button
+                type="button"
+                onClick={() => {
+                  switchWorkspaceTab('workbench');
+                  void runCalculation();
+                }}
+                disabled={calcLoading}
+                className="px-2 py-1 rounded hover:bg-[#e8e8e8] dark:hover:bg-[#2a2d2e] disabled:opacity-50 cursor-pointer"
+              >
+                Solve
+              </button>
+              <button
+                type="button"
+                onClick={runFullBenchmark}
+                disabled={benchLoading}
+                className="px-2 py-1 rounded hover:bg-[#e8e8e8] dark:hover:bg-[#2a2d2e] disabled:opacity-50 cursor-pointer"
+              >
+                Benchmark
+              </button>
+              <button
+                type="button"
+                onClick={() => setPeriodicOpen(true)}
+                className="px-2 py-1 rounded hover:bg-[#e8e8e8] dark:hover:bg-[#2a2d2e] cursor-pointer"
+              >
+                Elements
+              </button>
+              <button
+                type="button"
+                onClick={() => switchWorkspaceTab('protocol')}
+                className="px-2 py-1 rounded hover:bg-[#e8e8e8] dark:hover:bg-[#2a2d2e] cursor-pointer"
+              >
+                Protocol
+              </button>
             </div>
+          </div>
+
+          {/* Center VS Code Command Center Bar */}
+          <button
+            type="button"
+            onClick={() => setPeriodicOpen(true)}
+            title="Open Periodic Table (118 elements) or search targets"
+            className="hidden md:flex items-center justify-between gap-2 w-full max-w-md h-6.5 px-2.5 rounded bg-[#ffffff] dark:bg-[#242424] border border-[#cecece] dark:border-[#3c3c3c] hover:border-[#0078d4] text-[11px] font-mono text-[#616670] dark:text-[#cccccc] transition-colors cursor-pointer"
+          >
+            <span className="inline-flex items-center gap-1.5 truncate">
+              <Search className="w-3 h-3 text-[#616670] dark:text-[#858585] shrink-0" aria-hidden="true" />
+              <span className="truncate">
+                सूक्ष्म · {calculation ? `${calculation.name || calculation.molecule} (${calculation.formula})` : activeMoleculeForViewer} · {method}/{basis}
+              </span>
+            </span>
+            <span className="text-[10px] text-[#858585] shrink-0">Z=1..118</span>
+          </button>
+
+          {/* Right IDE Panel Controls & Actions */}
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={() => setLeftSidebarOpen((v) => !v)}
+              aria-label="Toggle Primary Side Bar"
+              title="Toggle Primary Side Bar"
+              aria-pressed={leftSidebarOpen}
+              className={`hidden lg:inline-flex p-1.5 rounded transition-colors cursor-pointer ${
+                leftSidebarOpen
+                  ? 'text-[#1f2328] dark:text-[#ffffff] bg-[#e8e8e8] dark:bg-[#2a2d2e]'
+                  : 'text-[#616670] dark:text-[#858585] hover:bg-[#e8e8e8] dark:hover:bg-[#2a2d2e]'
+              }`}
+            >
+              <PanelLeft className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setBottomPanelOpen((v) => !v)}
+              aria-label="Toggle Bottom Output Panel"
+              title="Toggle Bottom Output Panel"
+              aria-pressed={bottomPanelOpen}
+              className={`hidden lg:inline-flex p-1.5 rounded transition-colors cursor-pointer ${
+                bottomPanelOpen
+                  ? 'text-[#1f2328] dark:text-[#ffffff] bg-[#e8e8e8] dark:bg-[#2a2d2e]'
+                  : 'text-[#616670] dark:text-[#858585] hover:bg-[#e8e8e8] dark:hover:bg-[#2a2d2e]'
+              }`}
+            >
+              <PanelBottom className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setRightSidebarOpen((v) => !v)}
+              aria-label="Toggle Copilot Side Bar"
+              title="Toggle Agentic Copilot"
+              aria-pressed={rightSidebarOpen}
+              className={`inline-flex p-1.5 rounded transition-colors cursor-pointer ${
+                rightSidebarOpen
+                  ? 'text-[#1f2328] dark:text-[#ffffff] bg-[#e8e8e8] dark:bg-[#2a2d2e]'
+                  : 'text-[#616670] dark:text-[#858585] hover:bg-[#e8e8e8] dark:hover:bg-[#2a2d2e]'
+              }`}
+            >
+              <PanelRight className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+
+            <span className="h-4 w-px bg-[#e5e5e5] dark:bg-[#2b2b2b] mx-1" aria-hidden="true" />
+
+            <button
+              type="button"
+              onClick={() => setPeriodicOpen(true)}
+              className="ide-btn-secondary hidden sm:inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium whitespace-nowrap cursor-pointer"
+            >
+              <Grid3X3 className="w-3 h-3 text-[#005fb8] dark:text-[#3794ff]" aria-hidden="true" />
+              Periodic Table (118)
+            </button>
+
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={darkMode ? 'Switch to light theme' : 'Switch to dark theme'}
+              title={darkMode ? 'Switch to Light+ theme' : 'Switch to Dark+ theme'}
+              className="ide-btn-secondary inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium whitespace-nowrap cursor-pointer"
+            >
+              {darkMode ? (
+                <>
+                  <Sun className="w-3 h-3 text-amber-400" aria-hidden="true" />
+                  <span className="hidden sm:inline">Light</span>
+                </>
+              ) : (
+                <>
+                  <Moon className="w-3 h-3 text-[#005fb8]" aria-hidden="true" />
+                  <span className="hidden sm:inline">Dark</span>
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={runFullBenchmark}
+              disabled={benchLoading}
+              className="ide-btn-primary px-2.5 py-1 text-[11px] font-medium disabled:opacity-50 whitespace-nowrap cursor-pointer"
+            >
+              {benchLoading ? 'Benchmarking...' : 'Run Benchmark'}
+            </button>
           </div>
         </header>
 
-        <main className="max-w-[1440px] w-full mx-auto px-6 py-6 flex-1 space-y-6">
-          {/* Open Editorial Header Strip */}
-          <section className="flex flex-wrap items-end justify-between gap-4 border-b border-black/[0.06] dark:border-white/[0.08] pb-5">
-            <div className="max-w-2xl">
-              <MaskedText
-                as="h1"
-                immediate
-                text="Ab-Initio Quantum Chemistry Workbench"
-                className="text-2xl sm:text-[32px] font-display font-semibold tracking-[-0.015em] leading-tight text-[#1d1d1f] dark:text-[#f5f5f7] text-balance"
-              />
-              <p className="text-sm text-[#5f6368] dark:text-[#98989d] mt-1.5 leading-relaxed">
-                Deterministic ab-initio SCF/DFT (HF, B3LYP, PBE, PBE0) across all 118 elements, PubChem 3D compounds, spin multiplicities, and Molden validation.
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <Magnetic strength={0.18} maxOffset={5}>
-                <button
-                  type="button"
-                  onClick={() => setPeriodicOpen(true)}
-                  className="qb-interactive rainbow-glass-track inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium text-[#1d1d1f] dark:text-[#f5f5f7] rounded-full whitespace-nowrap"
-                >
-                  <Grid3X3 className="w-3.5 h-3.5 text-[#4285F4]" aria-hidden="true" />
-                  Periodic Table (118)
-                </button>
-              </Magnetic>
-
-              <Magnetic strength={0.18} maxOffset={5}>
-                <button
-                  type="button"
-                  onClick={toggleTheme}
-                  aria-label={darkMode ? 'Switch to light theme' : 'Switch to dark theme'}
-                  className="qb-interactive rainbow-glass-track inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium text-[#1d1d1f] dark:text-[#f5f5f7] rounded-full whitespace-nowrap"
-                >
-                  {darkMode ? (
-                    <>
-                      <Sun className="w-3.5 h-3.5 text-[#FBBC05]" aria-hidden="true" />
-                      Light
-                    </>
-                  ) : (
-                    <>
-                      <Moon className="w-3.5 h-3.5 text-[#5f6368]" aria-hidden="true" />
-                      Dark
-                    </>
-                  )}
-                </button>
-              </Magnetic>
-            </div>
-          </section>
-
-          {/* Compact Mobile Rainbow Glass Tab Bar (< md viewports) */}
-          <div
-            role="tablist"
-            aria-label="Mobile workspace tabs"
-            className="flex md:hidden items-center justify-between gap-0.5 p-1 rounded-full rainbow-glass-track"
+        {/* Main VS Code Workbench Body */}
+        <div className="flex-1 min-h-0 flex flex-col lg:flex-row lg:overflow-hidden">
+          {/* Far-Left Activity Bar (Desktop) */}
+          <nav
+            aria-label="Activity bar"
+            className="hidden lg:flex w-12 shrink-0 flex-col items-center justify-between py-1.5 border-r border-[#e5e5e5] dark:border-[#2b2b2b] bg-[#f3f3f3] dark:bg-[#181818]"
           >
-            {WORKSPACE_TABS.map((tab) => {
-              const active = workspaceTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => switchWorkspaceTab(tab.id)}
-                  className={`relative px-2.5 py-1.5 rounded-full text-[11px] font-medium transition-colors whitespace-nowrap inline-flex items-center justify-center gap-1 ${
-                    active
-                      ? 'rainbow-glass-pill text-[#1d1d1f] dark:text-[#f5f5f7]'
-                      : 'text-[#5f6368] dark:text-[#98989d]'
-                  }`}
-                >
-                  <span
-                    aria-hidden="true"
-                    style={{ backgroundColor: tab.dotColor, opacity: active ? 1 : 0.45 }}
-                    className="w-1.5 h-1.5 rounded-full shrink-0"
-                  />
-                  <span>{tab.label}</span>
-                </button>
-              );
-            })}
-          </div>
+            <div className="flex flex-col items-center w-full">
+              {(
+                [
+                  { id: 'workbench', title: 'Explorer & 3D Workbench', icon: Atom },
+                  { id: 'benchmarks', title: '5x2 Benchmark Matrix', icon: BarChart3 },
+                  { id: 'pipeline', title: 'Deterministic Solver Pipeline', icon: GitBranch },
+                  { id: 'protocol', title: 'Open Agentic Web Conformance', icon: ShieldCheck },
+                ] as const
+              ).map((item) => {
+                const Icon = item.icon;
+                const active = workspaceTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    title={item.title}
+                    aria-label={item.title}
+                    onClick={() => {
+                      if (item.id === 'workbench' && workspaceTab === 'workbench') {
+                        setLeftSidebarOpen((v) => !v);
+                      } else {
+                        switchWorkspaceTab(item.id);
+                      }
+                    }}
+                    className={`relative w-full h-11 flex items-center justify-center transition-colors cursor-pointer ${
+                      active
+                        ? 'text-[#1f2328] dark:text-[#ffffff]'
+                        : 'text-[#616670] dark:text-[#858585] hover:text-[#1f2328] dark:hover:text-[#ffffff]'
+                    }`}
+                  >
+                    {active && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute left-0 top-1.5 bottom-1.5 w-[2px] bg-[#005fb8] dark:bg-[#0078d4]"
+                      />
+                    )}
+                    <Icon className="w-5 h-5" strokeWidth={1.75} aria-hidden="true" />
+                  </button>
+                );
+              })}
 
-          {/* Persistent Workbench (kept mounted via hidden so nsDeploy agent session never resets) */}
-          <section
-            aria-hidden={workspaceTab !== 'workbench'}
+              <button
+                type="button"
+                title="PubChem 3D & Custom XYZ Lookup"
+                aria-label="PubChem 3D & Custom XYZ Lookup"
+                onClick={() => {
+                  switchWorkspaceTab('workbench');
+                  setLeftSidebarOpen(true);
+                  setSystemMode('xyz');
+                }}
+                className="w-full h-11 flex items-center justify-center text-[#616670] dark:text-[#858585] hover:text-[#1f2328] dark:hover:text-[#ffffff] transition-colors cursor-pointer"
+              >
+                <Search className="w-5 h-5" strokeWidth={1.75} aria-hidden="true" />
+              </button>
+
+              <button
+                type="button"
+                title="Periodic Table (Z=1..118)"
+                aria-label="Periodic Table (Z=1..118)"
+                onClick={() => setPeriodicOpen(true)}
+                className="w-full h-11 flex items-center justify-center text-[#616670] dark:text-[#858585] hover:text-[#1f2328] dark:hover:text-[#ffffff] transition-colors cursor-pointer"
+              >
+                <Grid3X3 className="w-5 h-5" strokeWidth={1.75} aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="flex flex-col items-center w-full border-t border-[#e5e5e5] dark:border-[#2b2b2b] pt-1">
+              <button
+                type="button"
+                title="Toggle Agentic Copilot Sidebar"
+                aria-label="Toggle Agentic Copilot Sidebar"
+                onClick={() => setRightSidebarOpen((v) => !v)}
+                className={`w-full h-11 flex items-center justify-center transition-colors cursor-pointer ${
+                  rightSidebarOpen
+                    ? 'text-[#005fb8] dark:text-[#3794ff]'
+                    : 'text-[#616670] dark:text-[#858585] hover:text-[#1f2328] dark:hover:text-[#ffffff]'
+                }`}
+              >
+                <Sparkles className="w-5 h-5" strokeWidth={1.75} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                title={darkMode ? 'Switch to Light+ theme' : 'Switch to Dark+ theme'}
+                aria-label="Activity bar theme switch"
+                onClick={toggleTheme}
+                className="w-full h-11 flex items-center justify-center text-[#616670] dark:text-[#858585] hover:text-[#1f2328] dark:hover:text-[#ffffff] transition-colors cursor-pointer"
+              >
+                {darkMode ? (
+                  <Sun className="w-5 h-5" strokeWidth={1.75} aria-hidden="true" />
+                ) : (
+                  <Moon className="w-5 h-5" strokeWidth={1.75} aria-hidden="true" />
+                )}
+              </button>
+            </div>
+          </nav>
+
+          {/* Left Primary Side Bar (Explorer: Quantum Systems & Theory) */}
+          <aside
+            aria-label="Quantum systems explorer"
             className={
-              workspaceTab === 'workbench'
-                ? 'grid grid-cols-1 lg:grid-cols-12 gap-5 items-start'
+              workspaceTab === 'workbench' && leftSidebarOpen
+                ? 'w-full lg:w-[276px] shrink-0 border-b lg:border-b-0 lg:border-r border-[#e5e5e5] dark:border-[#2b2b2b] bg-[#f8f8f8] dark:bg-[#181818] flex flex-col min-h-0'
                 : 'hidden'
             }
           >
-            {/* Left System & Theory Liquid Glass Card */}
-            <div className="lg:col-span-3 glass-card p-5 space-y-5">
-              <div className="space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <h2 className="text-sm font-display font-semibold tracking-tight text-[#1d1d1f] dark:text-[#f5f5f7]">
-                    System Selection
-                  </h2>
-                  <span className="text-[11px] font-mono text-[#5f6368] dark:text-[#98989d]">
-                    Z = 1..118
-                  </span>
-                </div>
+            <div className="h-9 px-3 flex items-center justify-between border-b border-[#e5e5e5] dark:border-[#2b2b2b] shrink-0">
+              <span className="text-[11px] font-semibold tracking-wider uppercase text-[#616670] dark:text-[#bbbbbb]">
+                Explorer: Systems
+              </span>
+              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#ececec] dark:bg-[#252526] text-[#616670] dark:text-[#858585]">
+                Z=1..118
+              </span>
+            </div>
 
-                {/* Rainbow Glass Input Mode Switcher */}
-                <div
-                  role="tablist"
-                  aria-label="System input mode"
-                  className="grid grid-cols-3 p-1 rainbow-glass-track rounded-full text-xs"
+            <div data-lenis-prevent className="flex-1 min-h-0 overflow-y-auto divide-y divide-[#e5e5e5] dark:divide-[#2b2b2b]">
+              {/* Accordion 1: System Selection */}
+              <div>
+                <button
+                  type="button"
+                  onClick={() => setSecSystemOpen((v) => !v)}
+                  className="w-full h-7 px-2 flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-[#1f2328] dark:text-[#cccccc] hover:bg-[#e8e8e8] dark:hover:bg-[#2a2d2e] cursor-pointer"
                 >
-                  {(
-                    [
-                      { id: 'presets', label: 'Presets' },
-                      { id: 'elements', label: 'Elements' },
-                      { id: 'xyz', label: 'XYZ' },
-                    ] as const
-                  ).map((tab) => {
-                    const active = systemMode === tab.id;
-                    return (
-                      <button
-                        key={tab.id}
-                        type="button"
-                        role="tab"
-                        aria-selected={active}
-                        onClick={() => setSystemMode(tab.id)}
-                        className={`relative py-1 px-2 rounded-full text-[11px] font-medium transition-colors z-10 ${
-                          active
-                            ? 'text-[#1d1d1f] dark:text-[#f5f5f7]'
-                            : 'text-[#5f6368] dark:text-[#98989d] hover:text-[#1d1d1f] dark:hover:text-[#f5f5f7]'
-                        }`}
-                      >
-                        {active && (
-                          <motion.span
-                            layoutId="system-mode-pill"
-                            transition={{ type: 'spring', stiffness: 440, damping: 34 }}
-                            className="absolute inset-0 rounded-full rainbow-glass-pill -z-10"
-                          />
-                        )}
-                        {tab.label}
-                      </button>
-                    );
-                  })}
-                </div>
+                  {secSystemOpen ? (
+                    <ChevronDown className="w-3.5 h-3.5 shrink-0" />
+                  ) : (
+                    <ChevronRight className="w-3.5 h-3.5 shrink-0" />
+                  )}
+                  Input Geometry
+                </button>
 
-                {systemMode === 'presets' && (
-                  <motion.div
-                    key="mode-presets"
-                    initial={{ opacity: 0.92, y: 3 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.12, ease: [0.16, 1, 0.3, 1] }}
-                    className="divide-y divide-black/[0.05] dark:divide-white/[0.07]"
-                  >
-                    {SUPPORTED_MOLECULES.map((id: PresetMoleculeId) => {
-                      const meta = MOLECULES[id];
-                      const active = molecule === id;
-                      return (
-                        <button
-                          key={id}
-                          type="button"
-                          onClick={() => {
-                            setMolecule(id);
-                            setCharge(0);
-                            setSpinMode('auto');
-                          }}
-                          className={`w-full text-left px-2.5 py-2.5 transition-colors rounded-xl ${
-                            active
-                              ? 'bg-[#e8f2fc] dark:bg-[#0a84ff]/15 text-[#1d1d1f] dark:text-[#f5f5f7]'
-                              : 'text-[#1d1d1f] dark:text-[#d1d1d6] hover:bg-[#f2f2f7] dark:hover:bg-[#1c1c1e]'
-                          }`}
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-sm font-medium flex items-center gap-2">
-                              <span
-                                className={`w-1.5 h-1.5 rounded-full transition-opacity ${
-                                  active ? 'bg-[#0071e3] dark:bg-[#0a84ff] opacity-100' : 'opacity-0'
-                                }`}
-                                aria-hidden="true"
-                              />
-                              {meta.name}
-                            </span>
-                            <span className="text-xs font-mono text-[#6e6e73] dark:text-[#98989d]">
-                              {meta.formula} · {meta.pointGroup}
-                            </span>
-                          </div>
-                          <p className="text-[11px] text-[#6e6e73] dark:text-[#98989d] mt-0.5 pl-3.5 leading-snug">
-                            {meta.keyFeature}
-                          </p>
-                        </button>
-                      );
-                    })}
-                  </motion.div>
-                )}
-
-                {systemMode === 'elements' && (
-                  <motion.div
-                    key="mode-elements"
-                    initial={{ opacity: 0.92, y: 3 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.12, ease: [0.16, 1, 0.3, 1] }}
-                    className="space-y-3 pt-1"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => setPeriodicOpen(true)}
-                      className="qb-interactive w-full flex items-center justify-between gap-2 px-3.5 py-2.5 text-xs font-medium bg-[#f2f2f7] dark:bg-[#1c1c1e] hover:bg-[#e5e5ea] dark:hover:bg-[#2c2c30] rounded-xl text-[#1d1d1f] dark:text-[#f5f5f7]"
+                {secSystemOpen && (
+                  <div className="px-2.5 pb-3 pt-1 space-y-2.5">
+                    <div
+                      role="tablist"
+                      aria-label="System input mode"
+                      className="grid grid-cols-3 border-b border-[#e5e5e5] dark:border-[#2b2b2b] text-[11px]"
                     >
-                      <span className="inline-flex items-center gap-2">
-                        <Grid3X3 className="w-4 h-4 text-[#0071e3] dark:text-[#0a84ff]" aria-hidden="true" />
-                        Open Periodic Table
-                      </span>
-                      <span className="font-mono text-[11px] text-[#6e6e73] dark:text-[#98989d]">
-                        118 Elements
-                      </span>
-                    </button>
-
-                    <div>
-                      <label
-                        htmlFor="element-symbol-input"
-                        className="block text-[11px] font-medium text-[#6e6e73] dark:text-[#98989d] mb-1.5"
-                      >
-                        Element Symbol, Name, or Dimer/Hydride
-                      </label>
-                      <input
-                        id="element-symbol-input"
-                        type="text"
-                        value={elementQuery}
-                        onChange={(e) => setElementQuery(e.target.value)}
-                        placeholder="e.g. Fe, Au, Og, N2, HCl"
-                        className="w-full px-3 py-2 text-xs font-mono bg-[#f2f2f7] dark:bg-[#1c1c1e] rounded-xl text-[#1d1d1f] dark:text-[#f5f5f7] focus:outline-none focus:ring-2 focus:ring-[#0071e3]/40"
-                      />
+                      {(
+                        [
+                          { id: 'presets', label: 'Presets' },
+                          { id: 'elements', label: 'Elements' },
+                          { id: 'xyz', label: 'XYZ' },
+                        ] as const
+                      ).map((tab) => {
+                        const active = systemMode === tab.id;
+                        return (
+                          <button
+                            key={tab.id}
+                            type="button"
+                            role="tab"
+                            aria-selected={active}
+                            onClick={() => setSystemMode(tab.id)}
+                            className={`py-1.5 font-medium border-b-2 transition-colors cursor-pointer ${
+                              active
+                                ? 'border-[#005fb8] dark:border-[#0078d4] text-[#005fb8] dark:text-[#ffffff]'
+                                : 'border-transparent text-[#616670] dark:text-[#858585] hover:text-[#1f2328] dark:hover:text-[#cccccc]'
+                            }`}
+                          >
+                            {tab.label}
+                          </button>
+                        );
+                      })}
                     </div>
 
-                    <div className="flex flex-wrap gap-1.5">
-                      {QUICK_ELEMENTS.map((sym) => (
-                        <button
-                          key={sym}
-                          type="button"
-                          onClick={() => setElementQuery(sym)}
-                          className={`px-2.5 py-1 text-[11px] font-mono rounded-full transition-colors ${
-                            elementQuery.trim().toLowerCase() === sym.toLowerCase()
-                              ? 'bg-[#0071e3] dark:bg-[#0a84ff] text-white'
-                              : 'bg-[#f2f2f7] dark:bg-[#1c1c1e] text-[#6e6e73] dark:text-[#d1d1d6] hover:text-[#1d1d1f] dark:hover:text-white'
-                          }`}
-                        >
-                          {sym}
-                        </button>
-                      ))}
-                    </div>
-                  </motion.div>
-                )}
-
-                {systemMode === 'xyz' && (
-                  <motion.div
-                    key="mode-xyz"
-                    initial={{ opacity: 0.92, y: 3 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.12, ease: [0.16, 1, 0.3, 1] }}
-                    className="space-y-3 pt-1"
-                  >
-                    <form
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        void lookupPubchemGeometry();
-                      }}
-                      className="space-y-1.5"
-                    >
-                      <label
-                        htmlFor="pubchem-lookup-input"
-                        className="block text-[11px] font-medium text-[#6e6e73] dark:text-[#98989d]"
-                      >
-                        PubChem 3D Lookup (e.g. glycine, aspirin, ethanol)
-                      </label>
-                      <div className="flex gap-1.5">
-                        <input
-                          id="pubchem-lookup-input"
-                          type="text"
-                          value={pubchemQuery}
-                          onChange={(e) => setPubchemQuery(e.target.value)}
-                          placeholder="glycine, aspirin, acetone..."
-                          className="flex-1 min-w-0 px-3 py-1.5 text-xs bg-[#f2f2f7] dark:bg-[#1c1c1e] rounded-xl text-[#1d1d1f] dark:text-[#f5f5f7] focus:outline-none focus:ring-2 focus:ring-[#0071e3]/40"
-                        />
-                        <button
-                          type="submit"
-                          disabled={pubchemLoading || calcLoading}
-                          className="px-3 py-1.5 text-xs font-medium rounded-xl bg-[#0071e3] text-white hover:bg-[#0077ed] disabled:opacity-50 whitespace-nowrap cursor-pointer"
-                        >
-                          {pubchemLoading ? 'Fetching...' : 'Fetch & Solve'}
-                        </button>
+                    {systemMode === 'presets' && (
+                      <div className="space-y-0.5">
+                        {SUPPORTED_MOLECULES.map((id: PresetMoleculeId) => {
+                          const meta = MOLECULES[id];
+                          const active = molecule === id;
+                          return (
+                            <button
+                              key={id}
+                              type="button"
+                              onClick={() => {
+                                setMolecule(id);
+                                setCharge(0);
+                                setSpinMode('auto');
+                              }}
+                              title={meta.keyFeature}
+                              className={`w-full text-left px-2 py-1.5 rounded-[3px] border-l-2 transition-colors cursor-pointer ${
+                                active
+                                  ? 'border-[#005fb8] dark:border-[#0078d4] bg-[#e4eef9] dark:bg-[#04395e] text-[#0f172a] dark:text-[#ffffff]'
+                                  : 'border-transparent text-[#1f2328] dark:text-[#cccccc] hover:bg-[#e8e8e8] dark:hover:bg-[#2a2d2e]'
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-xs font-medium inline-flex items-center gap-1.5 truncate">
+                                  <FileCode2
+                                    className={`w-3.5 h-3.5 shrink-0 ${
+                                      active ? 'text-[#005fb8] dark:text-[#3794ff]' : 'text-[#616670] dark:text-[#858585]'
+                                    }`}
+                                    aria-hidden="true"
+                                  />
+                                  {meta.name}
+                                </span>
+                                <span className="text-[11px] font-mono text-[#616670] dark:text-[#9cdcfe] shrink-0">
+                                  {meta.formula}
+                                </span>
+                              </div>
+                              <div className="text-[10px] font-mono text-[#616670] dark:text-[#858585] pl-5 truncate">
+                                {meta.pointGroup} · {meta.keyFeature}
+                              </div>
+                            </button>
+                          );
+                        })}
                       </div>
-                      {pubchemNote && (
-                        <p className="text-[11px] font-mono text-emerald-700 dark:text-emerald-400">
-                          {pubchemNote}
-                        </p>
-                      )}
-                    </form>
-                    <div className="flex flex-wrap gap-1.5">
-                      {XYZ_TEMPLATES.map((tpl) => (
+                    )}
+
+                    {systemMode === 'elements' && (
+                      <div className="space-y-2.5">
                         <button
-                          key={tpl.name}
                           type="button"
-                          onClick={() => {
-                            setXyzName(tpl.name);
-                            setXyzText(tpl.xyz);
-                            setPubchemNote(null);
-                          }}
-                          className="px-2.5 py-1 text-[11px] font-mono bg-[#f2f2f7] dark:bg-[#1c1c1e] hover:bg-[#e5e5ea] dark:hover:bg-[#2c2c30] rounded-full text-[#1d1d1f] dark:text-[#d1d1d6] transition-colors"
+                          onClick={() => setPeriodicOpen(true)}
+                          className="ide-btn-secondary w-full flex items-center justify-between gap-2 px-2.5 py-1.5 text-xs font-medium cursor-pointer"
                         >
-                          {tpl.name}
+                          <span className="inline-flex items-center gap-1.5">
+                            <Grid3X3 className="w-3.5 h-3.5 text-[#005fb8] dark:text-[#3794ff]" aria-hidden="true" />
+                            Open Periodic Table
+                          </span>
+                          <span className="font-mono text-[10px] text-[#616670] dark:text-[#858585]">
+                            118
+                          </span>
                         </button>
-                      ))}
+
+                        <div>
+                          <label
+                            htmlFor="element-symbol-input"
+                            className="block text-[11px] text-[#616670] dark:text-[#858585] mb-1"
+                          >
+                            Symbol, Name, or Dimer/Hydride
+                          </label>
+                          <input
+                            id="element-symbol-input"
+                            type="text"
+                            value={elementQuery}
+                            onChange={(e) => setElementQuery(e.target.value)}
+                            placeholder="Fe, Au, Og, N2, HCl"
+                            className="ide-input w-full px-2.5 py-1 text-xs font-mono"
+                          />
+                        </div>
+
+                        <div className="flex flex-wrap gap-1">
+                          {QUICK_ELEMENTS.map((sym) => (
+                            <button
+                              key={sym}
+                              type="button"
+                              onClick={() => setElementQuery(sym)}
+                              className={`px-2 py-0.5 text-[11px] font-mono rounded-[3px] border transition-colors cursor-pointer ${
+                                elementQuery.trim().toLowerCase() === sym.toLowerCase()
+                                  ? 'bg-[#005fb8] dark:bg-[#0078d4] border-transparent text-white'
+                                  : 'bg-[#ffffff] dark:bg-[#252526] border-[#cecece] dark:border-[#3c3c3c] text-[#616670] dark:text-[#cccccc] hover:bg-[#e8e8e8] dark:hover:bg-[#2a2d2e]'
+                              }`}
+                            >
+                              {sym}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {systemMode === 'xyz' && (
+                      <div className="space-y-2.5">
+                        <form
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            void lookupPubchemGeometry();
+                          }}
+                          className="space-y-1.5"
+                        >
+                          <label
+                            htmlFor="pubchem-lookup-input"
+                            className="block text-[11px] text-[#616670] dark:text-[#858585]"
+                          >
+                            PubChem 3D Lookup (max 25 atoms)
+                          </label>
+                          <div className="flex gap-1">
+                            <input
+                              id="pubchem-lookup-input"
+                              type="text"
+                              value={pubchemQuery}
+                              onChange={(e) => setPubchemQuery(e.target.value)}
+                              placeholder="glycine, aspirin..."
+                              className="ide-input flex-1 min-w-0 px-2 py-1 text-xs font-mono"
+                            />
+                            <button
+                              type="submit"
+                              disabled={pubchemLoading || calcLoading}
+                              className="ide-btn-primary px-2.5 py-1 text-[11px] font-medium disabled:opacity-50 whitespace-nowrap cursor-pointer"
+                            >
+                              {pubchemLoading ? '...' : 'Fetch'}
+                            </button>
+                          </div>
+                          {pubchemNote && (
+                            <p className="text-[11px] font-mono text-emerald-700 dark:text-[#4ec9b0]">
+                              {pubchemNote}
+                            </p>
+                          )}
+                        </form>
+
+                        <div className="flex flex-wrap gap-1">
+                          {XYZ_TEMPLATES.map((tpl) => (
+                            <button
+                              key={tpl.name}
+                              type="button"
+                              onClick={() => {
+                                setXyzName(tpl.name);
+                                setXyzText(tpl.xyz);
+                                setPubchemNote(null);
+                              }}
+                              className="px-2 py-0.5 text-[11px] font-mono rounded-[3px] border border-[#cecece] dark:border-[#3c3c3c] bg-[#ffffff] dark:bg-[#252526] text-[#1f2328] dark:text-[#cccccc] hover:bg-[#e8e8e8] dark:hover:bg-[#2a2d2e] cursor-pointer"
+                            >
+                              {tpl.name}
+                            </button>
+                          ))}
+                        </div>
+
+                        <div>
+                          <label
+                            htmlFor="xyz-coords-input"
+                            className="block text-[11px] text-[#616670] dark:text-[#858585] mb-1"
+                          >
+                            Cartesian XYZ (Angstrom)
+                          </label>
+                          <textarea
+                            id="xyz-coords-input"
+                            rows={4}
+                            value={xyzText}
+                            onChange={(e) => setXyzText(e.target.value)}
+                            className="ide-input w-full px-2 py-1.5 text-[11px] font-mono leading-relaxed"
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Accordion 2: Charge & Multiplicity */}
+              <div>
+                <button
+                  type="button"
+                  onClick={() => setSecChargeOpen((v) => !v)}
+                  className="w-full h-7 px-2 flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-[#1f2328] dark:text-[#cccccc] hover:bg-[#e8e8e8] dark:hover:bg-[#2a2d2e] cursor-pointer"
+                >
+                  {secChargeOpen ? (
+                    <ChevronDown className="w-3.5 h-3.5 shrink-0" />
+                  ) : (
+                    <ChevronRight className="w-3.5 h-3.5 shrink-0" />
+                  )}
+                  Charge &amp; Spin
+                </button>
+                {secChargeOpen && (
+                  <div className="px-2.5 pb-3 pt-1 grid grid-cols-2 gap-2">
+                    <div>
+                      <label
+                        htmlFor="charge-select"
+                        className="block text-[11px] text-[#616670] dark:text-[#858585] mb-1"
+                      >
+                        Charge
+                      </label>
+                      <select
+                        id="charge-select"
+                        value={charge}
+                        onChange={(e) => setCharge(Number(e.target.value))}
+                        className="ide-input w-full px-2 py-1 text-xs font-mono"
+                      >
+                        {[-2, -1, 0, 1, 2, 3].map((q) => (
+                          <option key={q} value={q}>
+                            {q > 0 ? `+${q}` : q}
+                          </option>
+                        ))}
+                      </select>
                     </div>
                     <div>
                       <label
-                        htmlFor="xyz-coords-input"
-                        className="block text-[11px] font-medium text-[#6e6e73] dark:text-[#98989d] mb-1.5"
+                        htmlFor="spin-select"
+                        className="block text-[11px] text-[#616670] dark:text-[#858585] mb-1"
                       >
-                        Cartesian Coordinates (Angstrom, max 25 atoms)
+                        Spin (2S)
                       </label>
-                      <textarea
-                        id="xyz-coords-input"
-                        rows={4}
-                        value={xyzText}
-                        onChange={(e) => setXyzText(e.target.value)}
-                        className="w-full px-3 py-2 text-[11px] font-mono bg-[#f2f2f7] dark:bg-[#1c1c1e] rounded-xl text-[#1d1d1f] dark:text-[#f5f5f7] focus:outline-none focus:ring-2 focus:ring-[#0071e3]/40"
-                      />
-                    </div>
-                  </motion.div>
-                )}
-
-                {/* Charge & Spin Controls */}
-                <div className="grid grid-cols-2 gap-2.5 pt-3 border-t border-black/[0.06] dark:border-white/[0.08]">
-                  <div>
-                    <label
-                      htmlFor="charge-select"
-                      className="block text-[11px] font-medium text-[#6e6e73] dark:text-[#98989d] mb-1"
-                    >
-                      Net Charge
-                    </label>
-                    <select
-                      id="charge-select"
-                      value={charge}
-                      onChange={(e) => setCharge(Number(e.target.value))}
-                      className="w-full px-3 py-1.5 text-xs font-mono bg-[#f2f2f7] dark:bg-[#1c1c1e] rounded-xl text-[#1d1d1f] dark:text-[#f5f5f7] focus:outline-none focus:ring-2 focus:ring-[#0071e3]/40"
-                    >
-                      {[-2, -1, 0, 1, 2, 3].map((q) => (
-                        <option key={q} value={q}>
-                          {q > 0 ? `+${q}` : q}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label
-                      htmlFor="spin-select"
-                      className="block text-[11px] font-medium text-[#6e6e73] dark:text-[#98989d] mb-1"
-                    >
-                      Spin (2S)
-                    </label>
-                    <select
-                      id="spin-select"
-                      value={spinMode}
-                      onChange={(e) => setSpinMode(e.target.value)}
-                      className="w-full px-3 py-1.5 text-xs font-mono bg-[#f2f2f7] dark:bg-[#1c1c1e] rounded-xl text-[#1d1d1f] dark:text-[#f5f5f7] focus:outline-none focus:ring-2 focus:ring-[#0071e3]/40"
-                    >
-                      <option value="auto">Auto (Ground)</option>
-                      <option value="0">0 (Singlet)</option>
-                      <option value="1">1 (Doublet)</option>
-                      <option value="2">2 (Triplet)</option>
-                      <option value="3">3 (Quartet)</option>
-                      <option value="4">4 (Quintet)</option>
-                      <option value="5">5 (Sextet)</option>
-                      <option value="6">6 (Septet)</option>
-                    </select>
-                  </div>
-                </div>
-              </div>
-
-              {/* Theory & Basis Selection */}
-              <div className="space-y-3 pt-4 border-t border-black/[0.06] dark:border-white/[0.08]">
-                <h2 className="text-sm font-display font-semibold tracking-tight text-[#1d1d1f] dark:text-[#f5f5f7]">
-                  Theory &amp; Basis Set
-                </h2>
-                <div className="divide-y divide-black/[0.05] dark:divide-white/[0.07]">
-                  {SUPPORTED_METHODS.map((m) => {
-                    const active = method === m.type && basis === m.basis;
-                    return (
-                      <button
-                        key={m.label}
-                        type="button"
-                        onClick={() => handleMethodPreset(m.type, m.basis)}
-                        className={`w-full text-left px-2.5 py-2 transition-colors rounded-xl ${
-                          active
-                            ? 'bg-[#e8f2fc] dark:bg-[#0a84ff]/15 text-[#1d1d1f] dark:text-[#f5f5f7]'
-                            : 'text-[#1d1d1f] dark:text-[#d1d1d6] hover:bg-[#f2f2f7] dark:hover:bg-[#1c1c1e]'
-                        }`}
+                      <select
+                        id="spin-select"
+                        value={spinMode}
+                        onChange={(e) => setSpinMode(e.target.value)}
+                        className="ide-input w-full px-2 py-1 text-xs font-mono"
                       >
-                        <div className="text-xs font-mono font-semibold">{m.label}</div>
-                        <div className="text-[11px] text-[#6e6e73] dark:text-[#98989d] mt-0.5">
-                          {m.description}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <div className="grid grid-cols-2 gap-2.5 pt-2">
-                  <div>
-                    <label
-                      htmlFor="method-select"
-                      className="block text-[11px] font-medium text-[#6e6e73] dark:text-[#98989d] mb-1"
-                    >
-                      Method
-                    </label>
-                    <select
-                      id="method-select"
-                      value={method}
-                      onChange={(e) => setMethod(e.target.value as SolverMethodId)}
-                      className="w-full px-3 py-1.5 text-xs font-mono bg-[#f2f2f7] dark:bg-[#1c1c1e] rounded-xl text-[#1d1d1f] dark:text-[#f5f5f7] focus:outline-none focus:ring-2 focus:ring-[#0071e3]/40"
-                    >
-                      {availableMethods.map((m) => (
-                        <option key={m} value={m}>
-                          {m}
-                        </option>
-                      ))}
-                    </select>
+                        <option value="auto">Auto</option>
+                        <option value="0">0 (Singlet)</option>
+                        <option value="1">1 (Doublet)</option>
+                        <option value="2">2 (Triplet)</option>
+                        <option value="3">3 (Quartet)</option>
+                        <option value="4">4 (Quintet)</option>
+                        <option value="5">5 (Sextet)</option>
+                        <option value="6">6 (Septet)</option>
+                      </select>
+                    </div>
                   </div>
-                  <div>
-                    <label
-                      htmlFor="basis-select"
-                      className="block text-[11px] font-medium text-[#6e6e73] dark:text-[#98989d] mb-1"
-                    >
-                      Basis Set
-                    </label>
-                    <select
-                      id="basis-select"
-                      value={basis}
-                      onChange={(e) => setBasis(e.target.value as SolverBasisId)}
-                      className="w-full px-3 py-1.5 text-xs font-mono bg-[#f2f2f7] dark:bg-[#1c1c1e] rounded-xl text-[#1d1d1f] dark:text-[#f5f5f7] focus:outline-none focus:ring-2 focus:ring-[#0071e3]/40"
-                    >
-                      {availableBases.map((b) => (
-                        <option key={b} value={b}>
-                          {b}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
+                )}
               </div>
 
-              <div className="space-y-2 pt-2">
-                <Magnetic className="block w-full" strength={0.14} maxOffset={5} disabled={calcLoading}>
-                  <button
-                    type="button"
-                    onClick={() => runCalculation()}
-                    disabled={calcLoading}
-                    className="qb-interactive rainbow-cta-btn w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium text-white disabled:opacity-50 rounded-full whitespace-nowrap"
-                  >
-                    <Play className="w-4 h-4" aria-hidden="true" />
-                    {calcLoading ? 'Solving SCF Equations...' : 'Run Calculation'}
-                  </button>
-                </Magnetic>
-                <Magnetic className="block w-full" strength={0.12} maxOffset={4} disabled={benchLoading}>
-                  <button
-                    type="button"
-                    onClick={runFullBenchmark}
-                    disabled={benchLoading}
-                    className="qb-interactive rainbow-glass-track w-full inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-medium text-[#1d1d1f] dark:text-[#f5f5f7] disabled:opacity-50 rounded-full whitespace-nowrap"
-                  >
-                    <Layers className="w-3.5 h-3.5 text-[#34A853]" aria-hidden="true" />
-                    {benchLoading ? 'Running 5x2 Suite...' : 'Run Full 5x2 Benchmark'}
-                  </button>
-                </Magnetic>
+              {/* Accordion 3: Theory & Basis */}
+              <div>
+                <button
+                  type="button"
+                  onClick={() => setSecTheoryOpen((v) => !v)}
+                  className="w-full h-7 px-2 flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-[#1f2328] dark:text-[#cccccc] hover:bg-[#e8e8e8] dark:hover:bg-[#2a2d2e] cursor-pointer"
+                >
+                  {secTheoryOpen ? (
+                    <ChevronDown className="w-3.5 h-3.5 shrink-0" />
+                  ) : (
+                    <ChevronRight className="w-3.5 h-3.5 shrink-0" />
+                  )}
+                  Theory &amp; Basis
+                </button>
+                {secTheoryOpen && (
+                  <div className="px-2.5 pb-3 pt-1 space-y-2.5">
+                    <div className="space-y-0.5">
+                      {SUPPORTED_METHODS.map((m) => {
+                        const active = method === m.type && basis === m.basis;
+                        return (
+                          <button
+                            key={m.label}
+                            type="button"
+                            onClick={() => handleMethodPreset(m.type, m.basis)}
+                            className={`w-full text-left px-2 py-1.5 rounded-[3px] border-l-2 transition-colors cursor-pointer ${
+                              active
+                                ? 'border-[#005fb8] dark:border-[#0078d4] bg-[#e4eef9] dark:bg-[#04395e] text-[#0f172a] dark:text-[#ffffff]'
+                                : 'border-transparent text-[#1f2328] dark:text-[#cccccc] hover:bg-[#e8e8e8] dark:hover:bg-[#2a2d2e]'
+                            }`}
+                          >
+                            <div className="text-xs font-mono font-semibold">{m.label}</div>
+                            <div className="text-[10px] text-[#616670] dark:text-[#858585] truncate">
+                              {m.description}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2 pt-1">
+                      <div>
+                        <label
+                          htmlFor="method-select"
+                          className="block text-[11px] text-[#616670] dark:text-[#858585] mb-1"
+                        >
+                          Method
+                        </label>
+                        <select
+                          id="method-select"
+                          value={method}
+                          onChange={(e) => setMethod(e.target.value as SolverMethodId)}
+                          className="ide-input w-full px-2 py-1 text-xs font-mono"
+                        >
+                          {availableMethods.map((m) => (
+                            <option key={m} value={m}>
+                              {m}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label
+                          htmlFor="basis-select"
+                          className="block text-[11px] text-[#616670] dark:text-[#858585] mb-1"
+                        >
+                          Basis Set
+                        </label>
+                        <select
+                          id="basis-select"
+                          value={basis}
+                          onChange={(e) => setBasis(e.target.value as SolverBasisId)}
+                          className="ide-input w-full px-2 py-1 text-xs font-mono"
+                        >
+                          {availableBases.map((b) => (
+                            <option key={b} value={b}>
+                              {b}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
 
-            {/* Center Scientific Viewport Column (metrics & inspector in glass cards; 3D WebGL stage kept blur-free) */}
-            <div className="lg:col-span-5 space-y-5">
+            {/* Sticky Sidebar Execution Footer */}
+            <div className="p-2.5 border-t border-[#e5e5e5] dark:border-[#2b2b2b] bg-[#f3f3f3] dark:bg-[#181818] space-y-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => runCalculation()}
+                disabled={calcLoading}
+                className="ide-btn-primary w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium disabled:opacity-50 cursor-pointer"
+              >
+                <Play className="w-3.5 h-3.5" aria-hidden="true" />
+                {calcLoading ? 'Solving SCF Equations...' : 'Run Calculation'}
+              </button>
+              <button
+                type="button"
+                onClick={runFullBenchmark}
+                disabled={benchLoading}
+                className="ide-btn-secondary w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium disabled:opacity-50 cursor-pointer"
+              >
+                <Layers className="w-3.5 h-3.5 text-emerald-600 dark:text-[#4ec9b0]" aria-hidden="true" />
+                {benchLoading ? 'Running 5x2 Suite...' : 'Run Full 5x2 Benchmark'}
+              </button>
+            </div>
+          </aside>
+
+          {/* Center Editor Workspace */}
+          <main className="flex-1 min-w-0 min-h-0 flex flex-col bg-[#ffffff] dark:bg-[#1e1e1e]">
+            {/* VS Code Editor Tab Strip */}
+            <div className="h-9 flex items-center justify-between gap-2 border-b border-[#e5e5e5] dark:border-[#2b2b2b] bg-[#ececec] dark:bg-[#181818] shrink-0 min-w-0">
+              <div
+                role="tablist"
+                aria-label="Workspace editor tabs"
+                className="flex items-center h-full overflow-x-auto min-w-0"
+              >
+                {WORKSPACE_TABS.map((tab) => {
+                  const active = workspaceTab === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => switchWorkspaceTab(tab.id)}
+                      className={`relative h-full px-3 border-r border-[#e5e5e5] dark:border-[#2b2b2b] inline-flex items-center gap-1.5 text-xs whitespace-nowrap transition-colors shrink-0 cursor-pointer ${
+                        active
+                          ? 'bg-[#ffffff] dark:bg-[#1e1e1e] text-[#0f172a] dark:text-[#ffffff] font-medium'
+                          : 'bg-[#ececec] dark:bg-[#2d2d2d]/40 text-[#616670] dark:text-[#969696] hover:bg-[#e5e5e5] dark:hover:bg-[#2a2d2e]'
+                      }`}
+                    >
+                      {active && (
+                        <span
+                          aria-hidden="true"
+                          className="absolute top-0 left-0 right-0 h-[2px] bg-[#005fb8] dark:bg-[#0078d4]"
+                        />
+                      )}
+                      <span
+                        aria-hidden="true"
+                        style={{ backgroundColor: tab.dotColor }}
+                        className="w-1.5 h-1.5 rounded-full shrink-0"
+                      />
+                      <span>{tab.label}</span>
+                      <span className="hidden 2xl:inline text-[10px] font-mono opacity-60">
+                        {tab.fileTag}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {workspaceTab === 'workbench' && (
+                <div className="flex items-center gap-1 px-2 shrink-0">
+                  <button
+                    type="button"
+                    disabled={calcLoading}
+                    onClick={() => runCalculation()}
+                    title="Run Calculation"
+                    className="ide-btn-secondary inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium disabled:opacity-40 cursor-pointer"
+                  >
+                    <Play className="w-3 h-3 text-[#005fb8] dark:text-[#4ec9b0]" aria-hidden="true" />
+                    <span className="hidden sm:inline">Run</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!calculation || calcLoading}
+                    onClick={() => calculation && downloadMoleculeCsv(calculation)}
+                    className="ide-btn-secondary inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-mono disabled:opacity-40 cursor-pointer"
+                  >
+                    <FileSpreadsheet className="w-3 h-3 text-emerald-600 dark:text-[#4ec9b0]" aria-hidden="true" />
+                    CSV
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!calculation || calcLoading}
+                    onClick={() => calculation && downloadMoleculePdf(calculation)}
+                    className="ide-btn-secondary inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-mono disabled:opacity-40 cursor-pointer"
+                  >
+                    <FileText className="w-3 h-3 text-[#005fb8] dark:text-[#3794ff]" aria-hidden="true" />
+                    PDF
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* Active Workbench View (always mounted inside DOM cleanly) */}
+            <section
+              aria-hidden={workspaceTab !== 'workbench'}
+              className={workspaceTab === 'workbench' ? 'flex-1 min-h-0 flex flex-col overflow-y-auto' : 'hidden'}
+            >
+              {/* Breadcrumb + Live Telemetry Strip */}
+              <div className="px-4 py-2 border-b border-[#e5e5e5] dark:border-[#2b2b2b] bg-[#ffffff] dark:bg-[#1e1e1e] flex flex-wrap items-center justify-between gap-3 shrink-0">
+                <div className="text-[11px] font-mono text-[#616670] dark:text-[#969696] truncate">
+                  <span>suksma</span>
+                  <span className="mx-1.5 opacity-60">›</span>
+                  <span>{systemMode}</span>
+                  <span className="mx-1.5 opacity-60">›</span>
+                  <span className="text-[#0f172a] dark:text-[#ffffff] font-medium">
+                    {calculation
+                      ? `${calculation.name || calculation.molecule} (${calculation.formula}) · ${calculation.spin_treatment || calculation.method}/${calculation.basis}`
+                      : 'Awaiting calculation...'}
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap items-center divide-x divide-[#e5e5e5] dark:divide-[#2b2b2b] text-xs font-mono tabular-nums">
+                  <div className="pr-3">
+                    <span className="text-[10px] text-[#616670] dark:text-[#858585] mr-1.5">E_tot</span>
+                    <span className="font-semibold text-[#0f172a] dark:text-[#ffffff]">
+                      {calculation ? `${calculation.energy_hartree.toFixed(4)} Ha` : '--'}
+                    </span>
+                  </div>
+                  <div className="px-3">
+                    <span className="text-[10px] text-[#616670] dark:text-[#858585] mr-1.5">Gap</span>
+                    <span className="font-semibold text-[#005fb8] dark:text-[#4fc1ff]">
+                      {calculation ? `${calculation.gap_ev.toFixed(3)} eV` : '--'}
+                    </span>
+                  </div>
+                  <div className="px-3">
+                    <span className="text-[10px] text-[#616670] dark:text-[#858585] mr-1.5">μ</span>
+                    <span className="font-semibold text-[#0f172a] dark:text-[#ffffff]">
+                      {calculation ? `${calculation.dipole_debye.toFixed(3)} D` : '--'}
+                    </span>
+                  </div>
+                  <div className="pl-3">
+                    {!calculation ? (
+                      <span className="text-[#858585]">--</span>
+                    ) : calculation.validation.status === 'pass' ? (
+                      <span className="inline-flex items-center gap-1 font-semibold text-emerald-700 dark:text-[#4ec9b0]">
+                        <Check className="w-3.5 h-3.5" aria-hidden="true" /> Pass
+                      </span>
+                    ) : calculation.validation.status === 'warn' ? (
+                      <span className="inline-flex items-center gap-1 font-semibold text-amber-700 dark:text-[#cca700]">
+                        <AlertTriangle className="w-3.5 h-3.5" aria-hidden="true" /> Warn
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 font-semibold text-rose-700 dark:text-[#f14c4c]">
+                        <XCircle className="w-3.5 h-3.5" aria-hidden="true" /> Fail
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+
               {calcError && (
                 <div
                   role="alert"
-                  className="p-3 bg-rose-50 dark:bg-rose-950/40 rounded-2xl border border-rose-200/70 dark:border-rose-800/50 text-xs text-rose-700 dark:text-rose-200"
+                  className="mx-4 mt-3 px-3 py-2 bg-rose-50 dark:bg-[#2d1619] border border-rose-300 dark:border-[#6e242a] rounded text-xs font-mono text-rose-700 dark:text-[#f48771]"
                 >
                   {calcError}
                 </div>
               )}
 
-              {/* Selective Glass Card: Active Calculation Summary & 4 Metrics */}
-              <div className="glass-card p-5 space-y-4">
-
-              {/* Open Active System Header + Export Pills */}
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <div className="text-[11px] font-mono text-[#6e6e73] dark:text-[#98989d]">
-                    Active Calculation Report
-                  </div>
-                  <div className="text-base font-display font-semibold tracking-tight text-[#1d1d1f] dark:text-[#f5f5f7]">
-                    {calculation
-                      ? `${calculation.name || calculation.molecule} (${calculation.formula}) · ${calculation.spin_treatment || calculation.method}/${calculation.basis}`
-                      : 'Awaiting calculation...'}
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <Magnetic strength={0.18} maxOffset={5} disabled={!calculation || calcLoading}>
-                    <button
-                      type="button"
-                      disabled={!calculation || calcLoading}
-                      onClick={() => calculation && downloadMoleculeCsv(calculation)}
-                      className="qb-interactive inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#1d1d1f] dark:text-[#f5f5f7] bg-[#f2f2f7] dark:bg-[#1c1c1e] hover:bg-[#e5e5ea] dark:hover:bg-[#2c2c30] disabled:opacity-40 rounded-full whitespace-nowrap"
-                    >
-                      <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-                      CSV
-                    </button>
-                  </Magnetic>
-                  <Magnetic strength={0.18} maxOffset={5} disabled={!calculation || calcLoading}>
-                    <button
-                      type="button"
-                      disabled={!calculation || calcLoading}
-                      onClick={() => calculation && downloadMoleculePdf(calculation)}
-                      className="qb-interactive inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-[#1d1d1f] dark:bg-[#0a84ff] hover:bg-[#3a3a3c] dark:hover:bg-[#1a8dff] disabled:opacity-40 rounded-full whitespace-nowrap"
-                    >
-                      <FileText className="w-3.5 h-3.5" aria-hidden="true" />
-                      PDF
-                    </button>
-                  </Magnetic>
-                </div>
+              {/* Primary 3D Molecular Viewport */}
+              <div className="p-4 shrink-0">
+                <MoleculeViewer
+                  molecule={activeMoleculeForViewer}
+                  xyz={systemMode === 'xyz' ? xyzText : undefined}
+                  charge={charge}
+                  spin={parsedSpin}
+                  calculation={calculation}
+                  visible={workspaceTab === 'workbench'}
+                />
               </div>
 
-              {/* Open Unboxed 4-Metric Typography Ribbon */}
-              <motion.div
-                key={calculation ? `${calculation.molecule}-${calculation.method}-${calculation.basis}-${calculation.energy_hartree}` : 'empty'}
-                initial={{ opacity: 0.85, y: 3 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.22 }}
-                className="grid grid-cols-2 sm:grid-cols-4 gap-4 py-3.5 border-y border-black/[0.06] dark:border-white/[0.08]"
-              >
-                <div>
-                  <div className="text-[11px] font-medium text-[#6e6e73] dark:text-[#98989d]">
-                    Total Energy
-                  </div>
-                  <div className="mt-1 flex items-baseline">
-                    <span className="text-lg font-mono font-semibold tabular-nums text-[#1d1d1f] dark:text-[#f5f5f7]">
-                      {calculation ? calculation.energy_hartree.toFixed(4) : '--'}
-                    </span>
-                    <span className="text-[11px] font-mono text-[#8e8e93] ml-1">Ha</span>
-                  </div>
-                </div>
-
-                <div>
-                  <div className="text-[11px] font-medium text-[#6e6e73] dark:text-[#98989d]">
-                    HOMO-LUMO Gap
-                  </div>
-                  <div className="mt-1 flex items-baseline">
-                    <span className="text-lg font-mono font-semibold tabular-nums text-[#0071e3] dark:text-[#0a84ff]">
-                      {calculation ? calculation.gap_ev.toFixed(3) : '--'}
-                    </span>
-                    <span className="text-[11px] font-mono text-[#8e8e93] ml-1">eV</span>
-                  </div>
-                </div>
-
-                <div>
-                  <div className="text-[11px] font-medium text-[#6e6e73] dark:text-[#98989d]">
-                    Dipole Moment
-                  </div>
-                  <div className="mt-1 flex items-baseline">
-                    <span className="text-lg font-mono font-semibold tabular-nums text-[#1d1d1f] dark:text-[#f5f5f7]">
-                      {calculation ? calculation.dipole_debye.toFixed(3) : '--'}
-                    </span>
-                    <span className="text-[11px] font-mono text-[#8e8e93] ml-1">D</span>
-                  </div>
-                </div>
-
-                <div>
-                  <div className="text-[11px] font-medium text-[#6e6e73] dark:text-[#98989d]">
-                    Audit Status
-                  </div>
-                  <div className="mt-1.5">
-                    {!calculation ? (
-                      <span className="text-sm font-mono text-[#8e8e93]">--</span>
-                    ) : calculation.validation.status === 'pass' ? (
-                      <span className="inline-flex items-center gap-1 text-sm font-mono font-semibold text-emerald-700 dark:text-emerald-400">
-                        <Check className="w-4 h-4" aria-hidden="true" /> Pass
-                      </span>
-                    ) : calculation.validation.status === 'warn' ? (
-                      <span className="inline-flex items-center gap-1 text-sm font-mono font-semibold text-amber-700 dark:text-amber-400">
-                        <AlertTriangle className="w-4 h-4" aria-hidden="true" /> Warn
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 text-sm font-mono font-semibold text-rose-700 dark:text-rose-400">
-                        <XCircle className="w-4 h-4" aria-hidden="true" /> Fail
-                      </span>
-                    )}
-                  </div>
-                </div>
-              </motion.div>
-              </div>
-
-              {/* Crisp Non-Blurred 3D Studio Stage */}
-              <MoleculeViewer
-                molecule={activeMoleculeForViewer}
-                xyz={systemMode === 'xyz' ? xyzText : undefined}
-                charge={charge}
-                spin={parsedSpin}
-                calculation={calculation}
-                visible={workspaceTab === 'workbench'}
-              />
-
-              {/* Selective Glass Card: Tabbed Scientific Inspector */}
-              <div className="glass-card p-5 space-y-4">
-                <div
-                  role="tablist"
-                  aria-label="Calculation analysis inspector"
-                  className="inline-flex flex-wrap items-center p-1 rounded-full rainbow-glass-track"
-                >
-                  {INSPECTOR_TABS.map((tab) => {
-                    const active = inspectorTab === tab.id;
-                    return (
-                      <button
-                        key={tab.id}
-                        type="button"
-                        role="tab"
-                        aria-selected={active}
-                        onClick={() => setInspectorTab(tab.id)}
-                        className={`relative px-3.5 py-1 rounded-full text-xs font-medium transition-colors z-10 whitespace-nowrap inline-flex items-center gap-1.5 ${
-                          active
-                            ? 'text-[#1d1d1f] dark:text-[#f5f5f7]'
-                            : 'text-[#5f6368] dark:text-[#98989d] hover:text-[#1d1d1f] dark:hover:text-[#f5f5f7]'
-                        }`}
-                      >
-                        {active && (
-                          <motion.span
-                            layoutId="inspector-tab-pill"
-                            transition={{ type: 'spring', stiffness: 440, damping: 34 }}
-                            className="absolute inset-0 rounded-full rainbow-glass-pill -z-10"
-                          />
-                        )}
-                        <span
-                          aria-hidden="true"
-                          style={{ backgroundColor: tab.dotColor, opacity: active ? 1 : 0.45 }}
-                          className="w-1.5 h-1.5 rounded-full transition-opacity"
-                        />
-                        {tab.label}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {inspectorTab === 'orbitals' && (
-                  <motion.div
-                    key="insp-orbitals"
-                    initial={{ opacity: 0.92, y: 3 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.12, ease: [0.16, 1, 0.3, 1] }}
-                  >
-                    <OrbitalAndScfCharts calculation={calculation} mode="orbitals" />
-                  </motion.div>
-                )}
-
-                {inspectorTab === 'scf' && (
-                  <motion.div
-                    key="insp-scf"
-                    initial={{ opacity: 0.92, y: 3 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.12, ease: [0.16, 1, 0.3, 1] }}
-                  >
-                    <OrbitalAndScfCharts calculation={calculation} mode="scf" />
-                  </motion.div>
-                )}
-
-                {inspectorTab === 'wavefunction' && (
-                  <motion.div
-                    key="insp-wavefunction"
-                    initial={{ opacity: 0.92, y: 3 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.12, ease: [0.16, 1, 0.3, 1] }}
-                    className="space-y-4"
-                  >
-                    {!calculation ? (
-                      <p className="text-sm text-[#6e6e73] dark:text-[#98989d]">
-                        Run a calculation to inspect wavefunction validation and Molden output.
-                      </p>
-                    ) : (
-                      <>
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div>
-                            <h3 className="text-sm font-display font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
-                              Wavefunction &amp; Symmetry Verification
-                            </h3>
-                            <p className="text-xs text-[#6e6e73] dark:text-[#98989d] font-mono">
-                              {calculation.engine ? `${calculation.engine} · ` : ''}
-                              {calculation.spin_treatment || calculation.method}/{calculation.basis} ·{' '}
-                              {calculation.n_basis} AOs · {calculation.n_electrons} e- (2S+1 ={' '}
-                              {calculation.multiplicity})
-                              {calculation.s2_expectation !== undefined
-                                ? ` · <S^2> = ${calculation.s2_expectation.toFixed(3)}`
-                                : ''}
-                            </p>
-                          </div>
+              {/* Bottom VS Code Terminal / Inspector Panel */}
+              {bottomPanelOpen && (
+                <div className="border-t border-[#e5e5e5] dark:border-[#2b2b2b] bg-[#f8f8f8] dark:bg-[#181818] flex flex-col">
+                  <div className="h-8 px-3 flex items-center justify-between border-b border-[#e5e5e5] dark:border-[#2b2b2b] bg-[#f3f3f3] dark:bg-[#181818]">
+                    <div
+                      role="tablist"
+                      aria-label="Calculation analysis inspector"
+                      className="flex items-center gap-4 h-full"
+                    >
+                      {INSPECTOR_TABS.map((tab) => {
+                        const active = inspectorTab === tab.id;
+                        return (
                           <button
+                            key={tab.id}
                             type="button"
-                            onClick={() => setShowMolden((v) => !v)}
-                            className="qb-interactive inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#1d1d1f] dark:text-[#f5f5f7] bg-[#f2f2f7] dark:bg-[#1c1c1e] hover:bg-[#e5e5ea] dark:hover:bg-[#2c2c30] rounded-full whitespace-nowrap shrink-0"
+                            role="tab"
+                            aria-selected={active}
+                            onClick={() => setInspectorTab(tab.id)}
+                            className={`relative h-full inline-flex items-center text-[11px] font-medium uppercase tracking-wider transition-colors cursor-pointer ${
+                              active
+                                ? 'text-[#0f172a] dark:text-[#ffffff]'
+                                : 'text-[#616670] dark:text-[#858585] hover:text-[#0f172a] dark:hover:text-[#cccccc]'
+                            }`}
                           >
-                            <FileCode2 className="w-3.5 h-3.5 text-[#0071e3] dark:text-[#0a84ff]" aria-hidden="true" />
-                            {showMolden ? 'Hide Molden' : 'Inspect Molden'}
+                            {tab.label}
+                            {active && (
+                              <span
+                                aria-hidden="true"
+                                className="absolute bottom-0 left-0 right-0 h-[1.5px] bg-[#005fb8] dark:bg-[#0078d4]"
+                              />
+                            )}
                           </button>
-                        </div>
+                        );
+                      })}
+                    </div>
 
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 py-3 border-y border-black/[0.06] dark:border-white/[0.08] text-xs font-mono">
-                          <div>
-                            <span className="text-[#6e6e73] dark:text-[#98989d] block text-[11px]">
-                              SCF Converged
-                            </span>
-                            <span
-                              className={
-                                calculation.validation.checks.scf_converged
-                                  ? 'text-emerald-700 dark:text-emerald-400 font-semibold'
-                                  : 'text-rose-700 dark:text-rose-400 font-semibold'
-                              }
-                            >
-                              {calculation.validation.checks.scf_converged ? 'Nominal (True)' : 'Failed'}
-                            </span>
-                          </div>
+                    <div className="flex items-center gap-2">
+                      <Terminal className="w-3.5 h-3.5 text-[#616670] dark:text-[#858585]" aria-hidden="true" />
+                      <button
+                        type="button"
+                        onClick={() => setBottomPanelOpen(false)}
+                        aria-label="Collapse bottom panel"
+                        className="text-[11px] font-mono text-[#616670] dark:text-[#858585] hover:text-[#0f172a] dark:hover:text-[#ffffff] px-1 cursor-pointer"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  </div>
 
-                          <div>
-                            <span className="text-[#6e6e73] dark:text-[#98989d] block text-[11px]">
-                              Molden Round-Trip
-                            </span>
-                            <span
-                              className={
-                                (calculation.validation.checks.molden_roundtrip ??
-                                calculation.validation.checks.iodata_roundtrip)
-                                  ? 'text-emerald-700 dark:text-emerald-400 font-semibold'
-                                  : 'text-rose-700 dark:text-rose-400 font-semibold'
-                              }
-                            >
-                              {(calculation.validation.checks.molden_roundtrip ??
-                              calculation.validation.checks.iodata_roundtrip)
-                                ? 'Verified'
-                                : 'Mismatch'}
-                            </span>
-                          </div>
-
-                          <div>
-                            <span className="text-[#6e6e73] dark:text-[#98989d] block text-[11px]">
-                              Symmetry Dipole
-                            </span>
-                            <span className="text-[#1d1d1f] dark:text-[#f5f5f7] font-semibold">
-                              {calculation.validation.checks.symmetry_zero_dipole !== undefined
-                                ? calculation.validation.checks.symmetry_zero_dipole
-                                  ? 'Zero (<0.01 D)'
-                                  : 'Non-zero'
-                                : `Polar (${calculation.point_group})`}
-                            </span>
-                          </div>
-                        </div>
-
-                        {calculation.validation.notes.length > 0 && (
-                          <ul className="text-xs text-[#6e6e73] dark:text-[#98989d] space-y-1">
-                            {calculation.validation.notes.map((note, idx) => (
-                              <li key={idx}>{note}</li>
-                            ))}
-                          </ul>
-                        )}
-
-                        {showMolden && (
-                          <pre
-                            data-lenis-prevent
-                            className="p-4 bg-[#1d1d1f] dark:bg-[#141416] text-[#f5f5f7] rounded-2xl text-[11px] font-mono overflow-x-auto max-h-56"
-                          >
-                            {calculation.molden_preview}
-                          </pre>
-                        )}
-                      </>
+                  <div className="p-4 bg-[#ffffff] dark:bg-[#1e1e1e]">
+                    {inspectorTab === 'orbitals' && (
+                      <OrbitalAndScfCharts calculation={calculation} mode="orbitals" />
                     )}
-                  </motion.div>
-                )}
+
+                    {inspectorTab === 'scf' && (
+                      <OrbitalAndScfCharts calculation={calculation} mode="scf" />
+                    )}
+
+                    {inspectorTab === 'wavefunction' && (
+                      <div className="space-y-4">
+                        {!calculation ? (
+                          <p className="text-xs font-mono text-[#616670] dark:text-[#858585]">
+                            Run a calculation to inspect wavefunction validation and Molden output.
+                          </p>
+                        ) : (
+                          <>
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div>
+                                <h3 className="text-xs font-semibold uppercase tracking-wide text-[#0f172a] dark:text-[#ffffff]">
+                                  Wavefunction &amp; Symmetry Verification
+                                </h3>
+                                <p className="text-xs text-[#616670] dark:text-[#858585] font-mono mt-0.5">
+                                  {calculation.engine ? `${calculation.engine} · ` : ''}
+                                  {calculation.spin_treatment || calculation.method}/{calculation.basis} ·{' '}
+                                  {calculation.n_basis} AOs · {calculation.n_electrons} e- (2S+1 ={' '}
+                                  {calculation.multiplicity})
+                                  {calculation.s2_expectation !== undefined
+                                    ? ` · <S^2> = ${calculation.s2_expectation.toFixed(3)}`
+                                    : ''}
+                                </p>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => setShowMolden((v) => !v)}
+                                className="ide-btn-secondary inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-mono cursor-pointer"
+                              >
+                                <FileCode2 className="w-3.5 h-3.5 text-[#005fb8] dark:text-[#3794ff]" aria-hidden="true" />
+                                {showMolden ? 'Hide Molden' : 'Inspect Molden'}
+                              </button>
+                            </div>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 py-2.5 border-y border-[#e5e5e5] dark:border-[#2b2b2b] text-xs font-mono">
+                              <div>
+                                <span className="text-[#616670] dark:text-[#858585] block text-[10px] uppercase">
+                                  SCF Converged
+                                </span>
+                                <span
+                                  className={
+                                    calculation.validation.checks.scf_converged
+                                      ? 'text-emerald-700 dark:text-[#4ec9b0] font-semibold'
+                                      : 'text-rose-700 dark:text-[#f14c4c] font-semibold'
+                                  }
+                                >
+                                  {calculation.validation.checks.scf_converged ? 'Nominal (True)' : 'Failed'}
+                                </span>
+                              </div>
+
+                              <div>
+                                <span className="text-[#616670] dark:text-[#858585] block text-[10px] uppercase">
+                                  Molden Round-Trip
+                                </span>
+                                <span
+                                  className={
+                                    (calculation.validation.checks.molden_roundtrip ??
+                                    calculation.validation.checks.iodata_roundtrip)
+                                      ? 'text-emerald-700 dark:text-[#4ec9b0] font-semibold'
+                                      : 'text-rose-700 dark:text-[#f14c4c] font-semibold'
+                                  }
+                                >
+                                  {(calculation.validation.checks.molden_roundtrip ??
+                                  calculation.validation.checks.iodata_roundtrip)
+                                    ? 'Verified'
+                                    : 'Mismatch'}
+                                </span>
+                              </div>
+
+                              <div>
+                                <span className="text-[#616670] dark:text-[#858585] block text-[10px] uppercase">
+                                  Symmetry Dipole
+                                </span>
+                                <span className="text-[#0f172a] dark:text-[#ffffff] font-semibold">
+                                  {calculation.validation.checks.symmetry_zero_dipole !== undefined
+                                    ? calculation.validation.checks.symmetry_zero_dipole
+                                      ? 'Zero (<0.01 D)'
+                                      : 'Non-zero'
+                                    : `Polar (${calculation.point_group})`}
+                                </span>
+                              </div>
+                            </div>
+
+                            {calculation.validation.notes.length > 0 && (
+                              <ul className="text-xs font-mono text-[#616670] dark:text-[#858585] space-y-1">
+                                {calculation.validation.notes.map((note, idx) => (
+                                  <li key={idx}>• {note}</li>
+                                ))}
+                              </ul>
+                            )}
+
+                            {showMolden && (
+                              <pre
+                                data-lenis-prevent
+                                className="p-3 bg-[#f3f3f3] dark:bg-[#181818] border border-[#e5e5e5] dark:border-[#2b2b2b] text-[#1f2328] dark:text-[#d4d4d4] rounded text-[11px] font-mono overflow-x-auto max-h-56"
+                              >
+                                {calculation.molden_preview}
+                              </pre>
+                            )}
+                          </>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+            </section>
+
+            {/* Benchmarks | Pipeline | Protocol Views */}
+            {workspaceTab === 'benchmarks' && (
+              <div data-lenis-prevent className="flex-1 min-h-0 overflow-y-auto p-5 space-y-6">
+                <BenchmarkTable
+                  benchmark={benchmark}
+                  running={benchLoading}
+                  onRunBenchmark={runFullBenchmark}
+                  onSelectRow={handleSelectRow}
+                />
+                <BenchmarkCharts results={benchmark?.results ?? []} />
               </div>
+            )}
+
+            {workspaceTab === 'pipeline' && (
+              <div data-lenis-prevent className="flex-1 min-h-0 overflow-y-auto p-5">
+                <PipelineShowcase calculation={calculation} />
+              </div>
+            )}
+
+            {workspaceTab === 'protocol' && (
+              <div data-lenis-prevent className="flex-1 min-h-0 overflow-y-auto p-5">
+                <SpecConformancePanel />
+              </div>
+            )}
+          </main>
+
+          {/* Right Secondary Side Bar (Agentic Web Copilot — always mounted for persistent runtime session) */}
+          <aside
+            aria-label="Secondary agent sidebar"
+            className={
+              rightSidebarOpen
+                ? 'w-full lg:w-[368px] xl:w-[392px] shrink-0 border-t lg:border-t-0 lg:border-l border-[#e5e5e5] dark:border-[#2b2b2b] bg-[#f8f8f8] dark:bg-[#181818] flex flex-col min-h-0'
+                : 'hidden'
+            }
+          >
+            <AgentRuntimePanel
+              selected={{
+                molecule: activeMoleculeForViewer,
+                method,
+                basis,
+                charge,
+                spin: parsedSpin,
+                xyz: systemMode === 'xyz' ? xyzText : undefined,
+              }}
+              latestCalculation={calculation}
+              benchmark={benchmark}
+              onCalculationResult={(res) => {
+                const lowerId = res.molecule.toLowerCase();
+                if (Object.prototype.hasOwnProperty.call(MOLECULES, lowerId)) {
+                  setSystemMode('presets');
+                  setMolecule(lowerId);
+                } else if (res.atoms && res.atoms.length > 1) {
+                  setSystemMode('xyz');
+                  setXyzName(res.name || res.molecule);
+                  setXyzText(
+                    res.atoms
+                      .map(
+                        (a) =>
+                          `${a.element.padEnd(2)} ${a.coordsAng[0].toFixed(6).padStart(11)} ${a.coordsAng[1].toFixed(6).padStart(11)} ${a.coordsAng[2].toFixed(6).padStart(11)}`
+                      )
+                      .join('\n')
+                  );
+                  setMolecule(res.molecule);
+                } else {
+                  setSystemMode('elements');
+                  setElementQuery(res.molecule);
+                  setMolecule(res.molecule);
+                }
+                setMethod(res.method);
+                setBasis(res.basis);
+                setCharge(res.charge ?? 0);
+                setSpinMode(res.spin !== undefined ? String(res.spin) : 'auto');
+                setCalculation(res);
+              }}
+              onBenchmarkResult={(bench) => {
+                setBenchmark(bench);
+              }}
+            />
+          </aside>
+        </div>
+
+        {/* VS Code Bottom Status Bar */}
+        <footer className="h-6 border-t border-[#004c94] dark:border-[#2b2b2b] bg-[#005fb8] dark:bg-[#181818] text-white dark:text-[#cccccc] flex items-center justify-between text-[11px] font-mono shrink-0">
+          <div className="flex items-center h-full min-w-0">
+            <span className="h-full px-2.5 bg-[#00458a] dark:bg-[#0078d4] text-white inline-flex items-center gap-1.5 font-medium shrink-0">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-300" aria-hidden="true" />
+              सूक्ष्म · {calculation?.engine_mode === 'pyscf' ? 'PySCF' : 'Builtin-TS'}
+            </span>
+            <div className="hidden sm:flex items-center gap-3 px-3 truncate">
+              <span>{calculation ? `${calculation.formula} (${calculation.point_group})` : activeMoleculeForViewer}</span>
+              <span className="opacity-50">|</span>
+              <span>{method}/{basis}</span>
+              {calculation && (
+                <>
+                  <span className="opacity-50">|</span>
+                  <span>
+                    {calculation.iterations} cyc · {calculation.time_seconds.toFixed(3)}s
+                  </span>
+                </>
+              )}
             </div>
+          </div>
 
-            {/* Right Agentic Web Console (Liquid Glass Card) */}
-            <div className="lg:col-span-4 glass-card p-5">
-              <AgentRuntimePanel
-                selected={{
-                  molecule: activeMoleculeForViewer,
-                  method,
-                  basis,
-                  charge,
-                  spin: parsedSpin,
-                  xyz: systemMode === 'xyz' ? xyzText : undefined,
-                }}
-                latestCalculation={calculation}
-                benchmark={benchmark}
-                onCalculationResult={(res) => {
-                  const lowerId = res.molecule.toLowerCase();
-                  if (Object.prototype.hasOwnProperty.call(MOLECULES, lowerId)) {
-                    setSystemMode('presets');
-                    setMolecule(lowerId);
-                  } else if (res.atoms && res.atoms.length > 1) {
-                    setSystemMode('xyz');
-                    setXyzName(res.name || res.molecule);
-                    setXyzText(
-                      res.atoms
-                        .map(
-                          (a) =>
-                            `${a.element.padEnd(2)} ${a.coordsAng[0].toFixed(6).padStart(11)} ${a.coordsAng[1].toFixed(6).padStart(11)} ${a.coordsAng[2].toFixed(6).padStart(11)}`
-                        )
-                        .join('\n')
-                    );
-                    setMolecule(res.molecule);
-                  } else {
-                    setSystemMode('elements');
-                    setElementQuery(res.molecule);
-                    setMolecule(res.molecule);
-                  }
-                  setMethod(res.method);
-                  setBasis(res.basis);
-                  setCharge(res.charge ?? 0);
-                  setSpinMode(res.spin !== undefined ? String(res.spin) : 'auto');
-                  setCalculation(res);
-                }}
-                onBenchmarkResult={(bench) => {
-                  setBenchmark(bench);
-                }}
-              />
-            </div>
-          </section>
-
-          {/* Dedicated Full-Width Tab Views (Benchmarks | Pipeline | Protocol) */}
-          {workspaceTab === 'benchmarks' && (
-            <motion.div
-              key="tab-benchmarks"
-              initial={{ opacity: 0.92, y: 4 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.14, ease: [0.16, 1, 0.3, 1] }}
-              className="space-y-8"
+          <div className="flex items-center gap-3 px-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setPeriodicOpen(true)}
+              className="hover:underline cursor-pointer"
             >
-              <BenchmarkTable
-                benchmark={benchmark}
-                running={benchLoading}
-                onRunBenchmark={runFullBenchmark}
-                onSelectRow={handleSelectRow}
-              />
-              <BenchmarkCharts results={benchmark?.results ?? []} />
-            </motion.div>
-          )}
-
-          {workspaceTab === 'pipeline' && (
-            <motion.div
-              key="tab-pipeline"
-              initial={{ opacity: 0.92, y: 4 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.14, ease: [0.16, 1, 0.3, 1] }}
+              Z=1..118
+            </button>
+            <button
+              type="button"
+              onClick={() => switchWorkspaceTab('protocol')}
+              className="hidden sm:inline hover:underline cursor-pointer"
             >
-              <PipelineShowcase calculation={calculation} />
-            </motion.div>
-          )}
-
-          {workspaceTab === 'protocol' && (
-            <motion.div
-              key="tab-protocol"
-              initial={{ opacity: 0.92, y: 4 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.14, ease: [0.16, 1, 0.3, 1] }}
+              CSP+TT · OAW v1
+            </button>
+            <a
+              href="/agent-manifest.json"
+              target="_blank"
+              rel="noreferrer"
+              className="hidden md:inline hover:underline"
             >
-              <SpecConformancePanel />
-            </motion.div>
-          )}
-        </main>
-
-        <footer className="border-t border-black/[0.06] dark:border-white/[0.08] mt-10">
-          <div className="max-w-[1440px] mx-auto px-6 py-5 flex flex-wrap items-center justify-between gap-4 text-xs text-[#5f6368] dark:text-[#98989d]">
-            <span>सूक्ष्म · Sūkṣma · Open Agentic Web Node</span>
-            <div className="flex items-center gap-5">
-              <a href="/agent-manifest.json" className="hover:text-[#1d1d1f] dark:hover:text-[#f5f5f7]">
-                agent-manifest.json
-              </a>
-              <a
-                href="/quantum_chem.network.json"
-                className="hover:text-[#1d1d1f] dark:hover:text-[#f5f5f7]"
-              >
-                quantum_chem.network.json
-              </a>
-              <a href="/api/capabilities" className="hover:text-[#1d1d1f] dark:hover:text-[#f5f5f7]">
-                /api/capabilities
-              </a>
-            </div>
+              manifest.json
+            </a>
           </div>
         </footer>
 

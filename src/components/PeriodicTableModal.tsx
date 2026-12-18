@@ -115,53 +115,53 @@ export const PeriodicTableModal: React.FC<PeriodicTableModalProps> = ({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.98, y: 6 }}
             transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-            className="w-full max-w-6xl max-h-[90vh] overflow-y-auto bg-white dark:bg-[#161618] border border-black/[0.08] dark:border-white/[0.1] rounded-2xl p-6 text-[#1d1d1f] dark:text-[#f5f5f7] shadow-2xl"
+            className="w-full max-w-6xl max-h-[90vh] overflow-y-auto bg-[#ffffff] dark:bg-[#1e1e1e] border border-[#cecece] dark:border-[#3c3c3c] rounded-md p-5 text-[#1f2328] dark:text-[#cccccc] shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header row */}
-            <div className="flex flex-wrap items-center justify-between gap-4 pb-3 border-b border-black/[0.06] dark:border-white/[0.08]">
+            <div className="flex flex-wrap items-center justify-between gap-4 pb-3 border-b border-[#e5e5e5] dark:border-[#2b2b2b]">
               <div>
-                <h2 className="text-lg font-display font-semibold tracking-tight">
+                <h2 className="text-base font-display font-semibold tracking-tight text-[#0f172a] dark:text-[#ffffff]">
                   Periodic Table Element Selector (Z = 1 to 118)
                 </h2>
-                <p className="text-xs text-[#6e6e73] dark:text-[#98989d] mt-0.5">
-                  All-electron STO-3G / 6-31G* for H to Kr (Z=1..36); scalar valence ECP + core-repulsion projector for Rb to Og (Z=37..118).
+                <p className="text-xs font-mono text-[#616670] dark:text-[#858585] mt-0.5">
+                  All-electron STO-3G / 6-31G* (Z=1..36); Valence ECP / def2-SVP+TZVP (Z=37..118).
                 </p>
               </div>
               <button
                 type="button"
                 onClick={onClose}
                 aria-label="Close periodic table"
-                className="p-2 rounded-full bg-[#f2f2f7] dark:bg-[#232327] text-[#6e6e73] hover:text-[#1d1d1f] dark:text-[#98989d] dark:hover:text-white transition-colors"
+                className="p-1.5 rounded bg-[#f8f8f8] dark:bg-[#252526] border border-[#cecece] dark:border-[#3c3c3c] text-[#616670] hover:text-[#0f172a] dark:text-[#cccccc] dark:hover:text-white transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             {/* Filter & Builder Mode Bar */}
-            <div className="flex flex-wrap items-center justify-between gap-3 py-3 border-b border-black/[0.06] dark:border-white/[0.08]">
+            <div className="flex flex-wrap items-center justify-between gap-3 py-3 border-b border-[#e5e5e5] dark:border-[#2b2b2b]">
               <div className="relative flex-1 min-w-[200px] max-w-xs">
-                <Search className="w-3.5 h-3.5 text-[#8e8e93] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Search className="w-3.5 h-3.5 text-[#858585] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder="Search symbol, name, or Z..."
                   aria-label="Search elements"
-                  className="w-full pl-8 pr-3 py-1.5 text-xs bg-[#f2f2f7] dark:bg-[#232327] rounded-full text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#8e8e93] focus:outline-none focus:ring-2 focus:ring-[#0071e3]/40"
+                  className="ide-input w-full pl-8 pr-3 py-1 text-xs font-mono"
                 />
               </div>
 
-              <div className="flex flex-wrap items-center p-0.5 rounded-full rainbow-glass-track">
+              <div className="inline-flex flex-wrap items-center rounded-[4px] border border-[#cecece] dark:border-[#3c3c3c] bg-[#f8f8f8] dark:bg-[#252526] p-0.5">
                 {(['atom', 'dimer', 'hydride'] as const).map((m) => (
                   <button
                     key={m}
                     type="button"
                     onClick={() => setMode(m)}
-                    className={`relative px-3 py-1 text-xs font-mono rounded-full transition-colors ${
+                    className={`px-2.5 py-1 text-xs font-mono rounded-[3px] transition-colors cursor-pointer ${
                       mode === m
-                        ? 'rainbow-glass-pill text-[#1d1d1f] dark:text-[#f5f5f7]'
-                        : 'text-[#5f6368] dark:text-[#98989d] hover:text-[#1d1d1f] dark:hover:text-[#f5f5f7]'
+                        ? 'bg-[#005fb8] dark:bg-[#0078d4] text-white'
+                        : 'text-[#616670] dark:text-[#cccccc] hover:bg-[#e8e8e8] dark:hover:bg-[#2a2d2e]'
                     }`}
                   >
                     {m === 'atom' ? 'Single Atom (X)' : m === 'dimer' ? 'Dimer (X2)' : 'Hydride (XH)'}
@@ -171,16 +171,16 @@ export const PeriodicTableModal: React.FC<PeriodicTableModalProps> = ({
             </div>
 
             {/* Category Filters */}
-            <div className="flex flex-wrap items-center gap-1.5 py-3">
+            <div className="flex flex-wrap items-center gap-1 py-2.5">
               {CATEGORY_LABELS.map((cat) => (
                 <button
                   key={cat.id}
                   type="button"
                   onClick={() => setCategory(cat.id)}
-                  className={`px-3 py-1 text-[11px] font-medium rounded-full transition-colors ${
+                  className={`px-2.5 py-1 text-[11px] font-mono rounded-[3px] border transition-colors cursor-pointer ${
                     category === cat.id
-                      ? 'bg-[#0071e3] dark:bg-[#0a84ff] text-white'
-                      : 'bg-[#f2f2f7] dark:bg-[#232327] text-[#6e6e73] dark:text-[#98989d] hover:text-[#1d1d1f] dark:hover:text-[#f5f5f7]'
+                      ? 'bg-[#005fb8] dark:bg-[#0078d4] border-transparent text-white'
+                      : 'bg-[#f8f8f8] dark:bg-[#252526] border-[#cecece] dark:border-[#3c3c3c] text-[#616670] dark:text-[#cccccc] hover:bg-[#e8e8e8] dark:hover:bg-[#2a2d2e]'
                   }`}
                 >
                   {cat.label}
