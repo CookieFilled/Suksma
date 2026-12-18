@@ -40,7 +40,8 @@ export interface MotionEngineContextValue {
 
 const MotionEngineContext = createContext<MotionEngineContextValue | null>(null);
 
-const SCROLL_STOP_SELECTOR = '[data-lenis-prevent], .ns-msgs, pre, textarea, select, [role="dialog"]';
+const SCROLL_STOP_SELECTOR =
+  '[data-lenis-prevent], .ide-scroll-pane, .ns-msgs, .ns-chat, #agent-app, aside, main, pre, textarea, select, [role="dialog"]';
 
 function getInitialMediaMatch(query: string): boolean {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
@@ -106,13 +107,25 @@ export function SmoothScrollProvider({ children }: { children: React.ReactNode }
         autoRaf: false,
         prevent: (node: HTMLElement) => {
           if (!(node instanceof Element)) return false;
-          const stopper = node.closest(SCROLL_STOP_SELECTOR);
-          if (!stopper) return false;
-          // Always allow native wheel scrolling inside dialogs and scrollable containers.
-          if (stopper.matches('[data-lenis-prevent], [role="dialog"], textarea, select')) {
+          if (document.documentElement.scrollHeight <= document.documentElement.clientHeight + 4) {
             return true;
           }
-          return stopper.scrollHeight > stopper.clientHeight + 1;
+          const stopper = node.closest(SCROLL_STOP_SELECTOR);
+          if (stopper) {
+            if (stopper.matches('[data-lenis-prevent], .ide-scroll-pane, #agent-app, [role="dialog"], textarea, select')) {
+              return true;
+            }
+            if (stopper.scrollHeight > stopper.clientHeight + 1) return true;
+          }
+          let cur: Element | null = node;
+          while (cur && cur !== document.body) {
+            const ov = window.getComputedStyle(cur).overflowY;
+            if ((ov === 'auto' || ov === 'scroll') && cur.scrollHeight > cur.clientHeight + 1) {
+              return true;
+            }
+            cur = cur.parentElement;
+          }
+          return false;
         },
       });
 

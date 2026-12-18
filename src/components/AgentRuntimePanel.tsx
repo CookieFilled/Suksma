@@ -41,11 +41,11 @@ declare global {
   }
 }
 
-const SAMPLE_PROMPTS = [
-  'Solve glycine via PubChem 3D at B3LYP/6-31G*',
-  'Verify Gold (Au) on PySCF at B3LYP/def2-SVP',
-  'Run the full 5-molecule benchmark',
-  'Calculate aspirin at CCSD(T)',
+const SAMPLE_PROMPTS: Array<{ label: string; query: string }> = [
+  { label: 'Glycine', query: 'Solve glycine via PubChem 3D at B3LYP/6-31G*' },
+  { label: 'Au PySCF', query: 'Verify Gold (Au) on PySCF at B3LYP/def2-SVP' },
+  { label: 'Bench mix', query: 'Run a benchmark for benzene, water, and caffeine' },
+  { label: 'CCSD(T)', query: 'Calculate aspirin at CCSD(T)' },
 ];
 
 export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
@@ -299,43 +299,49 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
         </Magnetic>
       </div>
 
-      <div className="p-3 flex flex-col gap-2.5 flex-1 min-h-0 overflow-y-auto">
+      <div
+        data-lenis-prevent
+        className="p-2.5 flex flex-col gap-2 flex-1 min-h-0 ide-scroll-pane"
+      >
         <p
           id="assistant-status"
           role="status"
-          className="text-[11px] font-mono text-[#616670] dark:text-[#858585] truncate"
+          className="text-[10.5px] font-mono text-[#5c6370] dark:text-[#8b93a6] truncate shrink-0"
           title={statusText}
         >
           {statusText}
         </p>
 
         {bootedOk && (
-          <div className="space-y-1">
-            {SAMPLE_PROMPTS.map((q) => (
+          <div className="flex flex-wrap items-center gap-1 shrink-0">
+            <span className="text-[10px] font-mono text-[#5c6370] dark:text-[#8b93a6] mr-0.5">
+              Try:
+            </span>
+            {SAMPLE_PROMPTS.map((item) => (
               <button
-                key={q}
+                key={item.label}
                 type="button"
-                onClick={() => sendSampleQuery(q)}
-                className="w-full text-left font-mono text-[11px] py-1.5 px-2 rounded border border-[#e5e5e5] dark:border-[#2b2b2b] bg-[#ffffff] dark:bg-[#1e1e1e] text-[#005fb8] dark:text-[#4fc1ff] hover:bg-[#e8e8e8] dark:hover:bg-[#2a2d2e] hover:border-[#0078d4] truncate transition-colors flex items-center gap-1.5 cursor-pointer"
-                title={q}
+                onClick={() => sendSampleQuery(item.query)}
+                className="qb-interactive px-2 py-0.5 rounded-[4px] border border-black/[0.09] dark:border-white/[0.12] bg-white/60 dark:bg-white/[0.05] text-[10.5px] font-mono text-[#005fb8] dark:text-[#4fc1ff] hover:bg-[#e4eef9] dark:hover:bg-[#04395e] hover:border-[#0078d4] whitespace-nowrap cursor-pointer inline-flex items-center gap-1"
+                title={item.query}
               >
-                <Terminal className="w-3 h-3 opacity-70 shrink-0" aria-hidden="true" />
-                <span className="truncate">{q}</span>
+                <Terminal className="w-2.5 h-2.5 opacity-70 shrink-0" aria-hidden="true" />
+                {item.label}
               </button>
             ))}
           </div>
         )}
 
         {/* Official nsDeploy runtime mount */}
-        <div id="agent-app" className="w-full flex-1 min-h-0">
+        <div id="agent-app" className="w-full shrink-0">
           <div data-ns-slot="header" />
           <div data-ns-slot="chat" data-lenis-prevent />
           <div data-ns-slot="agents" className="mt-2" />
           <div data-ns-slot="settings" className="mt-2" />
         </div>
 
-        <p className="text-[11px] text-[#616670] dark:text-[#858585] leading-relaxed border-t border-[#e5e5e5] dark:border-[#2b2b2b] pt-2">
-          Default inference routes via the site Gemini proxy (no key required). Optional BYOK keys stay browser-local.
+        <p className="text-[10.5px] text-[#5c6370] dark:text-[#8b93a6] leading-snug border-t border-black/[0.06] dark:border-white/[0.08] pt-2 shrink-0">
+          Site Gemini proxy is built in (BYOK optional and browser-local).
         </p>
       </div>
     </aside>

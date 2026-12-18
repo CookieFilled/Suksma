@@ -126,8 +126,8 @@ export const OrbitalAndScfCharts: React.FC<OrbitalAndScfProps> = ({
             </div>
           </div>
           <svg
-            viewBox="0 0 290 230"
-            className="w-full h-56"
+            viewBox="0 0 290 235"
+            className="w-full h-48 2xl:h-56"
             role="img"
             aria-label="HOMO LUMO orbital energy ladder"
           >
@@ -205,8 +205,8 @@ export const OrbitalAndScfCharts: React.FC<OrbitalAndScfProps> = ({
             </span>
           </div>
           <svg
-            viewBox="0 0 290 230"
-            className="w-full h-56"
+            viewBox="0 0 290 235"
+            className="w-full h-48 2xl:h-56"
             role="img"
             aria-label="SCF energy convergence per iteration"
           >

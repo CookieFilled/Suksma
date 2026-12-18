@@ -262,7 +262,7 @@ export const MoleculeViewer: React.FC<MoleculeViewerProps> = ({
           data-render-mode={renderMode}
           role="img"
           aria-label={`Interactive 3D molecular model of ${displayName}`}
-          className="relative w-full h-72 cursor-grab active:cursor-grabbing select-none touch-none overflow-hidden"
+          className="relative w-full h-60 2xl:h-72 cursor-grab active:cursor-grabbing select-none touch-none overflow-hidden"
         >
           {webglUnavailable ? (
             <div className="w-full h-full flex items-center justify-center px-6 text-center text-xs font-mono text-[#616670] dark:text-[#858585]">
