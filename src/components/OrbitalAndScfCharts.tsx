@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { motion } from 'motion/react';
 import type { CalculationOutput } from '../types/quantum';
 
 interface OrbitalAndScfProps {
@@ -87,7 +88,7 @@ export const OrbitalAndScfCharts: React.FC<OrbitalAndScfProps> = ({
             </h3>
             <div className="flex items-center gap-2">
               {isOpenShell && (
-                <div className="inline-flex rounded-[4px] border border-[#cecece] dark:border-[#3c3c3c] bg-[#f8f8f8] dark:bg-[#252526] p-0.5 text-[10px] font-mono">
+                <div className="relative inline-flex rounded-md rainbow-glass-track p-0.5 text-[10px] font-mono">
                   {(
                     [
                       { id: 'alpha', label: `Alpha (${calculation.n_alpha})` },
@@ -100,12 +101,19 @@ export const OrbitalAndScfCharts: React.FC<OrbitalAndScfProps> = ({
                         key={ch.id}
                         type="button"
                         onClick={() => setSpinChannel(ch.id)}
-                        className={`px-2 py-0.5 rounded-[3px] transition-colors cursor-pointer ${
+                        className={`relative px-2 py-0.5 rounded-[5px] transition-colors z-10 cursor-pointer ${
                           active
-                            ? 'bg-[#005fb8] dark:bg-[#0078d4] text-white'
-                            : 'text-[#616670] dark:text-[#858585] hover:text-[#1f2328] dark:hover:text-[#ffffff]'
+                            ? 'text-[#0f172a] dark:text-[#ffffff] font-medium'
+                            : 'text-[#5c6370] dark:text-[#8b93a6]'
                         }`}
                       >
+                        {active && (
+                          <motion.span
+                            layoutId="orbital-spin-pill"
+                            transition={{ type: 'spring', stiffness: 440, damping: 34 }}
+                            className="absolute inset-0 rounded-[5px] rainbow-glass-pill -z-10"
+                          />
+                        )}
                         {ch.label}
                       </button>
                     );

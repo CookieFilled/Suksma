@@ -264,7 +264,7 @@ export function registerActions(actions) {
   actions.register({
     name: 'benchmark_molecules',
     description:
-      'Run a multi-molecule, multi-method deterministic benchmark suite (up to 7 molecules/elements across HF, B3LYP, PBE, PBE0) on the backend, update the comparison table and charts, and return CSV/JSON export links. Asks the visitor to confirm before starting.',
+      'Run a multi-molecule, multi-method deterministic benchmark suite (up to 7 preset IDs, periodic elements H..Og, or PubChem 3D compounds up to 25 atoms like caffeine, glycine, or aspirin across HF, B3LYP, PBE, PBE0) on the backend, update the comparison table and charts, and return CSV/JSON export links. Asks the visitor to confirm before starting.',
     effect: 'irreversible',
     inputSchema: {
       type: 'object',
@@ -278,7 +278,7 @@ export function registerActions(actions) {
           items: {
             type: 'string',
           },
-          description: `List of supported molecule IDs (e.g. ${BENCHMARK_MOLECULES.join(', ')}) or element symbols.`,
+          description: `List of preset IDs (e.g. ${BENCHMARK_MOLECULES.join(', ')}), periodic element symbols (H..Og), or named PubChem 3D compounds up to 25 atoms (e.g. caffeine, glycine, ethanol).`,
         },
         methods: {
           type: 'array',

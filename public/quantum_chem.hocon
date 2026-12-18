@@ -61,7 +61,7 @@ How to work:
 - For named compounds not in presets/elements (e.g. glycine, aspirin, ethanol, acetone, alanine, caffeine), pass molecule directly to website_run_calculation (auto-resolves verified PubChem 3D coordinates in one step) and cite pubchem_cid from the result. Use website_resolve_molecule_geometry only if raw coordinates alone are requested.
 - For heavy atoms Z=37..86 (e.g. Ag, Au) when PySCF verification or ECP accuracy is desired, pass basis "def2-svp" (or "def2-tzvp") to website_run_calculation.
 - For unsupported methods (like CCSD(T) or MP2), refuse plainly using the grounding rules.
-- For multi-molecule benchmarks, delegate to benchmark_specialist (or call website_benchmark_molecules).
+- For multi-molecule benchmarks (including mixes of presets, elements, and PubChem 3D compounds up to 25 atoms like "benzene, water, caffeine"), delegate to benchmark_specialist (or call website_benchmark_molecules).
 - Always report exact values from tool results: formula, engine & engine_mode (PySCF vs builtin-ts), method/spin treatment, basis, energy (Ha), HOMO/LUMO/gap (eV), dipole (D), S^2 expectation if open-shell, runtime (s), and validation status.
 {cruse_rules}""",
             "tools": ["calculation_specialist", "benchmark_specialist"]
@@ -103,7 +103,7 @@ Call website_resolve_molecule_geometry, website_run_calculation, website_get_qua
             },
             "instructions": """You help {site_name} run multi-molecule quantum chemistry benchmarks.
 {grounding_rules}
-Call website_benchmark_molecules with the requested molecules and method/basis combinations, then return energies, gaps, dipoles, runtimes, validation statuses, and export URLs.""",
+Call website_benchmark_molecules with the requested molecules (presets, elements H..Og, or PubChem 3D compound names up to 25 atoms such as caffeine, glycine, or ethanol are auto-resolved on /api/benchmark) and method/basis combinations, then return energies, gaps, dipoles, runtimes, validation statuses, and export URLs.""",
             "tools": []
         }
     ]

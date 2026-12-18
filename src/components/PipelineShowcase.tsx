@@ -1,4 +1,6 @@
 import React, { useMemo, useState } from 'react';
+import { motion } from 'motion/react';
+import { MaskedText } from './MaskedText';
 import type { CalculationOutput } from '../types/quantum';
 
 interface PipelineShowcaseProps {
@@ -189,27 +191,32 @@ export const PipelineShowcase: React.FC<PipelineShowcaseProps> = ({ calculation 
     >
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="max-w-2xl">
-          <h2 className="text-base font-display font-semibold tracking-tight text-[#0f172a] dark:text-[#ffffff]">
-            Deterministic Solver Pipeline
-          </h2>
-          <p className="text-xs font-mono text-[#616670] dark:text-[#858585] mt-0.5">
+          <MaskedText
+            as="h2"
+            immediate
+            text="Deterministic Solver Pipeline"
+            className="text-base font-display font-semibold tracking-tight text-[#0f172a] dark:text-[#ffffff]"
+          />
+          <p className="text-xs font-mono text-[#5c6370] dark:text-[#8b93a6] mt-0.5">
             Inspect each execution phase populated directly from the active molecule calculation.
           </p>
         </div>
-        <span className="text-xs font-mono tabular-nums text-[#616670] dark:text-[#858585] whitespace-nowrap shrink-0">
+        <span className="text-xs font-mono tabular-nums text-[#5c6370] dark:text-[#8b93a6] whitespace-nowrap shrink-0">
           Stage {activeStage + 1} / {stages.length}
         </span>
       </div>
 
-      {/* VS Code Stage Tab Strip + Progress Bar */}
+      {/* Frosted Rainbow Stage Tab Strip + Spectrum Progress Line */}
       <div className="space-y-2">
         <div
           role="tablist"
           aria-label="Quantum solver pipeline stages"
-          className="inline-flex flex-wrap items-center rounded-[4px] border border-[#cecece] dark:border-[#3c3c3c] bg-[#f8f8f8] dark:bg-[#252526] p-0.5"
+          className="inline-flex flex-wrap items-center rounded-md rainbow-glass-track p-0.5"
         >
           {stages.map((item, index) => {
             const selected = index === activeStage;
+            const stageColors = ['#4285F4', '#EA4335', '#FBBC05', '#34A853'];
+            const dotColor = stageColors[index % stageColors.length];
             return (
               <button
                 key={item.id}
@@ -219,13 +226,24 @@ export const PipelineShowcase: React.FC<PipelineShowcaseProps> = ({ calculation 
                 aria-controls={`pipeline-panel-${item.id}`}
                 id={`pipeline-tab-${item.id}`}
                 onClick={() => setActiveStage(index)}
-                className={`px-3 py-1 rounded-[3px] text-xs font-mono transition-colors whitespace-nowrap inline-flex items-center gap-1.5 cursor-pointer ${
+                className={`relative px-3 py-1 rounded-[5px] text-xs font-mono transition-colors z-10 whitespace-nowrap inline-flex items-center gap-1.5 cursor-pointer ${
                   selected
-                    ? 'bg-[#005fb8] dark:bg-[#0078d4] text-white font-medium'
-                    : 'text-[#616670] dark:text-[#cccccc] hover:bg-[#e8e8e8] dark:hover:bg-[#2a2d2e]'
+                    ? 'text-[#0f172a] dark:text-[#ffffff] font-medium'
+                    : 'text-[#5c6370] dark:text-[#8b93a6] hover:text-[#0f172a] dark:hover:text-[#ffffff]'
                 }`}
               >
-                <span>{index + 1}.</span>
+                {selected && (
+                  <motion.span
+                    layoutId="pipeline-stage-pill"
+                    transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                    className="absolute inset-0 rounded-[5px] rainbow-glass-pill -z-10"
+                  />
+                )}
+                <span
+                  aria-hidden="true"
+                  style={{ backgroundColor: dotColor, opacity: selected ? 1 : 0.45 }}
+                  className="w-1.5 h-1.5 rounded-full transition-opacity"
+                />
                 {item.shortLabel}
               </button>
             );
@@ -233,11 +251,11 @@ export const PipelineShowcase: React.FC<PipelineShowcaseProps> = ({ calculation 
         </div>
 
         <div
-          className="h-[2px] w-full bg-[#e5e5e5] dark:bg-[#2b2b2b] overflow-hidden"
+          className="h-[2.5px] w-full bg-black/[0.06] dark:bg-white/[0.08] overflow-hidden rounded-full"
           aria-hidden="true"
         >
           <div
-            className="h-full w-full origin-left bg-[#005fb8] dark:bg-[#0078d4] transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)]"
+            className="h-full w-full origin-left bg-gradient-to-r from-[#4285F4] via-[#EA4335] via-[#FBBC05] to-[#34A853] transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]"
             style={{ transform: `scaleX(${(activeStage + 1) / stages.length})` }}
           />
         </div>

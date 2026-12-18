@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { KeyRound, Sparkles, Terminal } from 'lucide-react';
+import { MaskedText } from './MaskedText';
+import { Magnetic } from './Magnetic';
 import type {
   BenchmarkResponse,
   CalculationOutput,
@@ -267,12 +269,16 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
       className="flex flex-col h-full min-h-0"
     >
       {/* Secondary Side Bar Title Row */}
-      <div className="h-9 px-3 flex items-center justify-between gap-2 border-b border-[#e5e5e5] dark:border-[#2b2b2b] shrink-0">
+      <div className="h-9 px-3 flex items-center justify-between gap-2 border-b border-black/[0.08] dark:border-white/[0.09] shrink-0">
         <div className="flex items-center gap-2 min-w-0">
-          <Sparkles className="w-3.5 h-3.5 text-[#005fb8] dark:text-[#3794ff] shrink-0" aria-hidden="true" />
-          <span className="text-[11px] font-semibold tracking-wider uppercase text-[#1f2328] dark:text-[#cccccc] truncate">
-            Agentic Copilot
-          </span>
+          <Sparkles className="w-3.5 h-3.5 text-[#4285F4] shrink-0" aria-hidden="true" />
+          <MaskedText
+            as="h2"
+            text="Agentic Copilot"
+            immediate
+            delay={0.04}
+            className="text-[11px] font-semibold tracking-wider uppercase text-[#1f2328] dark:text-[#e2e8f0] truncate"
+          />
           <span
             aria-hidden="true"
             className={`w-1.5 h-1.5 rounded-full shrink-0 ${
@@ -280,15 +286,17 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
             }`}
           />
         </div>
-        <button
-          type="button"
-          onClick={openByokSettings}
-          title="Optional: supply your own LLM API key instead of the site default Gemini proxy"
-          className="qb-interactive ide-btn-secondary inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-mono whitespace-nowrap shrink-0 cursor-pointer"
-        >
-          <KeyRound className="w-3 h-3 text-[#005fb8] dark:text-[#3794ff]" aria-hidden="true" />
-          BYOK
-        </button>
+        <Magnetic strength={0.14} maxOffset={3}>
+          <button
+            type="button"
+            onClick={openByokSettings}
+            title="Optional: supply your own LLM API key instead of the site default Gemini proxy"
+            className="qb-interactive rainbow-glass-track inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-mono rounded-md whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <KeyRound className="w-3 h-3 text-[#4285F4]" aria-hidden="true" />
+            BYOK
+          </button>
+        </Magnetic>
       </div>
 
       <div className="p-3 flex flex-col gap-2.5 flex-1 min-h-0 overflow-y-auto">

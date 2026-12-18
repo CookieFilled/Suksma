@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { motion } from 'motion/react';
 import { Minus, Plus, RotateCcw, Tag } from 'lucide-react';
+import { Magnetic } from './Magnetic';
 import { resolveSystemSpec } from '../quantum/constants';
 import { getElementBySymbol } from '../quantum/elements';
 import { useMotionEngine } from '../motion/SmoothScrollProvider';
@@ -238,19 +240,21 @@ export const MoleculeViewer: React.FC<MoleculeViewerProps> = ({
             {displayName} ({displayFormula}) · PG {displayPointGroup}
           </span>
         </div>
-        <button
-          type="button"
-          onClick={() => controllerRef.current?.resetView()}
-          aria-label="Reset molecule orientation"
-          className="qb-interactive ide-btn-secondary inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-mono whitespace-nowrap shrink-0 cursor-pointer"
-        >
-          <RotateCcw className="w-3 h-3 text-[#005fb8] dark:text-[#3794ff]" aria-hidden="true" />
-          Reset
-        </button>
+        <Magnetic strength={0.16} maxOffset={4}>
+          <button
+            type="button"
+            onClick={() => controllerRef.current?.resetView()}
+            aria-label="Reset molecule orientation"
+            className="qb-interactive rainbow-glass-track inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-mono rounded-md whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <RotateCcw className="w-3 h-3 text-[#4285F4]" aria-hidden="true" />
+            Reset
+          </button>
+        </Magnetic>
       </div>
 
-      {/* Non-Blurred Crisp WebGL Stage */}
-      <div className="ide-stage-frame overflow-hidden">
+      {/* Non-Blurred Crisp WebGL Stage inside Prismatic Frame */}
+      <div className="prism-stage-frame bg-white/45 dark:bg-[#111420]/65 overflow-hidden">
         <div
           ref={stageRef}
           data-molecule-parallax
@@ -332,7 +336,7 @@ export const MoleculeViewer: React.FC<MoleculeViewerProps> = ({
         <div
           role="group"
           aria-label="3D Render style"
-          className="inline-flex items-center rounded-[4px] border border-[#cecece] dark:border-[#3c3c3c] bg-[#f8f8f8] dark:bg-[#252526] p-0.5 text-[11px]"
+          className="relative inline-flex items-center rounded-md rainbow-glass-track p-0.5 text-[11px]"
         >
           {(
             [
@@ -353,12 +357,19 @@ export const MoleculeViewer: React.FC<MoleculeViewerProps> = ({
                 disabled={disabled}
                 onClick={() => setRenderMode(opt.id)}
                 aria-pressed={active}
-                className={`px-2.5 py-1 rounded-[3px] font-mono transition-colors whitespace-nowrap disabled:opacity-35 cursor-pointer ${
+                className={`relative px-2.5 py-1 rounded-[5px] font-mono transition-colors z-10 whitespace-nowrap disabled:opacity-35 cursor-pointer ${
                   active
-                    ? 'bg-[#005fb8] dark:bg-[#0078d4] text-white font-medium'
-                    : 'text-[#616670] dark:text-[#cccccc] hover:bg-[#e8e8e8] dark:hover:bg-[#2a2d2e]'
+                    ? 'text-[#0f172a] dark:text-[#ffffff] font-medium'
+                    : 'text-[#5c6370] dark:text-[#8b93a6] hover:text-[#0f172a] dark:hover:text-[#ffffff]'
                 }`}
               >
+                {active && (
+                  <motion.span
+                    layoutId="viewer-render-pill"
+                    transition={{ type: 'spring', stiffness: 440, damping: 34 }}
+                    className="absolute inset-0 rounded-[5px] rainbow-glass-pill -z-10"
+                  />
+                )}
                 {opt.label}
               </button>
             );

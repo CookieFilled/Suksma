@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { ArrowUpRight, ShieldAlert, CheckCircle2 } from 'lucide-react';
+import { MaskedText } from './MaskedText';
+import { Magnetic } from './Magnetic';
 
 export const SpecConformancePanel: React.FC = () => {
   const [capabilitiesJson, setCapabilitiesJson] = useState<string | null>(null);
@@ -45,33 +47,40 @@ export const SpecConformancePanel: React.FC = () => {
     <section id="protocol-spec" className="ide-panel p-5 space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h2 className="text-base font-display font-semibold tracking-tight text-[#0f172a] dark:text-[#ffffff]">
-            Open Agentic Web Protocol Conformance
-          </h2>
-          <p className="text-xs font-mono text-[#616670] dark:text-[#858585] mt-0.5">
+          <MaskedText
+            as="h2"
+            immediate
+            text="Open Agentic Web Protocol Conformance"
+            className="text-base font-display font-semibold tracking-tight text-[#0f172a] dark:text-[#ffffff]"
+          />
+          <p className="text-xs font-mono text-[#5c6370] dark:text-[#8b93a6] mt-0.5">
             CORS-enabled protocol manifests, cross-origin bridge, strict CSP/Trusted Types, and fail-closed schema validation.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={testCapabilities}
-            disabled={loadingCaps}
-            className="qb-interactive ide-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-[#4ec9b0]" aria-hidden="true" />
-            {loadingCaps ? 'Querying...' : 'Probe /api/capabilities'}
-          </button>
-          <button
-            type="button"
-            onClick={testFailClosed}
-            disabled={loadingFail}
-            className="qb-interactive ide-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <ShieldAlert className="w-3.5 h-3.5 text-amber-500 dark:text-[#cca700]" aria-hidden="true" />
-            {loadingFail ? 'Testing...' : 'Test Fail-Closed (422)'}
-          </button>
+          <Magnetic strength={0.14} maxOffset={4} disabled={loadingCaps}>
+            <button
+              type="button"
+              onClick={testCapabilities}
+              disabled={loadingCaps}
+              className="qb-interactive rainbow-glass-track inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono rounded-md whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <CheckCircle2 className="w-3.5 h-3.5 text-[#34A853]" aria-hidden="true" />
+              {loadingCaps ? 'Querying...' : 'Probe /api/capabilities'}
+            </button>
+          </Magnetic>
+          <Magnetic strength={0.14} maxOffset={4} disabled={loadingFail}>
+            <button
+              type="button"
+              onClick={testFailClosed}
+              disabled={loadingFail}
+              className="qb-interactive rainbow-glass-track inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono rounded-md whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <ShieldAlert className="w-3.5 h-3.5 text-[#FBBC05]" aria-hidden="true" />
+              {loadingFail ? 'Testing...' : 'Test Fail-Closed (422)'}
+            </button>
+          </Magnetic>
         </div>
       </div>
 

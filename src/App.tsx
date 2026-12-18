@@ -37,7 +37,10 @@ import { BenchmarkTable } from './components/BenchmarkTable';
 import { AgentRuntimePanel } from './components/AgentRuntimePanel';
 import { SpecConformancePanel } from './components/SpecConformancePanel';
 import { PeriodicTableModal } from './components/PeriodicTableModal';
+import { AmbientFieldCanvas } from './components/AmbientFieldCanvas';
+import { CursorTrailCanvas } from './components/CursorTrailCanvas';
 import { BrandMark } from './components/BrandMark';
+import { Magnetic } from './components/Magnetic';
 import { PipelineShowcase } from './components/PipelineShowcase';
 import { useMotionEngine } from './motion/SmoothScrollProvider';
 import { downloadMoleculeCsv, downloadMoleculePdf } from './utils/reportExport';
@@ -360,15 +363,20 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
+      <div aria-hidden="true" className="suksma-glass-backdrop" />
+      <AmbientFieldCanvas />
+      <CursorTrailCanvas />
       <div
         ref={pageRef}
-        className="min-h-screen lg:h-screen lg:overflow-hidden ide-chrome flex flex-col select-none sm:select-auto"
+        className="relative z-10 min-h-screen lg:h-screen lg:overflow-hidden ide-chrome flex flex-col select-none sm:select-auto"
       >
-        {/* VS Code Title Bar & Command Center */}
-        <header className="h-10 px-2.5 flex items-center justify-between gap-3 border-b border-[#e5e5e5] dark:border-[#2b2b2b] bg-[#f3f3f3] dark:bg-[#181818] shrink-0 z-30">
+        {/* Frosted Rainbow VS Code Title Bar & Command Center */}
+        <header className="rainbow-glass-header h-10 px-2.5 flex items-center justify-between gap-3 shrink-0 z-30">
           <div className="flex items-center gap-2 min-w-0">
-            <BrandMark onClick={() => switchWorkspaceTab('workbench')} />
-            <div className="hidden xl:flex items-center gap-0.5 text-[11px] text-[#616670] dark:text-[#cccccc]">
+            <Magnetic strength={0.14} maxOffset={4}>
+              <BrandMark onClick={() => switchWorkspaceTab('workbench')} />
+            </Magnetic>
+            <div className="hidden xl:flex items-center gap-0.5 text-[11px] text-[#5c6370] dark:text-[#d4d7e0]">
               <button
                 type="button"
                 onClick={() => {
@@ -376,7 +384,7 @@ export default function App() {
                   void runCalculation();
                 }}
                 disabled={calcLoading}
-                className="px-2 py-1 rounded hover:bg-[#e8e8e8] dark:hover:bg-[#2a2d2e] disabled:opacity-50 cursor-pointer"
+                className="px-2 py-1 rounded hover:bg-black/[0.06] dark:hover:bg-white/[0.08] disabled:opacity-50 cursor-pointer transition-colors"
               >
                 Solve
               </button>
@@ -384,44 +392,44 @@ export default function App() {
                 type="button"
                 onClick={runFullBenchmark}
                 disabled={benchLoading}
-                className="px-2 py-1 rounded hover:bg-[#e8e8e8] dark:hover:bg-[#2a2d2e] disabled:opacity-50 cursor-pointer"
+                className="px-2 py-1 rounded hover:bg-black/[0.06] dark:hover:bg-white/[0.08] disabled:opacity-50 cursor-pointer transition-colors"
               >
                 Benchmark
               </button>
               <button
                 type="button"
                 onClick={() => setPeriodicOpen(true)}
-                className="px-2 py-1 rounded hover:bg-[#e8e8e8] dark:hover:bg-[#2a2d2e] cursor-pointer"
+                className="px-2 py-1 rounded hover:bg-black/[0.06] dark:hover:bg-white/[0.08] cursor-pointer transition-colors"
               >
                 Elements
               </button>
               <button
                 type="button"
                 onClick={() => switchWorkspaceTab('protocol')}
-                className="px-2 py-1 rounded hover:bg-[#e8e8e8] dark:hover:bg-[#2a2d2e] cursor-pointer"
+                className="px-2 py-1 rounded hover:bg-black/[0.06] dark:hover:bg-white/[0.08] cursor-pointer transition-colors"
               >
                 Protocol
               </button>
             </div>
           </div>
 
-          {/* Center VS Code Command Center Bar */}
+          {/* Center Frosted Command Palette Trigger */}
           <button
             type="button"
             onClick={() => setPeriodicOpen(true)}
             title="Open Periodic Table (118 elements) or search targets"
-            className="hidden md:flex items-center justify-between gap-2 w-full max-w-md h-6.5 px-2.5 rounded bg-[#ffffff] dark:bg-[#242424] border border-[#cecece] dark:border-[#3c3c3c] hover:border-[#0078d4] text-[11px] font-mono text-[#616670] dark:text-[#cccccc] transition-colors cursor-pointer"
+            className="rainbow-glass-track hidden md:flex items-center justify-between gap-2 w-full max-w-md h-6.5 px-2.5 rounded-md text-[11px] font-mono text-[#5c6370] dark:text-[#d4d7e0] transition-colors cursor-pointer"
           >
             <span className="inline-flex items-center gap-1.5 truncate">
-              <Search className="w-3 h-3 text-[#616670] dark:text-[#858585] shrink-0" aria-hidden="true" />
+              <Search className="w-3 h-3 text-[#4285F4] shrink-0" aria-hidden="true" />
               <span className="truncate">
                 सूक्ष्म · {calculation ? `${calculation.name || calculation.molecule} (${calculation.formula})` : activeMoleculeForViewer} · {method}/{basis}
               </span>
             </span>
-            <span className="text-[10px] text-[#858585] shrink-0">Z=1..118</span>
+            <span className="text-[10px] opacity-70 shrink-0">Z=1..118</span>
           </button>
 
-          {/* Right IDE Panel Controls & Actions */}
+          {/* Right IDE Panel Controls & Magnetic Actions */}
           <div className="flex items-center gap-1 shrink-0">
             <button
               type="button"
@@ -429,10 +437,10 @@ export default function App() {
               aria-label="Toggle Primary Side Bar"
               title="Toggle Primary Side Bar"
               aria-pressed={leftSidebarOpen}
-              className={`hidden lg:inline-flex p-1.5 rounded transition-colors cursor-pointer ${
+              className={`hidden lg:inline-flex p-1.5 rounded-md transition-colors cursor-pointer ${
                 leftSidebarOpen
-                  ? 'text-[#1f2328] dark:text-[#ffffff] bg-[#e8e8e8] dark:bg-[#2a2d2e]'
-                  : 'text-[#616670] dark:text-[#858585] hover:bg-[#e8e8e8] dark:hover:bg-[#2a2d2e]'
+                  ? 'text-[#0f172a] dark:text-[#ffffff] bg-black/[0.07] dark:bg-white/[0.11]'
+                  : 'text-[#5c6370] dark:text-[#8b93a6] hover:bg-black/[0.05] dark:hover:bg-white/[0.07]'
               }`}
             >
               <PanelLeft className="w-3.5 h-3.5" aria-hidden="true" />
@@ -443,10 +451,10 @@ export default function App() {
               aria-label="Toggle Bottom Output Panel"
               title="Toggle Bottom Output Panel"
               aria-pressed={bottomPanelOpen}
-              className={`hidden lg:inline-flex p-1.5 rounded transition-colors cursor-pointer ${
+              className={`hidden lg:inline-flex p-1.5 rounded-md transition-colors cursor-pointer ${
                 bottomPanelOpen
-                  ? 'text-[#1f2328] dark:text-[#ffffff] bg-[#e8e8e8] dark:bg-[#2a2d2e]'
-                  : 'text-[#616670] dark:text-[#858585] hover:bg-[#e8e8e8] dark:hover:bg-[#2a2d2e]'
+                  ? 'text-[#0f172a] dark:text-[#ffffff] bg-black/[0.07] dark:bg-white/[0.11]'
+                  : 'text-[#5c6370] dark:text-[#8b93a6] hover:bg-black/[0.05] dark:hover:bg-white/[0.07]'
               }`}
             >
               <PanelBottom className="w-3.5 h-3.5" aria-hidden="true" />
@@ -457,71 +465,77 @@ export default function App() {
               aria-label="Toggle Copilot Side Bar"
               title="Toggle Agentic Copilot"
               aria-pressed={rightSidebarOpen}
-              className={`inline-flex p-1.5 rounded transition-colors cursor-pointer ${
+              className={`inline-flex p-1.5 rounded-md transition-colors cursor-pointer ${
                 rightSidebarOpen
-                  ? 'text-[#1f2328] dark:text-[#ffffff] bg-[#e8e8e8] dark:bg-[#2a2d2e]'
-                  : 'text-[#616670] dark:text-[#858585] hover:bg-[#e8e8e8] dark:hover:bg-[#2a2d2e]'
+                  ? 'text-[#0f172a] dark:text-[#ffffff] bg-black/[0.07] dark:bg-white/[0.11]'
+                  : 'text-[#5c6370] dark:text-[#8b93a6] hover:bg-black/[0.05] dark:hover:bg-white/[0.07]'
               }`}
             >
               <PanelRight className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
 
-            <span className="h-4 w-px bg-[#e5e5e5] dark:bg-[#2b2b2b] mx-1" aria-hidden="true" />
+            <span className="h-4 w-px bg-black/[0.08] dark:bg-white/[0.1] mx-1" aria-hidden="true" />
 
-            <button
-              type="button"
-              onClick={() => setPeriodicOpen(true)}
-              className="ide-btn-secondary hidden sm:inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium whitespace-nowrap cursor-pointer"
-            >
-              <Grid3X3 className="w-3 h-3 text-[#005fb8] dark:text-[#3794ff]" aria-hidden="true" />
-              Periodic Table (118)
-            </button>
+            <Magnetic strength={0.14} maxOffset={4}>
+              <button
+                type="button"
+                onClick={() => setPeriodicOpen(true)}
+                className="qb-interactive rainbow-glass-track hidden sm:inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium rounded-md whitespace-nowrap cursor-pointer"
+              >
+                <Grid3X3 className="w-3 h-3 text-[#4285F4]" aria-hidden="true" />
+                Periodic Table (118)
+              </button>
+            </Magnetic>
 
-            <button
-              type="button"
-              onClick={toggleTheme}
-              aria-label={darkMode ? 'Switch to light theme' : 'Switch to dark theme'}
-              title={darkMode ? 'Switch to Light+ theme' : 'Switch to Dark+ theme'}
-              className="ide-btn-secondary inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium whitespace-nowrap cursor-pointer"
-            >
-              {darkMode ? (
-                <>
-                  <Sun className="w-3 h-3 text-amber-400" aria-hidden="true" />
-                  <span className="hidden sm:inline">Light</span>
-                </>
-              ) : (
-                <>
-                  <Moon className="w-3 h-3 text-[#005fb8]" aria-hidden="true" />
-                  <span className="hidden sm:inline">Dark</span>
-                </>
-              )}
-            </button>
+            <Magnetic strength={0.14} maxOffset={4}>
+              <button
+                type="button"
+                onClick={toggleTheme}
+                aria-label={darkMode ? 'Switch to light theme' : 'Switch to dark theme'}
+                title={darkMode ? 'Switch to Light+ theme' : 'Switch to Dark+ theme'}
+                className="qb-interactive rainbow-glass-track inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium rounded-md whitespace-nowrap cursor-pointer"
+              >
+                {darkMode ? (
+                  <>
+                    <Sun className="w-3 h-3 text-[#FBBC05]" aria-hidden="true" />
+                    <span className="hidden sm:inline">Light</span>
+                  </>
+                ) : (
+                  <>
+                    <Moon className="w-3 h-3 text-[#4285F4]" aria-hidden="true" />
+                    <span className="hidden sm:inline">Dark</span>
+                  </>
+                )}
+              </button>
+            </Magnetic>
 
-            <button
-              type="button"
-              onClick={runFullBenchmark}
-              disabled={benchLoading}
-              className="ide-btn-primary px-2.5 py-1 text-[11px] font-medium disabled:opacity-50 whitespace-nowrap cursor-pointer"
-            >
-              {benchLoading ? 'Benchmarking...' : 'Run Benchmark'}
-            </button>
+            <Magnetic strength={0.16} maxOffset={4} disabled={benchLoading}>
+              <button
+                type="button"
+                onClick={runFullBenchmark}
+                disabled={benchLoading}
+                className="qb-interactive rainbow-cta-btn px-2.5 py-1 text-[11px] font-medium disabled:opacity-50 whitespace-nowrap cursor-pointer"
+              >
+                {benchLoading ? 'Benchmarking...' : 'Run Benchmark'}
+              </button>
+            </Magnetic>
           </div>
         </header>
 
-        {/* Main VS Code Workbench Body */}
+        {/* Main Frosted Glass VS Code Workbench Body */}
         <div className="flex-1 min-h-0 flex flex-col lg:flex-row lg:overflow-hidden">
-          {/* Far-Left Activity Bar (Desktop) */}
+          {/* Far-Left Activity Bar (Frosted Glass) */}
           <nav
             aria-label="Activity bar"
-            className="hidden lg:flex w-12 shrink-0 flex-col items-center justify-between py-1.5 border-r border-[#e5e5e5] dark:border-[#2b2b2b] bg-[#f3f3f3] dark:bg-[#181818]"
+            className="ide-glass-pane hidden lg:flex w-12 shrink-0 flex-col items-center justify-between py-1.5 border-r border-black/[0.08] dark:border-white/[0.09]"
           >
             <div className="flex flex-col items-center w-full">
               {(
                 [
-                  { id: 'workbench', title: 'Explorer & 3D Workbench', icon: Atom },
-                  { id: 'benchmarks', title: '5x2 Benchmark Matrix', icon: BarChart3 },
-                  { id: 'pipeline', title: 'Deterministic Solver Pipeline', icon: GitBranch },
-                  { id: 'protocol', title: 'Open Agentic Web Conformance', icon: ShieldCheck },
+                  { id: 'workbench', title: 'Explorer & 3D Workbench', icon: Atom, dot: '#4285F4' },
+                  { id: 'benchmarks', title: 'Benchmark Matrix', icon: BarChart3, dot: '#EA4335' },
+                  { id: 'pipeline', title: 'Deterministic Solver Pipeline', icon: GitBranch, dot: '#FBBC05' },
+                  { id: 'protocol', title: 'Open Agentic Web Conformance', icon: ShieldCheck, dot: '#34A853' },
                 ] as const
               ).map((item) => {
                 const Icon = item.icon;
@@ -541,14 +555,16 @@ export default function App() {
                     }}
                     className={`relative w-full h-11 flex items-center justify-center transition-colors cursor-pointer ${
                       active
-                        ? 'text-[#1f2328] dark:text-[#ffffff]'
-                        : 'text-[#616670] dark:text-[#858585] hover:text-[#1f2328] dark:hover:text-[#ffffff]'
+                        ? 'text-[#0f172a] dark:text-[#ffffff]'
+                        : 'text-[#5c6370] dark:text-[#8b93a6] hover:text-[#0f172a] dark:hover:text-[#ffffff]'
                     }`}
                   >
                     {active && (
-                      <span
-                        aria-hidden="true"
-                        className="absolute left-0 top-1.5 bottom-1.5 w-[2px] bg-[#005fb8] dark:bg-[#0078d4]"
+                      <motion.span
+                        layoutId="activity-bar-indicator"
+                        transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                        style={{ backgroundColor: item.dot }}
+                        className="absolute left-0 top-1.5 bottom-1.5 w-[2.5px] rounded-r-full"
                       />
                     )}
                     <Icon className="w-5 h-5" strokeWidth={1.75} aria-hidden="true" />
@@ -565,7 +581,7 @@ export default function App() {
                   setLeftSidebarOpen(true);
                   setSystemMode('xyz');
                 }}
-                className="w-full h-11 flex items-center justify-center text-[#616670] dark:text-[#858585] hover:text-[#1f2328] dark:hover:text-[#ffffff] transition-colors cursor-pointer"
+                className="w-full h-11 flex items-center justify-center text-[#5c6370] dark:text-[#8b93a6] hover:text-[#0f172a] dark:hover:text-[#ffffff] transition-colors cursor-pointer"
               >
                 <Search className="w-5 h-5" strokeWidth={1.75} aria-hidden="true" />
               </button>
@@ -575,13 +591,13 @@ export default function App() {
                 title="Periodic Table (Z=1..118)"
                 aria-label="Periodic Table (Z=1..118)"
                 onClick={() => setPeriodicOpen(true)}
-                className="w-full h-11 flex items-center justify-center text-[#616670] dark:text-[#858585] hover:text-[#1f2328] dark:hover:text-[#ffffff] transition-colors cursor-pointer"
+                className="w-full h-11 flex items-center justify-center text-[#5c6370] dark:text-[#8b93a6] hover:text-[#0f172a] dark:hover:text-[#ffffff] transition-colors cursor-pointer"
               >
                 <Grid3X3 className="w-5 h-5" strokeWidth={1.75} aria-hidden="true" />
               </button>
             </div>
 
-            <div className="flex flex-col items-center w-full border-t border-[#e5e5e5] dark:border-[#2b2b2b] pt-1">
+            <div className="flex flex-col items-center w-full border-t border-black/[0.08] dark:border-white/[0.09] pt-1">
               <button
                 type="button"
                 title="Toggle Agentic Copilot Sidebar"
@@ -589,8 +605,8 @@ export default function App() {
                 onClick={() => setRightSidebarOpen((v) => !v)}
                 className={`w-full h-11 flex items-center justify-center transition-colors cursor-pointer ${
                   rightSidebarOpen
-                    ? 'text-[#005fb8] dark:text-[#3794ff]'
-                    : 'text-[#616670] dark:text-[#858585] hover:text-[#1f2328] dark:hover:text-[#ffffff]'
+                    ? 'text-[#4285F4] dark:text-[#4fc1ff]'
+                    : 'text-[#5c6370] dark:text-[#8b93a6] hover:text-[#0f172a] dark:hover:text-[#ffffff]'
                 }`}
               >
                 <Sparkles className="w-5 h-5" strokeWidth={1.75} aria-hidden="true" />
@@ -600,7 +616,7 @@ export default function App() {
                 title={darkMode ? 'Switch to Light+ theme' : 'Switch to Dark+ theme'}
                 aria-label="Activity bar theme switch"
                 onClick={toggleTheme}
-                className="w-full h-11 flex items-center justify-center text-[#616670] dark:text-[#858585] hover:text-[#1f2328] dark:hover:text-[#ffffff] transition-colors cursor-pointer"
+                className="w-full h-11 flex items-center justify-center text-[#5c6370] dark:text-[#8b93a6] hover:text-[#0f172a] dark:hover:text-[#ffffff] transition-colors cursor-pointer"
               >
                 {darkMode ? (
                   <Sun className="w-5 h-5" strokeWidth={1.75} aria-hidden="true" />
@@ -611,31 +627,31 @@ export default function App() {
             </div>
           </nav>
 
-          {/* Left Primary Side Bar (Explorer: Quantum Systems & Theory) */}
+          {/* Left Primary Side Bar (Frosted Glass Explorer) */}
           <aside
             aria-label="Quantum systems explorer"
             className={
               workspaceTab === 'workbench' && leftSidebarOpen
-                ? 'w-full lg:w-[276px] shrink-0 border-b lg:border-b-0 lg:border-r border-[#e5e5e5] dark:border-[#2b2b2b] bg-[#f8f8f8] dark:bg-[#181818] flex flex-col min-h-0'
+                ? 'ide-glass-pane w-full lg:w-[276px] shrink-0 border-b lg:border-b-0 lg:border-r border-black/[0.08] dark:border-white/[0.09] flex flex-col min-h-0'
                 : 'hidden'
             }
           >
-            <div className="h-9 px-3 flex items-center justify-between border-b border-[#e5e5e5] dark:border-[#2b2b2b] shrink-0">
-              <span className="text-[11px] font-semibold tracking-wider uppercase text-[#616670] dark:text-[#bbbbbb]">
+            <div className="h-9 px-3 flex items-center justify-between border-b border-black/[0.08] dark:border-white/[0.09] shrink-0">
+              <span className="text-[11px] font-semibold tracking-wider uppercase text-[#5c6370] dark:text-[#cbd5e1]">
                 Explorer: Systems
               </span>
-              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#ececec] dark:bg-[#252526] text-[#616670] dark:text-[#858585]">
+              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-black/[0.05] dark:bg-white/[0.08] text-[#5c6370] dark:text-[#98a2b3]">
                 Z=1..118
               </span>
             </div>
 
-            <div data-lenis-prevent className="flex-1 min-h-0 overflow-y-auto divide-y divide-[#e5e5e5] dark:divide-[#2b2b2b]">
+            <div data-lenis-prevent className="flex-1 min-h-0 overflow-y-auto divide-y divide-black/[0.06] dark:divide-white/[0.07]">
               {/* Accordion 1: System Selection */}
               <div>
                 <button
                   type="button"
                   onClick={() => setSecSystemOpen((v) => !v)}
-                  className="w-full h-7 px-2 flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-[#1f2328] dark:text-[#cccccc] hover:bg-[#e8e8e8] dark:hover:bg-[#2a2d2e] cursor-pointer"
+                  className="w-full h-7 px-2 flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-[#1f2328] dark:text-[#e2e8f0] hover:bg-black/[0.04] dark:hover:bg-white/[0.05] cursor-pointer"
                 >
                   {secSystemOpen ? (
                     <ChevronDown className="w-3.5 h-3.5 shrink-0" />
@@ -650,7 +666,7 @@ export default function App() {
                     <div
                       role="tablist"
                       aria-label="System input mode"
-                      className="grid grid-cols-3 border-b border-[#e5e5e5] dark:border-[#2b2b2b] text-[11px]"
+                      className="grid grid-cols-3 p-0.5 rainbow-glass-track rounded-md text-[11px]"
                     >
                       {(
                         [
@@ -667,12 +683,19 @@ export default function App() {
                             role="tab"
                             aria-selected={active}
                             onClick={() => setSystemMode(tab.id)}
-                            className={`py-1.5 font-medium border-b-2 transition-colors cursor-pointer ${
+                            className={`relative py-1 px-2 rounded-[5px] font-medium transition-colors z-10 cursor-pointer ${
                               active
-                                ? 'border-[#005fb8] dark:border-[#0078d4] text-[#005fb8] dark:text-[#ffffff]'
-                                : 'border-transparent text-[#616670] dark:text-[#858585] hover:text-[#1f2328] dark:hover:text-[#cccccc]'
+                                ? 'text-[#0f172a] dark:text-[#ffffff]'
+                                : 'text-[#5c6370] dark:text-[#8b93a6] hover:text-[#0f172a] dark:hover:text-[#ffffff]'
                             }`}
                           >
+                            {active && (
+                              <motion.span
+                                layoutId="system-mode-pill"
+                                transition={{ type: 'spring', stiffness: 440, damping: 34 }}
+                                className="absolute inset-0 rounded-[5px] rainbow-glass-pill -z-10"
+                              />
+                            )}
                             {tab.label}
                           </button>
                         );
@@ -1001,33 +1024,37 @@ export default function App() {
               </div>
             </div>
 
-            {/* Sticky Sidebar Execution Footer */}
-            <div className="p-2.5 border-t border-[#e5e5e5] dark:border-[#2b2b2b] bg-[#f3f3f3] dark:bg-[#181818] space-y-1.5 shrink-0">
-              <button
-                type="button"
-                onClick={() => runCalculation()}
-                disabled={calcLoading}
-                className="ide-btn-primary w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium disabled:opacity-50 cursor-pointer"
-              >
-                <Play className="w-3.5 h-3.5" aria-hidden="true" />
-                {calcLoading ? 'Solving SCF Equations...' : 'Run Calculation'}
-              </button>
-              <button
-                type="button"
-                onClick={runFullBenchmark}
-                disabled={benchLoading}
-                className="ide-btn-secondary w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium disabled:opacity-50 cursor-pointer"
-              >
-                <Layers className="w-3.5 h-3.5 text-emerald-600 dark:text-[#4ec9b0]" aria-hidden="true" />
-                {benchLoading ? 'Running 5x2 Suite...' : 'Run Full 5x2 Benchmark'}
-              </button>
+            {/* Sticky Frosted Execution Footer */}
+            <div className="p-2.5 border-t border-black/[0.08] dark:border-white/[0.09] space-y-1.5 shrink-0">
+              <Magnetic className="block w-full" strength={0.12} maxOffset={4} disabled={calcLoading}>
+                <button
+                  type="button"
+                  onClick={() => runCalculation()}
+                  disabled={calcLoading}
+                  className="qb-interactive rainbow-cta-btn w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium disabled:opacity-50 cursor-pointer"
+                >
+                  <Play className="w-3.5 h-3.5" aria-hidden="true" />
+                  {calcLoading ? 'Solving SCF Equations...' : 'Run Calculation'}
+                </button>
+              </Magnetic>
+              <Magnetic className="block w-full" strength={0.1} maxOffset={3} disabled={benchLoading}>
+                <button
+                  type="button"
+                  onClick={runFullBenchmark}
+                  disabled={benchLoading}
+                  className="qb-interactive rainbow-glass-track w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md disabled:opacity-50 cursor-pointer"
+                >
+                  <Layers className="w-3.5 h-3.5 text-[#34A853]" aria-hidden="true" />
+                  {benchLoading ? 'Running Benchmark...' : 'Run Full 5x2 Benchmark'}
+                </button>
+              </Magnetic>
             </div>
           </aside>
 
-          {/* Center Editor Workspace */}
-          <main className="flex-1 min-w-0 min-h-0 flex flex-col bg-[#ffffff] dark:bg-[#1e1e1e]">
-            {/* VS Code Editor Tab Strip */}
-            <div className="h-9 flex items-center justify-between gap-2 border-b border-[#e5e5e5] dark:border-[#2b2b2b] bg-[#ececec] dark:bg-[#181818] shrink-0 min-w-0">
+          {/* Center Frosted Glass Editor Workspace */}
+          <main className="ide-glass-editor flex-1 min-w-0 min-h-0 flex flex-col">
+            {/* Frosted Editor Tab Strip */}
+            <div className="h-9 flex items-center justify-between gap-2 border-b border-black/[0.08] dark:border-white/[0.09] bg-black/[0.025] dark:bg-black/[0.18] shrink-0 min-w-0">
               <div
                 role="tablist"
                 aria-label="Workspace editor tabs"
@@ -1042,16 +1069,18 @@ export default function App() {
                       role="tab"
                       aria-selected={active}
                       onClick={() => switchWorkspaceTab(tab.id)}
-                      className={`relative h-full px-3 border-r border-[#e5e5e5] dark:border-[#2b2b2b] inline-flex items-center gap-1.5 text-xs whitespace-nowrap transition-colors shrink-0 cursor-pointer ${
+                      className={`relative h-full px-3 border-r border-black/[0.07] dark:border-white/[0.08] inline-flex items-center gap-1.5 text-xs whitespace-nowrap transition-colors shrink-0 cursor-pointer ${
                         active
-                          ? 'bg-[#ffffff] dark:bg-[#1e1e1e] text-[#0f172a] dark:text-[#ffffff] font-medium'
-                          : 'bg-[#ececec] dark:bg-[#2d2d2d]/40 text-[#616670] dark:text-[#969696] hover:bg-[#e5e5e5] dark:hover:bg-[#2a2d2e]'
+                          ? 'bg-white/75 dark:bg-white/[0.06] text-[#0f172a] dark:text-[#ffffff] font-medium'
+                          : 'text-[#5c6370] dark:text-[#98a2b3] hover:bg-black/[0.04] dark:hover:bg-white/[0.04]'
                       }`}
                     >
                       {active && (
-                        <span
-                          aria-hidden="true"
-                          className="absolute top-0 left-0 right-0 h-[2px] bg-[#005fb8] dark:bg-[#0078d4]"
+                        <motion.span
+                          layoutId="editor-tab-indicator"
+                          transition={{ type: 'spring', stiffness: 440, damping: 34 }}
+                          style={{ backgroundColor: tab.dotColor }}
+                          className="absolute top-0 left-0 right-0 h-[2px]"
                         />
                       )}
                       <span
@@ -1077,27 +1106,31 @@ export default function App() {
                     title="Run Calculation"
                     className="ide-btn-secondary inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium disabled:opacity-40 cursor-pointer"
                   >
-                    <Play className="w-3 h-3 text-[#005fb8] dark:text-[#4ec9b0]" aria-hidden="true" />
+                    <Play className="w-3 h-3 text-[#4285F4]" aria-hidden="true" />
                     <span className="hidden sm:inline">Run</span>
                   </button>
-                  <button
-                    type="button"
-                    disabled={!calculation || calcLoading}
-                    onClick={() => calculation && downloadMoleculeCsv(calculation)}
-                    className="ide-btn-secondary inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-mono disabled:opacity-40 cursor-pointer"
-                  >
-                    <FileSpreadsheet className="w-3 h-3 text-emerald-600 dark:text-[#4ec9b0]" aria-hidden="true" />
-                    CSV
-                  </button>
-                  <button
-                    type="button"
-                    disabled={!calculation || calcLoading}
-                    onClick={() => calculation && downloadMoleculePdf(calculation)}
-                    className="ide-btn-secondary inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-mono disabled:opacity-40 cursor-pointer"
-                  >
-                    <FileText className="w-3 h-3 text-[#005fb8] dark:text-[#3794ff]" aria-hidden="true" />
-                    PDF
-                  </button>
+                  <Magnetic strength={0.14} maxOffset={3} disabled={!calculation || calcLoading}>
+                    <button
+                      type="button"
+                      disabled={!calculation || calcLoading}
+                      onClick={() => calculation && downloadMoleculeCsv(calculation)}
+                      className="qb-interactive ide-btn-secondary inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-mono disabled:opacity-40 cursor-pointer"
+                    >
+                      <FileSpreadsheet className="w-3 h-3 text-[#34A853]" aria-hidden="true" />
+                      CSV
+                    </button>
+                  </Magnetic>
+                  <Magnetic strength={0.14} maxOffset={3} disabled={!calculation || calcLoading}>
+                    <button
+                      type="button"
+                      disabled={!calculation || calcLoading}
+                      onClick={() => calculation && downloadMoleculePdf(calculation)}
+                      className="qb-interactive ide-btn-secondary inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-mono disabled:opacity-40 cursor-pointer"
+                    >
+                      <FileText className="w-3 h-3 text-[#4285F4]" aria-hidden="true" />
+                      PDF
+                    </button>
+                  </Magnetic>
                 </div>
               )}
             </div>
@@ -1108,7 +1141,7 @@ export default function App() {
               className={workspaceTab === 'workbench' ? 'flex-1 min-h-0 flex flex-col overflow-y-auto' : 'hidden'}
             >
               {/* Breadcrumb + Live Telemetry Strip */}
-              <div className="px-4 py-2 border-b border-[#e5e5e5] dark:border-[#2b2b2b] bg-[#ffffff] dark:bg-[#1e1e1e] flex flex-wrap items-center justify-between gap-3 shrink-0">
+              <div className="px-4 py-2 border-b border-black/[0.07] dark:border-white/[0.08] flex flex-wrap items-center justify-between gap-3 shrink-0">
                 <div className="text-[11px] font-mono text-[#616670] dark:text-[#969696] truncate">
                   <span>suksma</span>
                   <span className="mx-1.5 opacity-60">›</span>
@@ -1181,10 +1214,10 @@ export default function App() {
                 />
               </div>
 
-              {/* Bottom VS Code Terminal / Inspector Panel */}
+              {/* Bottom Frosted Terminal / Inspector Panel */}
               {bottomPanelOpen && (
-                <div className="border-t border-[#e5e5e5] dark:border-[#2b2b2b] bg-[#f8f8f8] dark:bg-[#181818] flex flex-col">
-                  <div className="h-8 px-3 flex items-center justify-between border-b border-[#e5e5e5] dark:border-[#2b2b2b] bg-[#f3f3f3] dark:bg-[#181818]">
+                <div className="border-t border-black/[0.08] dark:border-white/[0.09] flex flex-col">
+                  <div className="h-8 px-3 flex items-center justify-between border-b border-black/[0.07] dark:border-white/[0.08] bg-black/[0.025] dark:bg-black/[0.18]">
                     <div
                       role="tablist"
                       aria-label="Calculation analysis inspector"
@@ -1202,14 +1235,15 @@ export default function App() {
                             className={`relative h-full inline-flex items-center text-[11px] font-medium uppercase tracking-wider transition-colors cursor-pointer ${
                               active
                                 ? 'text-[#0f172a] dark:text-[#ffffff]'
-                                : 'text-[#616670] dark:text-[#858585] hover:text-[#0f172a] dark:hover:text-[#cccccc]'
+                                : 'text-[#5c6370] dark:text-[#8b93a6] hover:text-[#0f172a] dark:hover:text-[#e2e8f0]'
                             }`}
                           >
                             {tab.label}
                             {active && (
-                              <span
-                                aria-hidden="true"
-                                className="absolute bottom-0 left-0 right-0 h-[1.5px] bg-[#005fb8] dark:bg-[#0078d4]"
+                              <motion.span
+                                layoutId="inspector-line"
+                                transition={{ type: 'spring', stiffness: 440, damping: 34 }}
+                                className="absolute bottom-0 left-0 right-0 h-[1.5px] bg-gradient-to-r from-[#4285F4] via-[#EA4335] to-[#34A853]"
                               />
                             )}
                           </button>
@@ -1218,19 +1252,19 @@ export default function App() {
                     </div>
 
                     <div className="flex items-center gap-2">
-                      <Terminal className="w-3.5 h-3.5 text-[#616670] dark:text-[#858585]" aria-hidden="true" />
+                      <Terminal className="w-3.5 h-3.5 text-[#5c6370] dark:text-[#8b93a6]" aria-hidden="true" />
                       <button
                         type="button"
                         onClick={() => setBottomPanelOpen(false)}
                         aria-label="Collapse bottom panel"
-                        className="text-[11px] font-mono text-[#616670] dark:text-[#858585] hover:text-[#0f172a] dark:hover:text-[#ffffff] px-1 cursor-pointer"
+                        className="text-[11px] font-mono text-[#5c6370] dark:text-[#8b93a6] hover:text-[#0f172a] dark:hover:text-[#ffffff] px-1 cursor-pointer"
                       >
                         ✕
                       </button>
                     </div>
                   </div>
 
-                  <div className="p-4 bg-[#ffffff] dark:bg-[#1e1e1e]">
+                  <div className="p-4">
                     {inspectorTab === 'orbitals' && (
                       <OrbitalAndScfCharts calculation={calculation} mode="orbitals" />
                     )}
@@ -1372,12 +1406,12 @@ export default function App() {
             )}
           </main>
 
-          {/* Right Secondary Side Bar (Agentic Web Copilot — always mounted for persistent runtime session) */}
+          {/* Right Secondary Side Bar (Frosted Glass Agentic Copilot) */}
           <aside
             aria-label="Secondary agent sidebar"
             className={
               rightSidebarOpen
-                ? 'w-full lg:w-[368px] xl:w-[392px] shrink-0 border-t lg:border-t-0 lg:border-l border-[#e5e5e5] dark:border-[#2b2b2b] bg-[#f8f8f8] dark:bg-[#181818] flex flex-col min-h-0'
+                ? 'ide-glass-pane w-full lg:w-[368px] xl:w-[392px] shrink-0 border-t lg:border-t-0 lg:border-l border-black/[0.08] dark:border-white/[0.09] flex flex-col min-h-0'
                 : 'hidden'
             }
           >
@@ -1427,10 +1461,10 @@ export default function App() {
           </aside>
         </div>
 
-        {/* VS Code Bottom Status Bar */}
-        <footer className="h-6 border-t border-[#004c94] dark:border-[#2b2b2b] bg-[#005fb8] dark:bg-[#181818] text-white dark:text-[#cccccc] flex items-center justify-between text-[11px] font-mono shrink-0">
+        {/* Frosted Prismatic Bottom Status Bar */}
+        <footer className="relative h-6 border-t border-black/[0.08] dark:border-white/[0.09] ide-glass-pane text-[#1f2328] dark:text-[#d4d7e0] flex items-center justify-between text-[11px] font-mono shrink-0">
           <div className="flex items-center h-full min-w-0">
-            <span className="h-full px-2.5 bg-[#00458a] dark:bg-[#0078d4] text-white inline-flex items-center gap-1.5 font-medium shrink-0">
+            <span className="h-full px-2.5 rainbow-cta-btn rounded-none text-white inline-flex items-center gap-1.5 font-medium shrink-0">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-300" aria-hidden="true" />
               सूक्ष्म · {calculation?.engine_mode === 'pyscf' ? 'PySCF' : 'Builtin-TS'}
             </span>

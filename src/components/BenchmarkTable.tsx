@@ -1,5 +1,7 @@
 import React from 'react';
 import { Download } from 'lucide-react';
+import { MaskedText } from './MaskedText';
+import { Magnetic } from './Magnetic';
 import { downloadBenchmarkCsv, downloadBenchmarkJson } from '../utils/reportExport';
 import type { BenchmarkResponse, CalculationOutput } from '../types/quantum';
 
@@ -42,43 +44,52 @@ export const BenchmarkTable: React.FC<BenchmarkTableProps> = ({
     <section id="benchmarks" className="ide-panel p-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 className="text-base font-display font-semibold tracking-tight text-[#0f172a] dark:text-[#ffffff]">
-            5x2 Benchmark Matrix
-          </h2>
-          <p className="text-xs text-[#616670] dark:text-[#858585] font-mono mt-0.5">
-            HF/STO-3G vs B3LYP/6-31G* across 5 reference molecules. Click any row to load into the workbench.
+          <MaskedText
+            as="h2"
+            immediate
+            text="5x2 Benchmark Matrix"
+            className="text-base font-display font-semibold tracking-tight text-[#0f172a] dark:text-[#ffffff]"
+          />
+          <p className="text-xs text-[#5c6370] dark:text-[#8b93a6] font-mono mt-0.5">
+            Supports presets, elements (H..Og), and PubChem 3D compounds. Click any row to load into the workbench.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           {benchmark && (
             <>
-              <button
-                type="button"
-                onClick={() => downloadBenchmarkCsv(benchmark.results)}
-                className="qb-interactive ide-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <Download className="w-3.5 h-3.5 text-emerald-600 dark:text-[#4ec9b0]" aria-hidden="true" />
-                Benchmark CSV
-              </button>
-              <button
-                type="button"
-                onClick={() => downloadBenchmarkJson(benchmark.results)}
-                className="qb-interactive ide-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <Download className="w-3.5 h-3.5 text-[#005fb8] dark:text-[#3794ff]" aria-hidden="true" />
-                Benchmark JSON
-              </button>
+              <Magnetic strength={0.14} maxOffset={4}>
+                <button
+                  type="button"
+                  onClick={() => downloadBenchmarkCsv(benchmark.results)}
+                  className="qb-interactive rainbow-glass-track inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono rounded-md whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5 text-[#34A853]" aria-hidden="true" />
+                  Benchmark CSV
+                </button>
+              </Magnetic>
+              <Magnetic strength={0.14} maxOffset={4}>
+                <button
+                  type="button"
+                  onClick={() => downloadBenchmarkJson(benchmark.results)}
+                  className="qb-interactive rainbow-glass-track inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono rounded-md whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5 text-[#4285F4]" aria-hidden="true" />
+                  Benchmark JSON
+                </button>
+              </Magnetic>
             </>
           )}
-          <button
-            type="button"
-            onClick={onRunBenchmark}
-            disabled={running}
-            className="qb-interactive ide-btn-primary px-3.5 py-1.5 text-xs font-medium disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            {running ? 'Running 10 Calculations...' : 'Run 5x2 Benchmark'}
-          </button>
+          <Magnetic strength={0.16} maxOffset={4} disabled={running}>
+            <button
+              type="button"
+              onClick={onRunBenchmark}
+              disabled={running}
+              className="qb-interactive rainbow-cta-btn px-3.5 py-1.5 text-xs font-medium disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              {running ? 'Running Benchmark...' : 'Run 5x2 Benchmark'}
+            </button>
+          </Magnetic>
         </div>
       </div>
 

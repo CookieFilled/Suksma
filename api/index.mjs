@@ -2955,8 +2955,13 @@ async function benchmarkAsync(molecules, methods) {
   const results = [];
   let totalTime = 0;
   for (const mol of molecules) {
+    const baseReq = typeof mol === "string" ? { molecule: mol } : mol;
     for (const m of methods) {
-      const res = await calculateAsync({ molecule: mol, method: m.type, basis: m.basis });
+      const res = await calculateAsync({
+        ...baseReq,
+        method: m.type,
+        basis: m.basis
+      });
       results.push(res);
       totalTime += res.time_seconds;
     }
@@ -4158,11 +4163,72 @@ function createApiApp() {
       const methodSet = pyscfConfig.baseUrl ? PYSCF_METHODS_SET : ALLOWED_METHODS;
       const basisSet = pyscfConfig.baseUrl ? PYSCF_BASES_SET : ALLOWED_BASES;
       const resolvedSpecs = [];
+      const fallbackTargets = [];
       for (const m of rawMolecules) {
+        if (m && typeof m === "object" && !Array.isArray(m)) {
+          const obj = m;
+          const reqObj = {
+            molecule: typeof obj.molecule === "string" ? obj.molecule.trim() : void 0,
+            name: typeof obj.name === "string" ? obj.name.trim() : void 0,
+            xyz: typeof obj.xyz === "string" ? obj.xyz : void 0,
+            charge: typeof obj.charge === "number" ? obj.charge : void 0,
+            spin: typeof obj.spin === "number" ? obj.spin : void 0
+          };
+          try {
+            resolvedSpecs.push(resolveSystemSpec(reqObj));
+            fallbackTargets.push(reqObj);
+            continue;
+          } catch (err) {
+            if (!reqObj.xyz && reqObj.molecule) {
+              const pub = await resolveMoleculeFromPubchem(reqObj.molecule);
+              if (pub.ok) {
+                const pubReq = {
+                  molecule: reqObj.molecule,
+                  name: pub.name || reqObj.molecule,
+                  xyz: pub.xyz,
+                  charge: reqObj.charge ?? pub.charge,
+                  spin: reqObj.spin
+                };
+                resolvedSpecs.push(resolveSystemSpec(pubReq));
+                fallbackTargets.push(pubReq);
+                continue;
+              }
+            }
+            res.status(422).json({
+              error: "Unsupported molecule or element in benchmark",
+              detail: err instanceof Error ? err.message : `Unsupported target: ${JSON.stringify(m)}`
+            });
+            return;
+          }
+        }
         const id = typeof m === "string" ? m.trim() : "";
         try {
-          resolvedSpecs.push(resolveSystemSpec({ molecule: id }));
+          const spec = resolveSystemSpec({ molecule: id });
+          resolvedSpecs.push(spec);
+          fallbackTargets.push({ molecule: spec.id });
         } catch (err) {
+          if (id) {
+            const pub = await resolveMoleculeFromPubchem(id);
+            if (pub.ok) {
+              try {
+                const pubReq = {
+                  molecule: id,
+                  name: pub.name || id,
+                  xyz: pub.xyz,
+                  charge: pub.charge
+                };
+                resolvedSpecs.push(resolveSystemSpec(pubReq));
+                fallbackTargets.push(pubReq);
+                continue;
+              } catch (xyzErr) {
+                res.status(422).json({
+                  error: "Unsupported molecule or element in benchmark",
+                  detail: xyzErr instanceof Error ? xyzErr.message : String(xyzErr)
+                });
+                return;
+              }
+            }
+          }
           res.status(422).json({
             error: "Unsupported molecule or element in benchmark",
             detail: err instanceof Error ? err.message : `Unsupported target: ${String(m)}`
@@ -4216,7 +4282,7 @@ function createApiApp() {
       }
       try {
         const result = await benchmarkAsync(
-          resolvedSpecs.map((s) => s.id),
+          fallbackTargets,
           requestedMethods
         );
         lastPyscfBenchmarkResults = [];

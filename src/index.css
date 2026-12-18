@@ -9,27 +9,25 @@
     --font-devanagari: 'Noto Sans Devanagari', 'Plus Jakarta Sans', system-ui, sans-serif;
     --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
 
-    /* VS Code Light+ Modern Palette */
-    --vscode-bg: #ffffff;
-    --vscode-chrome: #f3f3f3;
-    --vscode-surface: #f8f8f8;
-    --vscode-elevated: #ececec;
-    --vscode-hover: #e8e8e8;
-    --vscode-active: #e4eef9;
-    --vscode-border: #e5e5e5;
-    --vscode-border-strong: #cecece;
+    /* Hybrid VS Code Light+ Frosted Prismatic Glass Tokens */
+    --vscode-bg: rgba(255, 255, 255, 0.78);
+    --vscode-chrome: rgba(244, 247, 252, 0.72);
+    --vscode-surface: rgba(255, 255, 255, 0.68);
+    --vscode-elevated: rgba(236, 241, 249, 0.74);
+    --vscode-hover: rgba(226, 234, 246, 0.75);
+    --vscode-active: rgba(219, 234, 254, 0.85);
+    --vscode-border: rgba(15, 23, 42, 0.09);
+    --vscode-border-strong: rgba(15, 23, 42, 0.14);
     --vscode-fg: #1f2328;
     --vscode-fg-strong: #0f172a;
-    --vscode-muted: #616670;
+    --vscode-muted: #5c6370;
     --vscode-accent: #005fb8;
     --vscode-accent-hover: #004c94;
-    --vscode-statusbar: #005fb8;
-    --vscode-statusbar-fg: #ffffff;
   }
 
   html {
     font-family: var(--font-sans);
-    background-color: var(--vscode-chrome);
+    background-color: #eef3fb;
     color: var(--vscode-fg);
     color-scheme: light;
     -webkit-font-smoothing: antialiased;
@@ -37,24 +35,22 @@
   }
 
   html.dark {
-    /* VS Code Dark+ Modern Palette */
-    --vscode-bg: #1e1e1e;
-    --vscode-chrome: #181818;
-    --vscode-surface: #252526;
-    --vscode-elevated: #2d2d2d;
-    --vscode-hover: #2a2d2e;
-    --vscode-active: #04395e;
-    --vscode-border: #2b2b2b;
-    --vscode-border-strong: #3c3c3c;
-    --vscode-fg: #cccccc;
-    --vscode-fg-strong: #ffffff;
-    --vscode-muted: #858585;
+    /* Hybrid VS Code Dark+ Frosted Prismatic Glass Tokens */
+    --vscode-bg: rgba(20, 22, 30, 0.76);
+    --vscode-chrome: rgba(14, 16, 24, 0.74);
+    --vscode-surface: rgba(28, 31, 44, 0.66);
+    --vscode-elevated: rgba(36, 40, 56, 0.72);
+    --vscode-hover: rgba(48, 52, 70, 0.66);
+    --vscode-active: rgba(0, 120, 212, 0.24);
+    --vscode-border: rgba(255, 255, 255, 0.09);
+    --vscode-border-strong: rgba(255, 255, 255, 0.15);
+    --vscode-fg: #d4d7e0;
+    --vscode-fg-strong: #f5f7fc;
+    --vscode-muted: #8b93a6;
     --vscode-accent: #0078d4;
     --vscode-accent-hover: #1f8ad2;
-    --vscode-statusbar: #181818;
-    --vscode-statusbar-fg: #cccccc;
 
-    background-color: var(--vscode-chrome);
+    background-color: #090b11;
     color: var(--vscode-fg);
     color-scheme: dark;
   }
@@ -89,10 +85,33 @@
   font-family: var(--font-devanagari);
 }
 
-/* Crisp VS Code Thin Scrollbars */
+/* Diffused atmospheric backdrop giving translucent IDE panes optical depth */
+.suksma-glass-backdrop {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background-color: #f2f5fb;
+  background-image:
+    radial-gradient(56% 48% at 10% 12%, rgba(66, 133, 244, 0.20) 0%, rgba(66, 133, 244, 0) 70%),
+    radial-gradient(52% 46% at 88% 16%, rgba(234, 67, 53, 0.14) 0%, rgba(234, 67, 53, 0) 68%),
+    radial-gradient(54% 48% at 18% 86%, rgba(251, 188, 5, 0.15) 0%, rgba(251, 188, 5, 0) 70%),
+    radial-gradient(56% 50% at 86% 84%, rgba(52, 168, 83, 0.16) 0%, rgba(52, 168, 83, 0) 70%);
+}
+
+.dark .suksma-glass-backdrop {
+  background-color: #090b11;
+  background-image:
+    radial-gradient(56% 48% at 10% 10%, rgba(55, 148, 255, 0.18) 0%, rgba(55, 148, 255, 0) 70%),
+    radial-gradient(50% 46% at 90% 14%, rgba(234, 67, 53, 0.12) 0%, rgba(234, 67, 53, 0) 68%),
+    radial-gradient(52% 48% at 16% 88%, rgba(251, 188, 5, 0.10) 0%, rgba(251, 188, 5, 0) 70%),
+    radial-gradient(56% 50% at 86% 84%, rgba(78, 201, 176, 0.14) 0%, rgba(78, 201, 176, 0) 70%);
+}
+
+/* Thin IDE Scrollbars */
 ::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
+  width: 9px;
+  height: 9px;
 }
 
 ::-webkit-scrollbar-track {
@@ -100,55 +119,256 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(121, 121, 121, 0.32);
-  border-radius: 0;
+  background: rgba(121, 121, 121, 0.28);
+  border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(121, 121, 121, 0.54);
+  background: rgba(121, 121, 121, 0.5);
 }
 
-/* VS Code Surface & Structural Primitives */
+/* Translucent VS Code Frosted Chrome Tiers */
 .ide-chrome {
+  background-color: transparent;
+  color: var(--vscode-fg);
+}
+
+.ide-glass-pane {
   background-color: var(--vscode-chrome);
-  color: var(--vscode-fg);
+  backdrop-filter: blur(22px) saturate(185%);
+  -webkit-backdrop-filter: blur(22px) saturate(185%);
 }
 
-.ide-editor-bg {
+.ide-glass-editor {
   background-color: var(--vscode-bg);
-  color: var(--vscode-fg);
+  backdrop-filter: blur(20px) saturate(175%);
+  -webkit-backdrop-filter: blur(20px) saturate(175%);
 }
 
-.ide-panel {
-  background-color: var(--vscode-bg);
-  border: 1px solid var(--vscode-border);
-  border-radius: 6px;
-}
-
-.ide-stage-frame {
+/* Subtle Prismatic Rainbow Header Line */
+.rainbow-glass-header {
   position: relative;
-  background-color: var(--vscode-bg);
-  border: 1px solid var(--vscode-border-strong);
-  border-radius: 6px;
+  background-color: var(--vscode-chrome);
+  backdrop-filter: blur(24px) saturate(195%);
+  -webkit-backdrop-filter: blur(24px) saturate(195%);
+  border-bottom: 1px solid var(--vscode-border);
 }
 
-.ide-btn-primary {
-  background-color: var(--vscode-accent);
+.rainbow-glass-header::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 1.5px;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    rgba(66, 133, 244, 0) 0%,
+    rgba(66, 133, 244, 0.55) 22%,
+    rgba(234, 67, 53, 0.45) 45%,
+    rgba(251, 188, 5, 0.48) 68%,
+    rgba(52, 168, 83, 0.52) 86%,
+    rgba(66, 133, 244, 0) 100%
+  );
+}
+
+/* Crisp VS Code + Prismatic Glass Panel (6px radius, 1px iridescent edge mask) */
+.glass-card,
+.ide-panel {
+  position: relative;
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.76) 0%,
+    rgba(248, 250, 255, 0.62) 100%
+  );
+  backdrop-filter: blur(22px) saturate(190%);
+  -webkit-backdrop-filter: blur(22px) saturate(190%);
+  border-radius: 8px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    0 10px 28px -12px rgba(15, 23, 42, 0.12);
+}
+
+.glass-card::before,
+.ide-panel::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  background: linear-gradient(
+    130deg,
+    rgba(66, 133, 244, 0.34) 0%,
+    rgba(234, 67, 53, 0.22) 35%,
+    rgba(251, 188, 5, 0.26) 68%,
+    rgba(52, 168, 83, 0.32) 100%
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+}
+
+.dark .glass-card,
+.dark .ide-panel {
+  background: linear-gradient(
+    145deg,
+    rgba(26, 29, 40, 0.74) 0%,
+    rgba(18, 20, 29, 0.64) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.10),
+    0 14px 32px -12px rgba(0, 0, 0, 0.68);
+}
+
+.dark .glass-card::before,
+.dark .ide-panel::before {
+  background: linear-gradient(
+    130deg,
+    rgba(79, 193, 255, 0.32) 0%,
+    rgba(248, 113, 113, 0.20) 35%,
+    rgba(251, 191, 36, 0.22) 68%,
+    rgba(78, 201, 176, 0.30) 100%
+  );
+}
+
+/* Segmented Frosted Rainbow Glass Track & Sliding Pill (IDE 5px corners) */
+.rainbow-glass-track {
+  position: relative;
+  background: rgba(255, 255, 255, 0.60);
+  backdrop-filter: blur(16px) saturate(185%);
+  -webkit-backdrop-filter: blur(16px) saturate(185%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+.rainbow-glass-track::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  background: linear-gradient(
+    115deg,
+    rgba(66, 133, 244, 0.38),
+    rgba(234, 67, 53, 0.26),
+    rgba(251, 188, 5, 0.30),
+    rgba(52, 168, 83, 0.34)
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+}
+
+.dark .rainbow-glass-track {
+  background: rgba(28, 31, 44, 0.68);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.dark .rainbow-glass-track::before {
+  background: linear-gradient(
+    115deg,
+    rgba(79, 193, 255, 0.36),
+    rgba(248, 113, 113, 0.24),
+    rgba(251, 191, 36, 0.26),
+    rgba(78, 201, 176, 0.32)
+  );
+}
+
+.rainbow-glass-pill {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.94) 0%,
+    rgba(240, 246, 255, 0.86) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 2px 10px -2px rgba(66, 133, 244, 0.25);
+}
+
+.rainbow-glass-pill::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.1px;
+  pointer-events: none;
+  background: linear-gradient(
+    120deg,
+    rgba(66, 133, 244, 0.72),
+    rgba(234, 67, 53, 0.56),
+    rgba(251, 188, 5, 0.62),
+    rgba(52, 168, 83, 0.66)
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+}
+
+.dark .rainbow-glass-pill {
+  background: linear-gradient(
+    135deg,
+    rgba(48, 55, 74, 0.86) 0%,
+    rgba(32, 37, 52, 0.78) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 2px 12px -2px rgba(55, 148, 255, 0.30);
+}
+
+.dark .rainbow-glass-pill::before {
+  background: linear-gradient(
+    120deg,
+    rgba(79, 193, 255, 0.76),
+    rgba(248, 113, 113, 0.58),
+    rgba(251, 191, 36, 0.60),
+    rgba(78, 201, 176, 0.68)
+  );
+}
+
+/* Non-blurred WebGL Viewport Bezel with subtle prismatic ring */
+.ide-stage-frame,
+.prism-stage-frame {
+  position: relative;
+  border-radius: 8px;
+  box-shadow:
+    inset 0 0 0 1px rgba(66, 133, 244, 0.24),
+    0 8px 24px -10px rgba(66, 133, 244, 0.18);
+}
+
+.dark .ide-stage-frame,
+.dark .prism-stage-frame {
+  box-shadow:
+    inset 0 0 0 1px rgba(79, 193, 255, 0.26),
+    0 10px 26px -10px rgba(0, 0, 0, 0.68);
+}
+
+.ide-btn-primary,
+.rainbow-cta-btn {
+  background: linear-gradient(135deg, #0066cc 0%, #2563eb 55%, #0ea5e9 100%);
   color: #ffffff;
-  border: 1px solid transparent;
-  border-radius: 4px;
-  transition: background-color 140ms ease, opacity 140ms ease;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 6px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 4px 14px -4px rgba(37, 99, 235, 0.45);
+  transition: background-color 140ms ease, filter 140ms ease, opacity 140ms ease;
 }
 
-.ide-btn-primary:hover:not(:disabled) {
-  background-color: var(--vscode-accent-hover);
+.ide-btn-primary:hover:not(:disabled),
+.rainbow-cta-btn:hover:not(:disabled) {
+  filter: brightness(1.07);
 }
 
 .ide-btn-secondary {
   background-color: var(--vscode-surface);
   color: var(--vscode-fg);
   border: 1px solid var(--vscode-border-strong);
-  border-radius: 4px;
+  border-radius: 6px;
   transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
 }
 
@@ -160,7 +380,7 @@
   background-color: var(--vscode-surface);
   color: var(--vscode-fg-strong);
   border: 1px solid var(--vscode-border-strong);
-  border-radius: 4px;
+  border-radius: 5px;
   transition: border-color 120ms ease;
 }
 
@@ -170,36 +390,68 @@
 }
 
 .brand-suksma-gradient {
-  background-image: linear-gradient(90deg, #0078d4 0%, #3794ff 55%, #4ec9b0 100%);
+  background-image: linear-gradient(
+    90deg,
+    #1a73e8 0%,
+    #d93025 36%,
+    #e37400 68%,
+    #188038 100%
+  );
 }
 
 .dark .brand-suksma-gradient {
-  background-image: linear-gradient(90deg, #4fc1ff 0%, #3794ff 55%, #4ec9b0 100%);
+  background-image: linear-gradient(
+    90deg,
+    #8ab4f8 0%,
+    #f28b82 36%,
+    #fdd663 68%,
+    #81c995 100%
+  );
 }
 
 .qb-interactive {
   transition:
-    background-color 140ms ease,
-    border-color 140ms ease,
-    color 140ms ease,
-    opacity 140ms ease;
+    transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.qb-interactive:hover:not(:disabled) {
+  transform: translate3d(0, -1px, 0);
+}
+
+[data-magnetic="ready"] > .qb-interactive {
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease,
+    box-shadow 150ms ease;
+}
+
+[data-magnetic="ready"] > .qb-interactive:hover:not(:disabled),
+[data-magnetic="ready"] > .qb-interactive:active:not(:disabled) {
+  transform: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .qb-interactive {
+  .qb-interactive,
+  .qb-interactive:hover:not(:disabled) {
     transition: none;
+    transform: none;
   }
 }
 
-/* Official nsDeploy Browser Runtime Styled as VS Code Copilot Side Bar */
+/* Official nsDeploy Browser Runtime Styled as Frosted Glass VS Code Copilot */
 #agent-app {
   --ns-font: 'IBM Plex Sans', 'Noto Sans Devanagari', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-  --ns-bg: var(--vscode-bg);
+  --ns-bg: var(--vscode-surface);
   --ns-fg: var(--vscode-fg);
   --ns-primary: var(--vscode-accent);
-  --ns-accent: #3794ff;
+  --ns-accent: #4285f4;
   --ns-border: var(--vscode-border-strong);
-  --ns-panelbg: var(--vscode-chrome);
+  --ns-panelbg: var(--vscode-bg);
   --ns-msgbg: var(--vscode-surface);
   --ns-muted: var(--vscode-muted);
   font-family: var(--ns-font);
@@ -235,7 +487,9 @@
   background: var(--ns-panelbg);
   color: var(--ns-fg);
   border: 1px solid var(--vscode-border-strong);
-  border-radius: 6px;
+  backdrop-filter: blur(18px) saturate(185%);
+  -webkit-backdrop-filter: blur(18px) saturate(185%);
+  border-radius: 8px;
 }
 
 #agent-app .ns-msgs {
@@ -265,7 +519,7 @@
   background: var(--vscode-bg);
   color: var(--vscode-fg-strong);
   border: 1px solid var(--vscode-border-strong);
-  border-radius: 4px;
+  border-radius: 5px;
 }
 
 #agent-app .ns-inputbar input.ns-input:focus,
@@ -279,7 +533,7 @@
   white-space: nowrap;
   padding: 6px 11px;
   font-size: 12px;
-  border-radius: 4px;
+  border-radius: 5px;
 }
 
 #agent-app .ns-input::placeholder {
@@ -287,13 +541,9 @@
 }
 
 #agent-app .ns-send {
-  background: var(--vscode-accent);
+  background: linear-gradient(135deg, #2563eb 0%, #4285f4 100%);
   color: #ffffff;
   border: 1px solid transparent;
-}
-
-#agent-app .ns-send:hover:not(:disabled) {
-  background: var(--vscode-accent-hover);
 }
 
 #agent-app [data-ns-slot="agents"] {
@@ -308,13 +558,13 @@
   background: var(--vscode-surface);
   color: var(--ns-fg);
   border: 1px solid var(--vscode-border-strong);
-  border-radius: 4px;
+  border-radius: 6px;
 }
 
 #agent-app .ns-anode {
   border: 1px solid var(--vscode-border-strong);
   background: var(--vscode-bg);
-  border-radius: 4px;
+  border-radius: 5px;
   font-family: var(--font-mono);
   font-size: 11px;
 }
@@ -324,7 +574,7 @@
   background: var(--vscode-bg);
   color: var(--vscode-fg-strong);
   border: 1px solid var(--vscode-border-strong);
-  border-radius: 4px;
+  border-radius: 5px;
 }
 
 #agent-app .ns-header {
@@ -341,13 +591,13 @@
   font-weight: 500;
   font-size: 11px;
   padding: 2px 8px;
-  border-radius: 4px;
+  border-radius: 5px;
 }
 
 #agent-app .ns-devtoggle {
   border: 1px solid var(--vscode-border-strong);
   background: var(--vscode-surface);
-  border-radius: 4px;
+  border-radius: 5px;
   padding: 2px 8px;
   font-size: 11px;
 }
@@ -401,7 +651,7 @@
   background: #fffbeb;
   color: #1f2328;
   border: 1px solid #f59e0b;
-  border-radius: 4px;
+  border-radius: 6px;
 }
 
 .dark #agent-app .ns-consent {
@@ -412,7 +662,7 @@
 
 #agent-app .ns-msg {
   overflow-wrap: break-word;
-  border-radius: 4px;
+  border-radius: 6px;
 }
 
 #agent-app .ns-consent-actions {
@@ -430,9 +680,10 @@ body > dialog.assistant-review {
   max-height: 85vh;
   overflow: auto;
   border: 1px solid var(--vscode-border-strong);
-  border-radius: 6px;
+  border-radius: 8px;
   padding: 20px;
   background: var(--vscode-bg);
+  backdrop-filter: blur(22px);
   color: var(--vscode-fg-strong);
   font-family: var(--font-sans);
   box-shadow: 0 18px 38px rgb(0 0 0 / 0.35);
@@ -477,7 +728,7 @@ body > dialog.assistant-review .review-confirm {
   background: var(--vscode-accent);
   color: #ffffff;
   border: none;
-  border-radius: 4px;
+  border-radius: 6px;
   padding: 6px 14px;
   font-size: 0.8125rem;
   font-weight: 500;
@@ -488,7 +739,7 @@ body > dialog.assistant-review .review-decline {
   background: transparent;
   color: var(--vscode-fg);
   border: 1px solid var(--vscode-border-strong);
-  border-radius: 4px;
+  border-radius: 6px;
   padding: 6px 14px;
   font-size: 0.8125rem;
   font-weight: 500;

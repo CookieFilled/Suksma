@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { runSingleCalculation } from './validator';
+import { benchmarkAsync } from './worker-pool';
 import { runBenchmarkSuite, formatBenchmarkCsv } from './benchmark';
 import { BENCHMARK_MOLECULES } from './constants';
 import { ELEMENTS } from './elements';
@@ -138,4 +139,20 @@ test('Frontier orbitals capture real HOMO bonding / LUMO antibonding phase and m
     a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
   assert.ok(dot(homoC[0].p, homoC[1].p) > 0.1, 'Expected in-phase pi C-C overlap in ethylene HOMO');
   assert.ok(dot(lumoC[0].p, lumoC[1].p) < -0.1, 'Expected out-of-phase pi* C-C node in ethylene LUMO');
+});
+
+test('benchmarkAsync supports mixed preset molecules, elements, and explicit XYZ systems', async () => {
+  const res = await benchmarkAsync(
+    [
+      { molecule: 'water' },
+      { molecule: 'He' },
+      { name: 'Hydrogen Chloride', xyz: 'H 0 0 0\nCl 0 0 1.275' },
+    ],
+    [{ type: 'HF', basis: 'sto-3g' }]
+  );
+  assert.equal(res.results.length, 3);
+  assert.equal(res.summary.failed, 0);
+  assert.equal(res.results[0].formula, 'H₂O');
+  assert.equal(res.results[1].formula, 'He');
+  assert.equal(res.results[2].n_electrons, 18);
 });

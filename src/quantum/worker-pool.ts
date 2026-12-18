@@ -95,16 +95,29 @@ export async function calculateAsync(
   return promise;
 }
 
+export interface BenchmarkSystemInput {
+  molecule?: string;
+  name?: string;
+  xyz?: string;
+  charge?: number;
+  spin?: number;
+}
+
 export async function benchmarkAsync(
-  molecules: string[],
+  molecules: Array<string | BenchmarkSystemInput>,
   methods: MethodSpec[]
 ): Promise<BenchmarkResponse> {
   const results: CalculationOutput[] = [];
   let totalTime = 0;
 
   for (const mol of molecules) {
+    const baseReq = typeof mol === 'string' ? { molecule: mol } : mol;
     for (const m of methods) {
-      const res = await calculateAsync({ molecule: mol, method: m.type, basis: m.basis });
+      const res = await calculateAsync({
+        ...baseReq,
+        method: m.type,
+        basis: m.basis,
+      });
       results.push(res);
       totalTime += res.time_seconds;
     }
