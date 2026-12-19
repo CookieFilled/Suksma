@@ -38,3 +38,21 @@ test('preserves localhost base URL for direct local API/CLI callers', () => {
   });
   assert.equal(url, 'http://localhost:3000/api/llm/v1');
 });
+
+test('sanitizes invalid x-forwarded-proto and malformed x-forwarded-host values', () => {
+  const badProto = resolveManifestRouterBaseUrl({
+    forwardedHost: 'suksma-alpha.vercel.app',
+    forwardedProto: 'javascript',
+    protocol: 'https',
+  });
+  assert.equal(badProto, 'https://suksma-alpha.vercel.app/api/llm/v1');
+
+  const badHost = resolveManifestRouterBaseUrl({
+    forwardedHost: 'evil.example/inject?x=1',
+    forwardedProto: 'https',
+    host: 'localhost:3000',
+    protocol: 'http',
+    secFetchSite: 'same-origin',
+  });
+  assert.equal(badHost, '/api/llm/v1');
+});

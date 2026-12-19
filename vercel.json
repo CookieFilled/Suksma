@@ -11,7 +11,7 @@
   },
   "headers": [
     {
-      "source": "/((?!api/|assets/|bridge/|runtime/|\\.well-known/|agent-manifest\\.json|agent-mcp\\.json|links\\.json|quantum_chem\\.network\\.json|quantum_chem\\.hocon|site-actions\\.js).*)",
+      "source": "/((?!api/|mcp|assets/|bridge/|runtime/|\\.well-known/|agent-manifest\\.json|agent-mcp\\.json|links\\.json|quantum_chem\\.network\\.json|quantum_chem\\.hocon|site-actions\\.js).*)",
       "headers": [
         {
           "key": "Content-Security-Policy",

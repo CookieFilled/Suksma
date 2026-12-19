@@ -9,9 +9,20 @@ import type { CalculationRequest } from '../types/quantum';
 import { runSingleCalculation } from './validator';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const MAX_SERVER_CACHE_ENTRIES = 256;
 const serverCalcCache = new Map<string, CalculationOutput>();
 const inflightCalcs = new Map<string, Promise<CalculationOutput>>();
 let latestBenchmark: CalculationOutput[] = [];
+
+function cacheCalculation(key: string, value: CalculationOutput): void {
+  if (serverCalcCache.has(key)) {
+    serverCalcCache.delete(key);
+  } else if (serverCalcCache.size >= MAX_SERVER_CACHE_ENTRIES) {
+    const oldest = serverCalcCache.keys().next().value;
+    if (oldest !== undefined) serverCalcCache.delete(oldest);
+  }
+  serverCalcCache.set(key, value);
+}
 
 function spawnCalcWorker(req: CalculationRequest): Promise<CalculationOutput> {
   const workerPath = path.join(__dirname, 'calc-worker.ts');
@@ -75,14 +86,18 @@ export async function calculateAsync(
   const key = `${spec.cacheKey}:${req.method}:${req.basis}`;
 
   const cached = serverCalcCache.get(key);
-  if (cached) return cached;
+  if (cached) {
+    serverCalcCache.delete(key);
+    serverCalcCache.set(key, cached);
+    return cached;
+  }
 
   const existing = inflightCalcs.get(key);
   if (existing) return existing;
 
   const promise = spawnCalcWorker(req)
     .then((result) => {
-      serverCalcCache.set(key, result);
+      cacheCalculation(key, result);
       inflightCalcs.delete(key);
       return result;
     })

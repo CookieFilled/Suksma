@@ -295,7 +295,7 @@ export function parseRawXyzLines(xyzText: string): AtomSpec[] {
 
 /**
  * Resolve any curated preset, any single element (Z=1..118 / H..Og),
- * any simple hydride/homonuclear diatomic shorthand (e.g. H2, N2, O2, Cl2, HCl, LiH, NaCl),
+ * any simple hydride/halide/homonuclear diatomic shorthand (e.g. H2, N2, O2, Cl2, HCl, HF, LiH),
  * or custom XYZ coordinates into a validated system specification.
  */
 export function resolveSystemSpec(req: Omit<CalculationRequest, 'method' | 'basis'>): ResolvedSystemSpec {
@@ -338,8 +338,8 @@ export function resolveSystemSpec(req: Omit<CalculationRequest, 'method' | 'basi
     isSymmetricNonpolar = charge === 0 ? meta.isSymmetricNonpolar : false;
     experimentalDipoleD = charge === 0 ? meta.experimentalDipoleD : null;
   } else {
-    // Check single element by symbol or name (all 118 elements H..Og)
-    const singleEl = getElementBySymbol(id);
+    // Check single element by symbol or name (all 118 elements H..Og), preserving exact-case "HF" as Hydrogen Fluoride.
+    const singleEl = id === 'HF' ? null : getElementBySymbol(id);
     if (singleEl) {
       atoms = [makeAtomSpec(singleEl, 0, 0, 0)];
       id = singleEl.symbol.toLowerCase();
@@ -364,21 +364,23 @@ export function resolveSystemSpec(req: Omit<CalculationRequest, 'method' | 'basi
       pointGroup = 'D_inf_h';
       isSymmetricNonpolar = true;
       experimentalDipoleD = 0.0;
-    } else if (/^([A-Z][a-z]?)H(\d*)$/i.test(id)) {
-      // Simple binary hydride shorthand e.g. LiH, HCl -> check explicit element+H
-      const m = id.match(/^([A-Za-z]+?)H$/);
-      const el = m ? getElementBySymbol(m[1]) : null;
-      if (!el) {
+    } else if (/^H([A-Z][a-z]?)$/i.test(id) || /^([A-Z][a-z]?)H$/i.test(id)) {
+      // Simple binary hydride/halide shorthand e.g. HCl, HF, HBr, HI, LiH, NaH
+      const isHFirst = /^H([A-Z][a-z]?)$/i.test(id);
+      const partnerSym = isHFirst ? id.slice(1) : id.slice(0, -1);
+      const el = getElementBySymbol(partnerSym);
+      if (!el || el.symbol === 'H') {
         throw new Error(
-          `Unsupported molecule "${id}". Supported: preset molecules (${SUPPORTED_MOLECULES.join(', ')}), any element symbol H..Og (Z=1..118), homonuclear diatomics (e.g. N2, O2, Cl2), or custom XYZ coordinates.`
+          `Unsupported molecule "${id}". Supported: preset molecules (${SUPPORTED_MOLECULES.join(', ')}), any element symbol H..Og (Z=1..118), homonuclear diatomics (e.g. N2, O2, Cl2), binary hydrides/halides (e.g. HCl, HF, LiH), or custom XYZ coordinates.`
         );
       }
       const bondAng = Math.max(0.85, Math.min(2.6, el.covalentRadiusAng + 0.35));
       const hEl = getElementBySymbol('H')!;
-      atoms = [makeAtomSpec(el, 0, 0, 0), makeAtomSpec(hEl, 0, 0, Number(bondAng.toFixed(4)))];
-      id = `${el.symbol.toLowerCase()}h`;
-      name = `${el.name} hydride (${el.symbol}H)`;
-      formula = buildElementFormula([el.symbol, 'H'], charge);
+      atoms = [makeAtomSpec(hEl, 0, 0, 0), makeAtomSpec(el, 0, 0, Number(bondAng.toFixed(4)))];
+      id = isHFirst ? `h${el.symbol.toLowerCase()}` : `${el.symbol.toLowerCase()}h`;
+      const displayPair = isHFirst ? `H${el.symbol}` : `${el.symbol}H`;
+      name = `${el.name} ${isHFirst ? 'halide/hydride' : 'hydride'} (${displayPair})`;
+      formula = charge === 0 ? displayPair : buildElementFormula(isHFirst ? ['H', el.symbol] : [el.symbol, 'H'], charge);
       pointGroup = 'C_inf_v';
       isSymmetricNonpolar = false;
     } else {

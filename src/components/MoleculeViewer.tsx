@@ -70,9 +70,32 @@ export const MoleculeViewer: React.FC<MoleculeViewerProps> = ({
     }
   }, [molecule, xyz, charge, spin]);
 
+  const matchingCalc = useMemo(() => {
+    if (!calculation || !calculation.atoms?.length) return null;
+    if (!previewSpec) {
+      // Custom/PubChem system not matched by local previewSpec: only match when molecule name aligns.
+      return calculation.molecule.toLowerCase() === molecule.toLowerCase() ? calculation : null;
+    }
+    if (calculation.atoms.length !== previewSpec.atoms.length) return null;
+    if (calculation.charge !== previewSpec.charge) return null;
+    for (let i = 0; i < previewSpec.atoms.length; i++) {
+      const a = calculation.atoms[i];
+      const b = previewSpec.atoms[i];
+      if (a.element.toUpperCase() !== b.element.toUpperCase()) return null;
+      if (
+        Math.abs(a.coordsAng[0] - b.coordsAng[0]) > 0.01 ||
+        Math.abs(a.coordsAng[1] - b.coordsAng[1]) > 0.01 ||
+        Math.abs(a.coordsAng[2] - b.coordsAng[2]) > 0.01
+      ) {
+        return null;
+      }
+    }
+    return calculation;
+  }, [calculation, previewSpec, molecule]);
+
   const atoms: AtomCoordinate[] = useMemo(() => {
-    if (calculation && calculation.atoms?.length) {
-      return calculation.atoms;
+    if (matchingCalc?.atoms?.length) {
+      return matchingCalc.atoms;
     }
     if (previewSpec) {
       return previewSpec.atoms.map((a) => ({
@@ -83,15 +106,12 @@ export const MoleculeViewer: React.FC<MoleculeViewerProps> = ({
       }));
     }
     return [];
-  }, [calculation, previewSpec]);
+  }, [matchingCalc, previewSpec]);
 
   const geometrySummary = useMemo(
     () => buildCenteredMoleculeGeometry(atoms, renderMode),
     [atoms, renderMode]
   );
-
-  const matchingCalc =
-    calculation && calculation.atoms?.length === atoms.length ? calculation : null;
   const frontierOrbitals = matchingCalc?.frontier_orbitals ?? null;
   const activeOrbital =
     renderMode === 'homo'

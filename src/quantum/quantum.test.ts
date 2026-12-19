@@ -156,3 +156,23 @@ test('benchmarkAsync supports mixed preset molecules, elements, and explicit XYZ
   assert.equal(res.results[1].formula, 'He');
   assert.equal(res.results[2].n_electrons, 18);
 });
+
+test('HCl/HF binary halide shorthands resolve cleanly and O2 defaults to triplet ground state', () => {
+  const hcl = runSingleCalculation({ molecule: 'HCl', method: 'HF', basis: 'sto-3g' });
+  assert.equal(hcl.formula, 'HCl');
+  assert.equal(hcl.n_electrons, 18);
+  assert.equal(hcl.point_group, 'C_inf_v');
+
+  const hf = runSingleCalculation({ molecule: 'HF', method: 'HF', basis: 'sto-3g' });
+  assert.equal(hf.formula, 'HF');
+  assert.equal(hf.n_electrons, 10);
+
+  const hafnium = runSingleCalculation({ molecule: 'Hf', method: 'HF', basis: 'sto-3g' });
+  assert.equal(hafnium.formula, 'Hf');
+  assert.equal(hafnium.point_group, 'SO(3)');
+
+  const o2 = runSingleCalculation({ molecule: 'O2', method: 'HF', basis: 'sto-3g' });
+  assert.equal(o2.spin, 2);
+  assert.equal(o2.multiplicity, 3);
+  assert.equal(o2.spin_treatment, 'UHF');
+});

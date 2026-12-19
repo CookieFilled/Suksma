@@ -232,6 +232,7 @@ export function extractFrontierOrbitals(internal: InternalScfData): FrontierOrbi
   };
 }
 
+const MAX_CALC_CACHE_ENTRIES = 256;
 const calcCache = new Map<string, CalculationOutput>();
 
 export function runSingleCalculation(
@@ -248,6 +249,8 @@ export function runSingleCalculation(
   const key = `${spec.cacheKey}:${req.method}:${req.basis}`;
   const cached = calcCache.get(key);
   if (cached) {
+    calcCache.delete(key);
+    calcCache.set(key, cached);
     return cached;
   }
 
@@ -273,6 +276,10 @@ export function runSingleCalculation(
     validation,
   };
 
+  if (calcCache.size >= MAX_CALC_CACHE_ENTRIES) {
+    const oldest = calcCache.keys().next().value;
+    if (oldest !== undefined) calcCache.delete(oldest);
+  }
   calcCache.set(key, output);
   return output;
 }

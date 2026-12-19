@@ -61,6 +61,30 @@ export const OrbitalAndScfCharts: React.FC<OrbitalAndScfProps> = ({
   const spanE = Math.max(maxE - minE, 1);
   const mapY = (e: number) => 205 - ((e - minE) / spanE) * 165;
 
+  // Stagger labels vertically so degenerate/near-degenerate MOs (e.g. Benzene, CO2, CH4) never collide.
+  const minLabelGap = 14;
+  const labelTopBound = 24;
+  const labelBottomBound = 222;
+  const positionedMOs = windowMOs
+    .map((mo) => ({ ...mo, y: mapY(mo.energy), labelY: mapY(mo.energy) }))
+    .sort((a, b) => a.y - b.y);
+  for (let i = 0; i < positionedMOs.length; i++) {
+    if (i === 0) {
+      positionedMOs[i].labelY = Math.max(labelTopBound, positionedMOs[i].labelY);
+    } else {
+      positionedMOs[i].labelY = Math.max(
+        positionedMOs[i].labelY,
+        positionedMOs[i - 1].labelY + minLabelGap
+      );
+    }
+  }
+  for (let i = positionedMOs.length - 1; i >= 0; i--) {
+    const cap = i === positionedMOs.length - 1 ? labelBottomBound : positionedMOs[i + 1].labelY - minLabelGap;
+    if (positionedMOs[i].labelY > cap) {
+      positionedMOs[i].labelY = Math.max(labelTopBound + i * minLabelGap * 0.5, cap);
+    }
+  }
+
   const history = calculation.scf_history;
   const maxIter = Math.max(history.length, 2);
   const logDeltas = history.map((h) => Math.log10(Math.max(Math.abs(h.delta_e), 1e-10)));
@@ -161,8 +185,10 @@ export const OrbitalAndScfCharts: React.FC<OrbitalAndScfProps> = ({
               {minE.toFixed(1)} eV
             </text>
 
-            {windowMOs.map((mo) => {
-              const y = mapY(mo.energy);
+            {positionedMOs.map((mo) => {
+              const y = mo.y;
+              const ly = mo.labelY;
+              const shifted = Math.abs(ly - y) > 1.5;
               const strokeClass = mo.isHomo
                 ? 'stroke-[#0071e3] dark:stroke-[#0a84ff]'
                 : mo.isLumo
@@ -183,23 +209,34 @@ export const OrbitalAndScfCharts: React.FC<OrbitalAndScfProps> = ({
                   <line
                     x1="64"
                     y1={y}
-                    x2="165"
+                    x2="152"
                     y2={y}
                     className={strokeClass}
-                    strokeWidth={mo.isHomo || mo.isLumo ? 3 : 2}
+                    strokeWidth={mo.isHomo || mo.isLumo ? 2.6 : 1.9}
                     strokeDasharray={mo.occ > 0 ? undefined : '4 3'}
                   />
+                  {shifted && (
+                    <line
+                      x1="152"
+                      y1={y}
+                      x2="168"
+                      y2={ly}
+                      className={strokeClass}
+                      strokeWidth="0.9"
+                      strokeOpacity="0.65"
+                    />
+                  )}
                   {mo.occ > 0 && (
                     <text
                       x="108"
-                      y={y + 4}
+                      y={ly + 3.5}
                       textAnchor="middle"
-                      className="text-[10px] font-mono fill-[#1d1d1f] dark:fill-[#e5e5ea]"
+                      className="text-[9.5px] font-mono fill-[#1d1d1f] dark:fill-[#e5e5ea]"
                     >
                       {spinGlyph} ({mo.occ})
                     </text>
                   )}
-                  <text x="174" y={y + 3.5} className={`text-[10px] font-mono tabular-nums ${fillClass}`}>
+                  <text x="172" y={ly + 3.5} className={`text-[9.5px] font-mono tabular-nums ${fillClass}`}>
                     {mo.label} ({mo.energy.toFixed(2)} eV)
                   </text>
                 </g>

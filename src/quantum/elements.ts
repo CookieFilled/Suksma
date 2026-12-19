@@ -273,6 +273,16 @@ export function defaultSpinForSystem(
       return rec.twoS;
     }
   }
+  if (
+    symbols.length === 2 &&
+    symbols[0].toUpperCase() === 'O' &&
+    symbols[1].toUpperCase() === 'O' &&
+    totalElectrons % 2 === 0 &&
+    totalElectrons >= 2
+  ) {
+    // Ground-state dioxygen (O2) is a triplet diradical (3Σg-, 2S = 2)
+    return 2;
+  }
   // Odd-electron molecules/radicals default to doublet (2S = 1), even to closed-shell singlet (2S = 0)
   return totalElectrons % 2 === 0 ? 0 : 1;
 }

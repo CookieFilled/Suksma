@@ -9,10 +9,28 @@ export interface ManifestOriginHeaders {
 }
 
 const LOOPBACK_HOST_RE = /^(localhost|127\.0\.0\.1|\[::1\]|::1)(:\d+)?$/i;
+const SAFE_HOST_RE = /^(?:\[[0-9a-fA-F:]+\]|[a-zA-Z0-9.-]+)(?::\d{1,5})?$/;
+const SAFE_PROTO_RE = /^(https?)$/i;
 
 function firstHeaderValue(value: string | undefined): string {
   if (!value) return '';
   return value.split(',')[0]?.trim() || '';
+}
+
+function sanitizeHostHeader(raw: string | undefined): string {
+  const candidate = firstHeaderValue(raw);
+  if (!candidate || candidate.length > 253) return '';
+  if (!SAFE_HOST_RE.test(candidate)) return '';
+  if (candidate.includes('..')) return '';
+  return candidate;
+}
+
+function sanitizeProtoHeader(raw: string | undefined, fallback: string): 'http' | 'https' {
+  const candidate = firstHeaderValue(raw);
+  if (SAFE_PROTO_RE.test(candidate)) {
+    return candidate.toLowerCase() as 'http' | 'https';
+  }
+  return SAFE_PROTO_RE.test(fallback) ? (fallback.toLowerCase() as 'http' | 'https') : 'https';
 }
 
 function parseHttpOrigin(raw: string | undefined): string {
@@ -46,10 +64,10 @@ export function isLoopbackHostOrOrigin(hostOrUrl: string): boolean {
  * same-origin browser requests so browsers on remote HTTPS origins never attempt localhost calls.
  */
 export function resolveManifestRouterBaseUrl(headers: ManifestOriginHeaders): string {
-  const forwardedHost = firstHeaderValue(headers.forwardedHost);
-  const host = firstHeaderValue(headers.host);
+  const forwardedHost = sanitizeHostHeader(headers.forwardedHost);
+  const host = sanitizeHostHeader(headers.host);
   const effectiveHost = forwardedHost || host;
-  const proto = firstHeaderValue(headers.forwardedProto) || headers.protocol || 'http';
+  const proto = sanitizeProtoHeader(headers.forwardedProto, headers.protocol || 'http');
 
   if (effectiveHost && !isLoopbackHostOrOrigin(effectiveHost)) {
     return `${proto}://${effectiveHost}/api/llm/v1`;

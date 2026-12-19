@@ -129,15 +129,30 @@ function toPyscfPayload(
   };
 }
 
-// Simple sliding-window IP rate limiter (protects compute & publisher-funded LLM proxy)
+// Bounded sliding-window IP rate limiter (protects compute & publisher-funded LLM proxy)
+const MAX_RATE_BUCKETS = 4096;
 const rateBuckets = new Map<string, { count: number; resetAt: number }>();
-function rateLimit(maxRequests: number, windowMs: number, message: string) {
+function rateLimit(
+  maxRequests: number,
+  windowMs: number,
+  message: string,
+  bucketName?: string
+) {
   return (req: Request, res: Response, next: NextFunction) => {
     const ip = req.ip || req.socket.remoteAddress || 'unknown';
-    const key = `${req.path}:${ip}`;
+    const key = `${bucketName || req.path}:${ip}`;
     const now = Date.now();
     const bucket = rateBuckets.get(key);
     if (!bucket || now > bucket.resetAt) {
+      if (rateBuckets.size >= MAX_RATE_BUCKETS) {
+        for (const [k, v] of rateBuckets) {
+          if (now > v.resetAt) rateBuckets.delete(k);
+        }
+        if (rateBuckets.size >= MAX_RATE_BUCKETS) {
+          const oldest = rateBuckets.keys().next().value;
+          if (oldest !== undefined) rateBuckets.delete(oldest);
+        }
+      }
       rateBuckets.set(key, { count: 1, resetAt: now + windowMs });
       return next();
     }
@@ -150,6 +165,23 @@ function rateLimit(maxRequests: number, windowMs: number, message: string) {
   };
 }
 
+function parseStrictIntParam(raw: unknown): { ok: true; value: number | undefined } | { ok: false } {
+  if (raw === undefined || raw === null || raw === '') {
+    return { ok: true, value: undefined };
+  }
+  if (typeof raw === 'number') {
+    return Number.isInteger(raw) ? { ok: true, value: raw } : { ok: false };
+  }
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!trimmed) return { ok: true, value: undefined };
+    if (!/^[+-]?\d+$/.test(trimmed)) return { ok: false };
+    const n = Number(trimmed);
+    return Number.isInteger(n) ? { ok: true, value: n } : { ok: false };
+  }
+  return { ok: false };
+}
+
 /**
  * Builds the Express application housing the Open Agentic Web manifest,
  * deterministic SCF/DFT endpoints, and Gemini LLM proxy routes.
@@ -157,7 +189,6 @@ function rateLimit(maxRequests: number, windowMs: number, message: string) {
 export function createApiApp(): express.Express {
   const app = express();
   app.set('trust proxy', 1);
-  app.use(express.json({ limit: '256kb' }));
 
   const PUBLIC_AGENTIC_FILES = new Set([
     '/agent-manifest.json',
@@ -174,8 +205,9 @@ export function createApiApp(): express.Express {
     '/bridge/bridge-actions.js',
   ]);
 
+  // Apply CORS headers BEFORE body parsing so malformed/oversized JSON errors still include CORS.
   app.use((req, res, next) => {
-    if (PUBLIC_AGENTIC_FILES.has(req.path)) {
+    if (PUBLIC_AGENTIC_FILES.has(req.path) || req.path.startsWith('/runtime/')) {
       res.setHeader('Access-Control-Allow-Origin', '*');
       res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS');
       res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
@@ -207,6 +239,34 @@ export function createApiApp(): express.Express {
       res.setHeader('Content-Security-Policy', 'frame-ancestors *');
     }
     next();
+  });
+
+  app.use(express.json({ limit: '256kb' }));
+  app.use((err: unknown, req: Request, res: Response, next: NextFunction) => {
+    const parseErr = err as { type?: string; status?: number; statusCode?: number };
+    if (parseErr && (parseErr.type === 'entity.parse.failed' || parseErr.status === 400)) {
+      if (req.path === '/api/mcp' || req.path === '/mcp') {
+        res.status(400).json({
+          jsonrpc: '2.0',
+          id: null,
+          error: { code: -32700, message: 'Parse error: malformed JSON request body.' },
+        });
+        return;
+      }
+      res.status(400).json({
+        error: 'Invalid JSON',
+        detail: 'Request body must be valid JSON.',
+      });
+      return;
+    }
+    if (parseErr && (parseErr.type === 'entity.too.large' || parseErr.status === 413)) {
+      res.status(413).json({
+        error: 'Payload too large',
+        detail: 'JSON request body must be 256 KB or smaller.',
+      });
+      return;
+    }
+    next(err);
   });
 
   const manifestRaw = loadAgentManifestTemplate();
@@ -352,19 +412,55 @@ export function createApiApp(): express.Express {
     | { ok: true; data: Record<string, unknown> }
     | { ok: false; status: number; error: { error: string; detail: string } }
   > => {
+    if (
+      Array.isArray(rawInput.molecule) ||
+      Array.isArray(rawInput.element) ||
+      Array.isArray(rawInput.name) ||
+      Array.isArray(rawInput.xyz) ||
+      Array.isArray(rawInput.charge) ||
+      Array.isArray(rawInput.spin) ||
+      Array.isArray(rawInput.method) ||
+      Array.isArray(rawInput.basis)
+    ) {
+      return {
+        ok: false,
+        status: 422,
+        error: {
+          error: 'Duplicate parameter',
+          detail: 'Each calculation parameter must be provided at most once.',
+        },
+      };
+    }
+
     const readStr = (val: unknown) => (typeof val === 'string' ? val : '');
     const molecule = readStr(rawInput.molecule).trim();
     const element = readStr(rawInput.element).trim();
     const name = readStr(rawInput.name).trim();
     const xyz = typeof rawInput.xyz === 'string' ? rawInput.xyz : undefined;
-    const charge =
-      rawInput.charge !== undefined && rawInput.charge !== null && rawInput.charge !== ''
-        ? Number(rawInput.charge)
-        : undefined;
-    const spin =
-      rawInput.spin !== undefined && rawInput.spin !== null && rawInput.spin !== ''
-        ? Number(rawInput.spin)
-        : undefined;
+    const parsedCharge = parseStrictIntParam(rawInput.charge);
+    if (!parsedCharge.ok) {
+      return {
+        ok: false,
+        status: 422,
+        error: {
+          error: 'Invalid charge',
+          detail: 'Charge must be an integer between -6 and +6.',
+        },
+      };
+    }
+    const parsedSpin = parseStrictIntParam(rawInput.spin);
+    if (!parsedSpin.ok || (parsedSpin.value !== undefined && parsedSpin.value < 0)) {
+      return {
+        ok: false,
+        status: 422,
+        error: {
+          error: 'Invalid spin',
+          detail: 'Spin (2S) must be a non-negative integer between 0 and 12.',
+        },
+      };
+    }
+    const charge = parsedCharge.value;
+    const spin = parsedSpin.value;
     const method = (readStr(rawInput.method) || 'B3LYP').toUpperCase().trim();
     const basis = (readStr(rawInput.basis) || '6-31g*').toLowerCase().trim();
 
@@ -561,12 +657,36 @@ export function createApiApp(): express.Express {
       for (const m of rawMolecules) {
         if (m && typeof m === 'object' && !Array.isArray(m)) {
           const obj = m as Record<string, unknown>;
+          const objCharge = parseStrictIntParam(obj.charge);
+          const objSpin = parseStrictIntParam(obj.spin);
+          if (!objCharge.ok) {
+            res.status(422).json({
+              error: 'Invalid charge in benchmark',
+              detail: 'Charge must be an integer between -6 and +6.',
+            });
+            return;
+          }
+          if (!objSpin.ok || (objSpin.value !== undefined && objSpin.value < 0)) {
+            res.status(422).json({
+              error: 'Invalid spin in benchmark',
+              detail: 'Spin (2S) must be a non-negative integer between 0 and 12.',
+            });
+            return;
+          }
+          const xyzStr = typeof obj.xyz === 'string' ? obj.xyz : undefined;
+          if (xyzStr && xyzStr.length > MAX_XYZ_LENGTH) {
+            res.status(422).json({
+              error: 'XYZ input too large',
+              detail: `XYZ geometry must be ${MAX_XYZ_LENGTH} characters or fewer.`,
+            });
+            return;
+          }
           const reqObj = {
             molecule: typeof obj.molecule === 'string' ? obj.molecule.trim() : undefined,
             name: typeof obj.name === 'string' ? obj.name.trim() : undefined,
-            xyz: typeof obj.xyz === 'string' ? obj.xyz : undefined,
-            charge: typeof obj.charge === 'number' ? obj.charge : undefined,
-            spin: typeof obj.spin === 'number' ? obj.spin : undefined,
+            xyz: xyzStr,
+            charge: objCharge.value,
+            spin: objSpin.value,
           };
           try {
             resolvedSpecs.push(resolveSystemSpec(reqObj));
@@ -576,16 +696,24 @@ export function createApiApp(): express.Express {
             if (!reqObj.xyz && reqObj.molecule) {
               const pub = await resolveMoleculeFromPubchem(reqObj.molecule);
               if (pub.ok) {
-                const pubReq = {
-                  molecule: reqObj.molecule,
-                  name: pub.name || reqObj.molecule,
-                  xyz: pub.xyz,
-                  charge: reqObj.charge ?? pub.charge,
-                  spin: reqObj.spin,
-                };
-                resolvedSpecs.push(resolveSystemSpec(pubReq));
-                fallbackTargets.push(pubReq);
-                continue;
+                try {
+                  const pubReq = {
+                    molecule: reqObj.molecule,
+                    name: pub.name || reqObj.molecule,
+                    xyz: pub.xyz,
+                    charge: reqObj.charge ?? pub.charge,
+                    spin: reqObj.spin,
+                  };
+                  resolvedSpecs.push(resolveSystemSpec(pubReq));
+                  fallbackTargets.push(pubReq);
+                  continue;
+                } catch (pubErr) {
+                  res.status(422).json({
+                    error: 'Unsupported molecule or element in benchmark',
+                    detail: pubErr instanceof Error ? pubErr.message : String(pubErr),
+                  });
+                  return;
+                }
               }
             }
             res.status(422).json({
@@ -770,7 +898,8 @@ export function createApiApp(): express.Express {
   const mcpRateLimit = rateLimit(
     60,
     10 * 60 * 1000,
-    'MCP rate limit reached. Please wait a moment.'
+    'MCP rate limit reached. Please wait a moment.',
+    '/mcp'
   );
 
   const mcpPostHandler = async (req: Request, res: Response) => {
@@ -843,6 +972,8 @@ export function createApiApp(): express.Express {
   app.post('/mcp', mcpRateLimit, mcpPostHandler);
   app.get('/api/mcp', mcpGetHandler);
   app.get('/mcp', mcpGetHandler);
+  app.delete('/api/mcp', mcpGetHandler);
+  app.delete('/mcp', mcpGetHandler);
 
   // --- Publisher-Funded Same-Origin Google Gemini LLM Proxy (/api/llm/v1) ---
 
@@ -980,6 +1111,13 @@ export function createApiApp(): express.Express {
       }
     }
   );
+
+  app.use('/api', (req, res) => {
+    res.status(404).json({
+      error: 'Not Found',
+      detail: `Unknown API route: ${req.method} ${req.originalUrl}`,
+    });
+  });
 
   return app;
 }

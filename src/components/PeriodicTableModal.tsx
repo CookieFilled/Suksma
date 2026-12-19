@@ -59,8 +59,21 @@ export const PeriodicTableModal: React.FC<PeriodicTableModalProps> = ({
 
   useEffect(() => {
     setScrollLocked(open);
-    return () => setScrollLocked(false);
-  }, [open, setScrollLocked]);
+    if (!open) return () => setScrollLocked(false);
+    const prevFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      setScrollLocked(false);
+      prevFocus?.focus?.();
+    };
+  }, [open, onClose, setScrollLocked]);
 
   const normalizedQuery = query.trim().toLowerCase();
 
@@ -85,7 +98,7 @@ export const PeriodicTableModal: React.FC<PeriodicTableModalProps> = ({
 
   const handleElementClick = (el: ElementRecord) => {
     if (mode === 'dimer') {
-      onSelectTarget(`${el.symbol}2`, 0);
+      onSelectTarget(`${el.symbol}2`, undefined);
     } else if (mode === 'hydride') {
       onSelectTarget(`${el.symbol}H`, undefined);
     } else {

@@ -540,9 +540,16 @@ def build_cache_key(
     spin: int,
     method: str,
     basis: str,
+    meta: dict[str, Any],
 ) -> str:
     geom = ";".join(f"{s}@{c[0]:.5f},{c[1]:.5f},{c[2]:.5f}" for s, c in atoms)
-    return f"{method}|{basis}|q={charge}|s={spin}|{geom}"
+    return (
+        f"{method}|{basis}|q={charge}|s={spin}|"
+        f"m={meta.get('molecule', '')}|n={meta.get('name', '')}|"
+        f"f={meta.get('formula', '')}|pg={meta.get('point_group', '')}|"
+        f"sym={int(bool(meta.get('is_symmetric_nonpolar')))}|"
+        f"exp={meta.get('experimental_dipole_d')}|{geom}"
+    )
 
 
 def run_pyscf_sync(payload: CalculatePayload) -> dict[str, Any]:
@@ -577,7 +584,7 @@ def run_pyscf_sync(payload: CalculatePayload) -> dict[str, Any]:
             detail=f"Electron/spin parity mismatch: {total_e_all} electrons cannot form spin 2S={spin}.",
         )
 
-    cache_key = build_cache_key(atoms, payload.charge, spin, method, basis)
+    cache_key = build_cache_key(atoms, payload.charge, spin, method, basis, meta)
     with _cache_lock:
         cached = _result_cache.get(cache_key)
         if cached is not None:

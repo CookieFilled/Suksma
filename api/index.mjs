@@ -212,6 +212,9 @@ function defaultSpinForSystem(symbols, totalElectrons, explicitSpin) {
       return rec.twoS;
     }
   }
+  if (symbols.length === 2 && symbols[0].toUpperCase() === "O" && symbols[1].toUpperCase() === "O" && totalElectrons % 2 === 0 && totalElectrons >= 2) {
+    return 2;
+  }
   return totalElectrons % 2 === 0 ? 0 : 1;
 }
 function buildElementFormula(elements, charge = 0) {
@@ -488,7 +491,7 @@ function resolveSystemSpec(req) {
     isSymmetricNonpolar = charge === 0 ? meta.isSymmetricNonpolar : false;
     experimentalDipoleD = charge === 0 ? meta.experimentalDipoleD : null;
   } else {
-    const singleEl = getElementBySymbol(id);
+    const singleEl = id === "HF" ? null : getElementBySymbol(id);
     if (singleEl) {
       atoms = [makeAtomSpec(singleEl, 0, 0, 0)];
       id = singleEl.symbol.toLowerCase();
@@ -512,20 +515,22 @@ function resolveSystemSpec(req) {
       pointGroup = "D_inf_h";
       isSymmetricNonpolar = true;
       experimentalDipoleD = 0;
-    } else if (/^([A-Z][a-z]?)H(\d*)$/i.test(id)) {
-      const m = id.match(/^([A-Za-z]+?)H$/);
-      const el = m ? getElementBySymbol(m[1]) : null;
-      if (!el) {
+    } else if (/^H([A-Z][a-z]?)$/i.test(id) || /^([A-Z][a-z]?)H$/i.test(id)) {
+      const isHFirst = /^H([A-Z][a-z]?)$/i.test(id);
+      const partnerSym = isHFirst ? id.slice(1) : id.slice(0, -1);
+      const el = getElementBySymbol(partnerSym);
+      if (!el || el.symbol === "H") {
         throw new Error(
-          `Unsupported molecule "${id}". Supported: preset molecules (${SUPPORTED_MOLECULES.join(", ")}), any element symbol H..Og (Z=1..118), homonuclear diatomics (e.g. N2, O2, Cl2), or custom XYZ coordinates.`
+          `Unsupported molecule "${id}". Supported: preset molecules (${SUPPORTED_MOLECULES.join(", ")}), any element symbol H..Og (Z=1..118), homonuclear diatomics (e.g. N2, O2, Cl2), binary hydrides/halides (e.g. HCl, HF, LiH), or custom XYZ coordinates.`
         );
       }
       const bondAng = Math.max(0.85, Math.min(2.6, el.covalentRadiusAng + 0.35));
       const hEl = getElementBySymbol("H");
-      atoms = [makeAtomSpec(el, 0, 0, 0), makeAtomSpec(hEl, 0, 0, Number(bondAng.toFixed(4)))];
-      id = `${el.symbol.toLowerCase()}h`;
-      name = `${el.name} hydride (${el.symbol}H)`;
-      formula = buildElementFormula([el.symbol, "H"], charge);
+      atoms = [makeAtomSpec(hEl, 0, 0, 0), makeAtomSpec(el, 0, 0, Number(bondAng.toFixed(4)))];
+      id = isHFirst ? `h${el.symbol.toLowerCase()}` : `${el.symbol.toLowerCase()}h`;
+      const displayPair = isHFirst ? `H${el.symbol}` : `${el.symbol}H`;
+      name = `${el.name} ${isHFirst ? "halide/hydride" : "hydride"} (${displayPair})`;
+      formula = charge === 0 ? displayPair : buildElementFormula(isHFirst ? ["H", el.symbol] : [el.symbol, "H"], charge);
       pointGroup = "C_inf_v";
       isSymmetricNonpolar = false;
     } else {
@@ -2797,6 +2802,7 @@ function extractFrontierOrbitals(internal) {
     lumo: lumoIdx >= 0 ? buildFrontierOrbitalSpec(internal, "LUMO", lumoIdx) : null
   };
 }
+var MAX_CALC_CACHE_ENTRIES = 256;
 var calcCache = /* @__PURE__ */ new Map();
 function runSingleCalculation(reqOrId, methodArg, basisArg) {
   const req = typeof reqOrId === "string" ? { molecule: reqOrId, method: methodArg || "B3LYP", basis: basisArg || "6-31g*" } : reqOrId;
@@ -2804,6 +2810,8 @@ function runSingleCalculation(reqOrId, methodArg, basisArg) {
   const key = `${spec.cacheKey}:${req.method}:${req.basis}`;
   const cached = calcCache.get(key);
   if (cached) {
+    calcCache.delete(key);
+    calcCache.set(key, cached);
     return cached;
   }
   const { rawResult, internal, elapsedSeconds } = runScfSolver(req);
@@ -2825,6 +2833,10 @@ function runSingleCalculation(reqOrId, methodArg, basisArg) {
     time_seconds: Number(elapsedSeconds.toFixed(3)),
     validation
   };
+  if (calcCache.size >= MAX_CALC_CACHE_ENTRIES) {
+    const oldest = calcCache.keys().next().value;
+    if (oldest !== void 0) calcCache.delete(oldest);
+  }
   calcCache.set(key, output);
   return output;
 }
@@ -2886,9 +2898,19 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 var __dirname = path.dirname(fileURLToPath(import.meta.url));
+var MAX_SERVER_CACHE_ENTRIES = 256;
 var serverCalcCache = /* @__PURE__ */ new Map();
 var inflightCalcs = /* @__PURE__ */ new Map();
 var latestBenchmark = [];
+function cacheCalculation(key, value) {
+  if (serverCalcCache.has(key)) {
+    serverCalcCache.delete(key);
+  } else if (serverCalcCache.size >= MAX_SERVER_CACHE_ENTRIES) {
+    const oldest = serverCalcCache.keys().next().value;
+    if (oldest !== void 0) serverCalcCache.delete(oldest);
+  }
+  serverCalcCache.set(key, value);
+}
 function spawnCalcWorker(req) {
   const workerPath = path.join(__dirname, "calc-worker.ts");
   if (process.env.VERCEL || !fs.existsSync(workerPath)) {
@@ -2937,11 +2959,15 @@ async function calculateAsync(reqOrMol, methodArg, basisArg) {
   const spec = resolveSystemSpec(req);
   const key = `${spec.cacheKey}:${req.method}:${req.basis}`;
   const cached = serverCalcCache.get(key);
-  if (cached) return cached;
+  if (cached) {
+    serverCalcCache.delete(key);
+    serverCalcCache.set(key, cached);
+    return cached;
+  }
   const existing = inflightCalcs.get(key);
   if (existing) return existing;
   const promise = spawnCalcWorker(req).then((result) => {
-    serverCalcCache.set(key, result);
+    cacheCalculation(key, result);
     inflightCalcs.delete(key);
     return result;
   }).catch((err) => {
@@ -3808,9 +3834,25 @@ function formatGeminiErrorResponse(err) {
 
 // src/server/manifestOrigin.ts
 var LOOPBACK_HOST_RE = /^(localhost|127\.0\.0\.1|\[::1\]|::1)(:\d+)?$/i;
+var SAFE_HOST_RE = /^(?:\[[0-9a-fA-F:]+\]|[a-zA-Z0-9.-]+)(?::\d{1,5})?$/;
+var SAFE_PROTO_RE = /^(https?)$/i;
 function firstHeaderValue(value) {
   if (!value) return "";
   return value.split(",")[0]?.trim() || "";
+}
+function sanitizeHostHeader(raw) {
+  const candidate = firstHeaderValue(raw);
+  if (!candidate || candidate.length > 253) return "";
+  if (!SAFE_HOST_RE.test(candidate)) return "";
+  if (candidate.includes("..")) return "";
+  return candidate;
+}
+function sanitizeProtoHeader(raw, fallback) {
+  const candidate = firstHeaderValue(raw);
+  if (SAFE_PROTO_RE.test(candidate)) {
+    return candidate.toLowerCase();
+  }
+  return SAFE_PROTO_RE.test(fallback) ? fallback.toLowerCase() : "https";
 }
 function parseHttpOrigin(raw) {
   if (!raw) return "";
@@ -3834,10 +3876,10 @@ function isLoopbackHostOrOrigin(hostOrUrl) {
   }
 }
 function resolveManifestRouterBaseUrl(headers) {
-  const forwardedHost = firstHeaderValue(headers.forwardedHost);
-  const host = firstHeaderValue(headers.host);
+  const forwardedHost = sanitizeHostHeader(headers.forwardedHost);
+  const host = sanitizeHostHeader(headers.host);
   const effectiveHost = forwardedHost || host;
-  const proto = firstHeaderValue(headers.forwardedProto) || headers.protocol || "http";
+  const proto = sanitizeProtoHeader(headers.forwardedProto, headers.protocol || "http");
   if (effectiveHost && !isLoopbackHostOrOrigin(effectiveHost)) {
     return `${proto}://${effectiveHost}/api/llm/v1`;
   }
@@ -4095,14 +4137,24 @@ function toPyscfPayload(spec, method, basis) {
     basis
   };
 }
+var MAX_RATE_BUCKETS = 4096;
 var rateBuckets = /* @__PURE__ */ new Map();
-function rateLimit(maxRequests, windowMs, message) {
+function rateLimit(maxRequests, windowMs, message, bucketName) {
   return (req, res, next) => {
     const ip = req.ip || req.socket.remoteAddress || "unknown";
-    const key = `${req.path}:${ip}`;
+    const key = `${bucketName || req.path}:${ip}`;
     const now = Date.now();
     const bucket = rateBuckets.get(key);
     if (!bucket || now > bucket.resetAt) {
+      if (rateBuckets.size >= MAX_RATE_BUCKETS) {
+        for (const [k, v] of rateBuckets) {
+          if (now > v.resetAt) rateBuckets.delete(k);
+        }
+        if (rateBuckets.size >= MAX_RATE_BUCKETS) {
+          const oldest = rateBuckets.keys().next().value;
+          if (oldest !== void 0) rateBuckets.delete(oldest);
+        }
+      }
       rateBuckets.set(key, { count: 1, resetAt: now + windowMs });
       return next();
     }
@@ -4114,10 +4166,25 @@ function rateLimit(maxRequests, windowMs, message) {
     next();
   };
 }
+function parseStrictIntParam(raw) {
+  if (raw === void 0 || raw === null || raw === "") {
+    return { ok: true, value: void 0 };
+  }
+  if (typeof raw === "number") {
+    return Number.isInteger(raw) ? { ok: true, value: raw } : { ok: false };
+  }
+  if (typeof raw === "string") {
+    const trimmed = raw.trim();
+    if (!trimmed) return { ok: true, value: void 0 };
+    if (!/^[+-]?\d+$/.test(trimmed)) return { ok: false };
+    const n = Number(trimmed);
+    return Number.isInteger(n) ? { ok: true, value: n } : { ok: false };
+  }
+  return { ok: false };
+}
 function createApiApp() {
   const app = express();
   app.set("trust proxy", 1);
-  app.use(express.json({ limit: "256kb" }));
   const PUBLIC_AGENTIC_FILES = /* @__PURE__ */ new Set([
     "/agent-manifest.json",
     "/quantum_chem.network.json",
@@ -4133,7 +4200,7 @@ function createApiApp() {
     "/bridge/bridge-actions.js"
   ]);
   app.use((req, res, next) => {
-    if (PUBLIC_AGENTIC_FILES.has(req.path)) {
+    if (PUBLIC_AGENTIC_FILES.has(req.path) || req.path.startsWith("/runtime/")) {
       res.setHeader("Access-Control-Allow-Origin", "*");
       res.setHeader("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS");
       res.setHeader("Access-Control-Allow-Headers", "Content-Type");
@@ -4165,6 +4232,33 @@ function createApiApp() {
       res.setHeader("Content-Security-Policy", "frame-ancestors *");
     }
     next();
+  });
+  app.use(express.json({ limit: "256kb" }));
+  app.use((err, req, res, next) => {
+    const parseErr = err;
+    if (parseErr && (parseErr.type === "entity.parse.failed" || parseErr.status === 400)) {
+      if (req.path === "/api/mcp" || req.path === "/mcp") {
+        res.status(400).json({
+          jsonrpc: "2.0",
+          id: null,
+          error: { code: -32700, message: "Parse error: malformed JSON request body." }
+        });
+        return;
+      }
+      res.status(400).json({
+        error: "Invalid JSON",
+        detail: "Request body must be valid JSON."
+      });
+      return;
+    }
+    if (parseErr && (parseErr.type === "entity.too.large" || parseErr.status === 413)) {
+      res.status(413).json({
+        error: "Payload too large",
+        detail: "JSON request body must be 256 KB or smaller."
+      });
+      return;
+    }
+    next(err);
   });
   const manifestRaw = loadAgentManifestTemplate();
   app.get("/agent-manifest.json", (req, res) => {
@@ -4288,13 +4382,45 @@ function createApiApp() {
     "Compute rate limit reached. Please wait a moment."
   );
   const executeCalculation = async (rawInput) => {
+    if (Array.isArray(rawInput.molecule) || Array.isArray(rawInput.element) || Array.isArray(rawInput.name) || Array.isArray(rawInput.xyz) || Array.isArray(rawInput.charge) || Array.isArray(rawInput.spin) || Array.isArray(rawInput.method) || Array.isArray(rawInput.basis)) {
+      return {
+        ok: false,
+        status: 422,
+        error: {
+          error: "Duplicate parameter",
+          detail: "Each calculation parameter must be provided at most once."
+        }
+      };
+    }
     const readStr = (val) => typeof val === "string" ? val : "";
     const molecule = readStr(rawInput.molecule).trim();
     const element = readStr(rawInput.element).trim();
     const name = readStr(rawInput.name).trim();
     const xyz = typeof rawInput.xyz === "string" ? rawInput.xyz : void 0;
-    const charge = rawInput.charge !== void 0 && rawInput.charge !== null && rawInput.charge !== "" ? Number(rawInput.charge) : void 0;
-    const spin = rawInput.spin !== void 0 && rawInput.spin !== null && rawInput.spin !== "" ? Number(rawInput.spin) : void 0;
+    const parsedCharge = parseStrictIntParam(rawInput.charge);
+    if (!parsedCharge.ok) {
+      return {
+        ok: false,
+        status: 422,
+        error: {
+          error: "Invalid charge",
+          detail: "Charge must be an integer between -6 and +6."
+        }
+      };
+    }
+    const parsedSpin = parseStrictIntParam(rawInput.spin);
+    if (!parsedSpin.ok || parsedSpin.value !== void 0 && parsedSpin.value < 0) {
+      return {
+        ok: false,
+        status: 422,
+        error: {
+          error: "Invalid spin",
+          detail: "Spin (2S) must be a non-negative integer between 0 and 12."
+        }
+      };
+    }
+    const charge = parsedCharge.value;
+    const spin = parsedSpin.value;
     const method = (readStr(rawInput.method) || "B3LYP").toUpperCase().trim();
     const basis = (readStr(rawInput.basis) || "6-31g*").toLowerCase().trim();
     if (xyz && xyz.length > MAX_XYZ_LENGTH) {
@@ -4471,12 +4597,36 @@ function createApiApp() {
       for (const m of rawMolecules) {
         if (m && typeof m === "object" && !Array.isArray(m)) {
           const obj = m;
+          const objCharge = parseStrictIntParam(obj.charge);
+          const objSpin = parseStrictIntParam(obj.spin);
+          if (!objCharge.ok) {
+            res.status(422).json({
+              error: "Invalid charge in benchmark",
+              detail: "Charge must be an integer between -6 and +6."
+            });
+            return;
+          }
+          if (!objSpin.ok || objSpin.value !== void 0 && objSpin.value < 0) {
+            res.status(422).json({
+              error: "Invalid spin in benchmark",
+              detail: "Spin (2S) must be a non-negative integer between 0 and 12."
+            });
+            return;
+          }
+          const xyzStr = typeof obj.xyz === "string" ? obj.xyz : void 0;
+          if (xyzStr && xyzStr.length > MAX_XYZ_LENGTH) {
+            res.status(422).json({
+              error: "XYZ input too large",
+              detail: `XYZ geometry must be ${MAX_XYZ_LENGTH} characters or fewer.`
+            });
+            return;
+          }
           const reqObj = {
             molecule: typeof obj.molecule === "string" ? obj.molecule.trim() : void 0,
             name: typeof obj.name === "string" ? obj.name.trim() : void 0,
-            xyz: typeof obj.xyz === "string" ? obj.xyz : void 0,
-            charge: typeof obj.charge === "number" ? obj.charge : void 0,
-            spin: typeof obj.spin === "number" ? obj.spin : void 0
+            xyz: xyzStr,
+            charge: objCharge.value,
+            spin: objSpin.value
           };
           try {
             resolvedSpecs.push(resolveSystemSpec(reqObj));
@@ -4486,16 +4636,24 @@ function createApiApp() {
             if (!reqObj.xyz && reqObj.molecule) {
               const pub = await resolveMoleculeFromPubchem(reqObj.molecule);
               if (pub.ok) {
-                const pubReq = {
-                  molecule: reqObj.molecule,
-                  name: pub.name || reqObj.molecule,
-                  xyz: pub.xyz,
-                  charge: reqObj.charge ?? pub.charge,
-                  spin: reqObj.spin
-                };
-                resolvedSpecs.push(resolveSystemSpec(pubReq));
-                fallbackTargets.push(pubReq);
-                continue;
+                try {
+                  const pubReq = {
+                    molecule: reqObj.molecule,
+                    name: pub.name || reqObj.molecule,
+                    xyz: pub.xyz,
+                    charge: reqObj.charge ?? pub.charge,
+                    spin: reqObj.spin
+                  };
+                  resolvedSpecs.push(resolveSystemSpec(pubReq));
+                  fallbackTargets.push(pubReq);
+                  continue;
+                } catch (pubErr) {
+                  res.status(422).json({
+                    error: "Unsupported molecule or element in benchmark",
+                    detail: pubErr instanceof Error ? pubErr.message : String(pubErr)
+                  });
+                  return;
+                }
               }
             }
             res.status(422).json({
@@ -4660,7 +4818,8 @@ function createApiApp() {
   const mcpRateLimit = rateLimit(
     60,
     10 * 60 * 1e3,
-    "MCP rate limit reached. Please wait a moment."
+    "MCP rate limit reached. Please wait a moment.",
+    "/mcp"
   );
   const mcpPostHandler = async (req, res) => {
     const dispatch = await handleMcpJsonRpc(req.body, {
@@ -4719,6 +4878,8 @@ function createApiApp() {
   app.post("/mcp", mcpRateLimit, mcpPostHandler);
   app.get("/api/mcp", mcpGetHandler);
   app.get("/mcp", mcpGetHandler);
+  app.delete("/api/mcp", mcpGetHandler);
+  app.delete("/mcp", mcpGetHandler);
   app.get("/api/llm/v1/models", (_req, res) => {
     res.json({
       object: "list",
@@ -4832,6 +4993,12 @@ function createApiApp() {
       }
     }
   );
+  app.use("/api", (req, res) => {
+    res.status(404).json({
+      error: "Not Found",
+      detail: `Unknown API route: ${req.method} ${req.originalUrl}`
+    });
+  });
   return app;
 }
 

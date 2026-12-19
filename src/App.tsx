@@ -152,10 +152,19 @@ export default function App() {
   const workspaceRowRef = useRef<HTMLDivElement | null>(null);
   const middleSplitRef = useRef<HTMLDivElement | null>(null);
   const resizeCleanupRef = useRef<(() => void) | null>(null);
+  const calcAbortRef = useRef<AbortController | null>(null);
+  const calcSeqRef = useRef<number>(0);
+  const pubchemAbortRef = useRef<AbortController | null>(null);
+  const pubchemSeqRef = useRef<number>(0);
+  const benchAbortRef = useRef<AbortController | null>(null);
+  const benchSeqRef = useRef<number>(0);
 
   useEffect(() => {
     return () => {
       resizeCleanupRef.current?.();
+      calcAbortRef.current?.abort();
+      pubchemAbortRef.current?.abort();
+      benchAbortRef.current?.abort();
     };
   }, []);
 
@@ -235,6 +244,11 @@ export default function App() {
   const parsedSpin = spinMode === 'auto' ? undefined : Number(spinMode);
 
   const runCalculation = async (override?: Partial<CalculationRequest>) => {
+    calcAbortRef.current?.abort();
+    const controller = new AbortController();
+    calcAbortRef.current = controller;
+    const reqId = ++calcSeqRef.current;
+
     setCalcLoading(true);
     setCalcError(null);
 
@@ -249,13 +263,13 @@ export default function App() {
     const payload: CalculationRequest = {
       molecule: activeTarget,
       xyz:
-        override?.xyz !== undefined
+        override && 'xyz' in override
           ? override.xyz
           : systemMode === 'xyz'
           ? xyzText
           : undefined,
-      charge: override?.charge !== undefined ? override.charge : charge,
-      spin: override?.spin !== undefined ? override.spin : parsedSpin,
+      charge: override && 'charge' in override && override.charge !== undefined ? override.charge : charge,
+      spin: override && 'spin' in override ? override.spin : parsedSpin,
       method: override?.method ?? method,
       basis: override?.basis ?? basis,
     };
@@ -265,8 +279,10 @@ export default function App() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
+        signal: controller.signal,
       });
       const parsed = await readApiPayload(resp);
+      if (reqId !== calcSeqRef.current) return;
       if (!resp.ok || !parsed.data) {
         setCalcError(
           parsed.data?.detail ||
@@ -278,13 +294,22 @@ export default function App() {
       }
       setCalculation(parsed.data);
     } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') return;
+      if (reqId !== calcSeqRef.current) return;
       setCalcError(err instanceof Error ? err.message : String(err));
     } finally {
-      setCalcLoading(false);
+      if (reqId === calcSeqRef.current) {
+        setCalcLoading(false);
+      }
     }
   };
 
   const runFullBenchmark = async () => {
+    benchAbortRef.current?.abort();
+    const controller = new AbortController();
+    benchAbortRef.current = controller;
+    const reqId = ++benchSeqRef.current;
+
     setBenchLoading(true);
     setCalcError(null);
     try {
@@ -298,8 +323,10 @@ export default function App() {
             { type: 'B3LYP', basis: '6-31g*' },
           ],
         }),
+        signal: controller.signal,
       });
       const parsed = await readApiPayload(resp);
+      if (reqId !== benchSeqRef.current) return;
       if (!resp.ok || !parsed.data) {
         setCalcError(
           parsed.data?.detail ||
@@ -312,21 +339,33 @@ export default function App() {
       setBenchmark(parsed.data);
       setWorkspaceTab('benchmarks');
     } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') return;
+      if (reqId !== benchSeqRef.current) return;
       setCalcError(err instanceof Error ? err.message : String(err));
     } finally {
-      setBenchLoading(false);
+      if (reqId === benchSeqRef.current) {
+        setBenchLoading(false);
+      }
     }
   };
 
   const lookupPubchemGeometry = async () => {
     const q = pubchemQuery.trim();
     if (!q) return;
+    pubchemAbortRef.current?.abort();
+    const controller = new AbortController();
+    pubchemAbortRef.current = controller;
+    const reqId = ++pubchemSeqRef.current;
+
     setPubchemLoading(true);
     setPubchemNote(null);
     setCalcError(null);
     try {
-      const resp = await fetch(`/api/resolve-molecule?name=${encodeURIComponent(q)}`);
+      const resp = await fetch(`/api/resolve-molecule?name=${encodeURIComponent(q)}`, {
+        signal: controller.signal,
+      });
       const parsed = await readApiPayload(resp);
+      if (reqId !== pubchemSeqRef.current) return;
       if (!resp.ok || !parsed.data) {
         setCalcError(
           parsed.data?.detail || parsed.data?.error || parsed.textError || `HTTP ${resp.status}`
@@ -334,10 +373,11 @@ export default function App() {
         return;
       }
       const mol = parsed.data;
+      const nextCharge = typeof mol.charge === 'number' ? mol.charge : 0;
       setSystemMode('xyz');
       setXyzName(q);
       setXyzText(mol.xyz);
-      setCharge(typeof mol.charge === 'number' ? mol.charge : 0);
+      setCharge(nextCharge);
       setSpinMode('auto');
       setPubchemNote(
         `Loaded ${mol.formula}${mol.cid ? ` · PubChem CID ${mol.cid}` : ''} (${mol.atom_count} atoms)`
@@ -345,14 +385,19 @@ export default function App() {
       await runCalculation({
         molecule: q,
         xyz: mol.xyz,
-        charge: typeof mol.charge === 'number' ? mol.charge : 0,
+        charge: nextCharge,
+        spin: undefined,
         method,
         basis,
       });
     } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') return;
+      if (reqId !== pubchemSeqRef.current) return;
       setCalcError(err instanceof Error ? err.message : String(err));
     } finally {
-      setPubchemLoading(false);
+      if (reqId === pubchemSeqRef.current) {
+        setPubchemLoading(false);
+      }
     }
   };
 
