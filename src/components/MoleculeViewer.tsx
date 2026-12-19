@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
-import { Minus, Plus, RotateCcw, Tag } from 'lucide-react';
+import { Minus, Plus, RotateCcw, Tag, AlertTriangle, Shapes } from 'lucide-react';
 import { Magnetic } from './Magnetic';
+import { MoleculeSvgView } from './MoleculeSvgView';
 import { resolveSystemSpec } from '../quantum/constants';
 import { getElementBySymbol } from '../quantum/elements';
 import { useMotionEngine } from '../motion/SmoothScrollProvider';
@@ -41,9 +42,14 @@ export const MoleculeViewer: React.FC<MoleculeViewerProps> = ({
 }) => {
   const { reducedMotion } = useMotionEngine();
   const [renderMode, setRenderMode] = useState<MoleculeRenderMode>('ball-stick');
+  const [viewEngine, setViewEngine] = useState<'3d' | 'svg'>('3d');
   const [showLabels, setShowLabels] = useState<boolean>(true);
   const [hoveredAtom, setHoveredAtom] = useState<number | null>(null);
   const [webglUnavailable, setWebglUnavailable] = useState<boolean>(false);
+  const [webglLost, setWebglLost] = useState<boolean>(false);
+  const [svgZoom, setSvgZoom] = useState<number>(1);
+  const [svgResetCounter, setSvgResetCounter] = useState<number>(0);
+  const webglFailed = webglUnavailable || webglLost;
 
   const stageRef = useRef<HTMLDivElement | null>(null);
   const canvasMountRef = useRef<HTMLDivElement | null>(null);
@@ -171,6 +177,8 @@ export const MoleculeViewer: React.FC<MoleculeViewerProps> = ({
             el.dataset.orbitEl = String(pol);
           }
         },
+        onContextLost: () => setWebglLost(true),
+        onContextRestored: () => setWebglLost(false),
       }
     );
     controllerRef.current = controller;
@@ -221,14 +229,42 @@ export const MoleculeViewer: React.FC<MoleculeViewerProps> = ({
   }, [atoms, calculation?.molecule, dipoleMag, dipoleVec, frontierOrbitals, molecule, renderMode]);
 
   useEffect(() => {
-    if (visible) {
+    if (visible && viewEngine === '3d' && !webglFailed) {
       controllerRef.current?.requestRender();
     }
-  }, [showLabels, atomBadges, visible]);
+  }, [showLabels, atomBadges, visible, viewEngine, webglFailed]);
+
+  const handleResetView = () => {
+    if (viewEngine === 'svg') {
+      setSvgZoom(1);
+      setSvgResetCounter((c) => c + 1);
+    } else {
+      controllerRef.current?.resetView();
+    }
+  };
+
+  const handleZoomOut = () => {
+    if (viewEngine === 'svg') {
+      setSvgZoom((z) => Math.max(0.45, Number((z * 0.82).toFixed(3))));
+    } else {
+      controllerRef.current?.zoomBy(1.22);
+    }
+  };
+
+  const handleZoomIn = () => {
+    if (viewEngine === 'svg') {
+      setSvgZoom((z) => Math.min(2.8, Number((z * 1.22).toFixed(3))));
+    } else {
+      controllerRef.current?.zoomBy(0.82);
+    }
+  };
 
   const activeHoverAtom = hoveredAtom !== null ? atoms[hoveredAtom] : null;
   const activeHoverCharge =
     hoveredAtom !== null ? (calculation?.mulliken_charges[hoveredAtom]?.charge ?? null) : null;
+  const moleculeKey = `${molecule}|${atoms
+    .map((a) => `${a.element}:${a.coordsAng[0].toFixed(3)},${a.coordsAng[1].toFixed(3)},${a.coordsAng[2].toFixed(3)}`)
+    .join(';')}`;
 
   return (
     <div className={fillHeight ? 'flex-1 min-h-0 flex flex-col gap-2' : 'flex flex-col gap-2.5'}>
@@ -236,26 +272,66 @@ export const MoleculeViewer: React.FC<MoleculeViewerProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2 min-w-0">
           <h3 className="text-xs font-semibold uppercase tracking-wide text-[#0f172a] dark:text-[#ffffff]">
-            3D Molecular Viewport
+            {viewEngine === 'svg' ? 'SVG Molecular Diagram' : '3D Molecular Viewport'}
           </h3>
           <span className="text-[11px] font-mono text-[#616670] dark:text-[#858585] truncate">
             {displayName} ({displayFormula}) · PG {displayPointGroup}
           </span>
         </div>
-        <Magnetic strength={0.16} maxOffset={4}>
-          <button
-            type="button"
-            onClick={() => controllerRef.current?.resetView()}
-            aria-label="Reset molecule orientation"
-            className="qb-interactive rainbow-glass-track inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-mono rounded-md whitespace-nowrap shrink-0 cursor-pointer"
+        <div className="flex items-center gap-1.5 shrink-0">
+          <div
+            role="group"
+            aria-label="Viewer rendering engine"
+            className="relative inline-flex items-center rounded-md rainbow-glass-track p-0.5 text-[10.5px] font-mono"
           >
-            <RotateCcw className="w-3 h-3 text-[#4285F4]" aria-hidden="true" />
-            Reset
-          </button>
-        </Magnetic>
+            {(
+              [
+                { id: '3d', label: '3D' },
+                { id: 'svg', label: 'SVG' },
+              ] as const
+            ).map((opt) => {
+              const active = viewEngine === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setViewEngine(opt.id)}
+                  aria-pressed={active}
+                  title={opt.id === 'svg' ? 'Switch to 2D/projected SVG vector diagram mode' : 'Switch to interactive WebGL 3D mode'}
+                  className={`relative px-2 py-0.5 rounded-[5px] transition-colors z-10 whitespace-nowrap cursor-pointer ${
+                    active
+                      ? 'text-[#0f172a] dark:text-[#ffffff] font-semibold'
+                      : 'text-[#5c6370] dark:text-[#8b93a6] hover:text-[#0f172a] dark:hover:text-[#ffffff]'
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="viewer-engine-pill"
+                      transition={{ type: 'spring', stiffness: 440, damping: 34 }}
+                      className="absolute inset-0 rounded-[5px] rainbow-glass-pill -z-10"
+                    />
+                  )}
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <Magnetic strength={0.16} maxOffset={4}>
+            <button
+              type="button"
+              onClick={handleResetView}
+              aria-label="Reset molecule orientation"
+              className="qb-interactive rainbow-glass-track inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-mono rounded-md whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <RotateCcw className="w-3 h-3 text-[#4285F4]" aria-hidden="true" />
+              Reset
+            </button>
+          </Magnetic>
+        </div>
       </div>
 
-      {/* Non-Blurred Crisp WebGL Stage inside Prismatic Frame */}
+      {/* Non-Blurred Crisp WebGL / SVG Stage inside Prismatic Frame */}
       <div
         className={`prism-stage-frame bg-white/45 dark:bg-[#111420]/65 overflow-hidden ${
           fillHeight ? 'flex-1 min-h-[150px] flex flex-col' : ''
@@ -266,75 +342,129 @@ export const MoleculeViewer: React.FC<MoleculeViewerProps> = ({
           data-molecule-parallax
           data-testid="molecule-viewport"
           data-render-mode={renderMode}
+          data-view-engine={viewEngine}
           role="img"
-          aria-label={`Interactive 3D molecular model of ${displayName}`}
+          aria-label={`Interactive ${viewEngine === 'svg' ? 'SVG vector' : '3D'} molecular model of ${displayName}`}
           className={`relative w-full cursor-grab active:cursor-grabbing select-none touch-none overflow-hidden ${
             fillHeight ? 'h-60 lg:h-full lg:flex-1 min-h-[150px]' : 'h-60 2xl:h-72'
           }`}
         >
-          {webglUnavailable ? (
-            <div className="w-full h-full flex items-center justify-center px-6 text-center text-xs font-mono text-[#616670] dark:text-[#858585]">
-              WebGL 3D rendering is unavailable in this browser. Enable hardware or software WebGL acceleration to inspect {displayName} in 3D.
-            </div>
-          ) : (
-            <>
-              <div ref={canvasMountRef} className="absolute inset-0 w-full h-full" />
-              <div className="absolute inset-0 pointer-events-none overflow-hidden" aria-hidden="true">
-                {atomBadges.map((badge, idx) => (
-                  <div
-                    key={`${badge.symbol}-${idx}`}
-                    ref={(el) => {
-                      atomLabelRefs.current[idx] = el;
-                    }}
-                    className="absolute top-0 left-0 flex flex-col items-center leading-none opacity-0 will-change-transform"
-                  >
-                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[3px] border border-[#cecece] dark:border-[#3c3c3c] bg-white/95 dark:bg-[#1e1e1e]/95 text-[10px] font-mono leading-none text-[#1f2328] dark:text-[#cccccc] whitespace-nowrap">
-                      <span
-                        style={{ backgroundColor: badge.cpk }}
-                        className="w-1.5 h-1.5 rounded-[2px] border border-black/20 shrink-0"
-                      />
-                      <span className="font-semibold">{badge.symbol}</span>
-                      {badge.charge !== null && renderMode === 'ball-stick' && (
-                        <span className="text-[9px] tabular-nums text-[#616670] dark:text-[#858585]">
-                          {badge.charge >= 0 ? '+' : ''}
-                          {badge.charge.toFixed(2)}
-                        </span>
-                      )}
-                    </span>
-                  </div>
-                ))}
-                {showDipoleLabel && (
-                  <div
-                    ref={dipoleLabelRef}
-                    className="absolute top-0 left-0 px-1.5 py-0.5 rounded-[3px] border border-[#005fb8]/40 dark:border-[#0078d4]/60 bg-white/95 dark:bg-[#1e1e1e]/95 text-[10px] font-mono font-semibold tabular-nums text-[#005fb8] dark:text-[#4fc1ff] whitespace-nowrap opacity-0 will-change-transform"
-                  >
-                    mu = {dipoleMag.toFixed(3)} D
-                  </div>
-                )}
-                {(renderMode === 'homo' || renderMode === 'lumo') && (
-                  <div className="absolute top-2.5 left-2.5 inline-flex items-center gap-2.5 px-2.5 py-1 rounded-[4px] border border-[#cecece] dark:border-[#3c3c3c] bg-white/95 dark:bg-[#181818]/95 text-[10px] font-mono text-[#1f2328] dark:text-[#cccccc]">
-                    <span className="inline-flex items-center gap-1">
-                      <span className="w-2 h-2 rounded-[2px] bg-[#2563eb] dark:bg-[#38bdf8]" />
-                      +
-                    </span>
-                    <span className="inline-flex items-center gap-1">
-                      <span className="w-2 h-2 rounded-[2px] bg-[#e11d48] dark:bg-[#fb7185]" />
-                      -
-                    </span>
-                    {activeOrbital ? (
-                      <span className="tabular-nums text-[#616670] dark:text-[#9cdcfe]">
-                        {activeOrbital.label} #{activeOrbital.index + 1} ·{' '}
-                        {activeOrbital.energy_ev.toFixed(2)} eV (occ {activeOrbital.occupation})
-                      </span>
-                    ) : (
-                      <span className="text-[#616670] dark:text-[#858585]">
-                        Run calculation to compute {renderMode.toUpperCase()} lobes
+          {/* Keep WebGL mount node attached so 3D <-> SVG switching preserves the GPU context */}
+          <div
+            ref={canvasMountRef}
+            className={viewEngine === '3d' && !webglFailed ? 'absolute inset-0 w-full h-full' : 'hidden'}
+          />
+
+          {/* Projected HTML overlays strictly for WebGL 3D mode */}
+          {viewEngine === '3d' && !webglFailed && (
+            <div className="absolute inset-0 pointer-events-none overflow-hidden" aria-hidden="true">
+              {atomBadges.map((badge, idx) => (
+                <div
+                  key={`${badge.symbol}-${idx}`}
+                  ref={(el) => {
+                    atomLabelRefs.current[idx] = el;
+                  }}
+                  className="absolute top-0 left-0 flex flex-col items-center leading-none opacity-0 will-change-transform"
+                >
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[3px] border border-[#cecece] dark:border-[#3c3c3c] bg-white/95 dark:bg-[#1e1e1e]/95 text-[10px] font-mono leading-none text-[#1f2328] dark:text-[#cccccc] whitespace-nowrap">
+                    <span
+                      style={{ backgroundColor: badge.cpk }}
+                      className="w-1.5 h-1.5 rounded-[2px] border border-black/20 shrink-0"
+                    />
+                    <span className="font-semibold">{badge.symbol}</span>
+                    {badge.charge !== null && renderMode === 'ball-stick' && (
+                      <span className="text-[9px] tabular-nums text-[#616670] dark:text-[#858585]">
+                        {badge.charge >= 0 ? '+' : ''}
+                        {badge.charge.toFixed(2)}
                       </span>
                     )}
-                  </div>
-                )}
+                  </span>
+                </div>
+              ))}
+              {showDipoleLabel && (
+                <div
+                  ref={dipoleLabelRef}
+                  className="absolute top-0 left-0 px-1.5 py-0.5 rounded-[3px] border border-[#005fb8]/40 dark:border-[#0078d4]/60 bg-white/95 dark:bg-[#1e1e1e]/95 text-[10px] font-mono font-semibold tabular-nums text-[#005fb8] dark:text-[#4fc1ff] whitespace-nowrap opacity-0 will-change-transform"
+                >
+                  mu = {dipoleMag.toFixed(3)} D
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Friendly WebGL failure notice suggesting SVG Diagram Mode */}
+          {viewEngine === '3d' && webglFailed && (
+            <div
+              data-testid="webgl-fallback-notice"
+              className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center bg-[#f6f8fd] dark:bg-[#131622]"
+            >
+              <div className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-amber-500/12 border border-amber-500/30 text-amber-600 dark:text-amber-400">
+                <AlertTriangle className="w-4 h-4" aria-hidden="true" />
               </div>
-            </>
+              <div className="max-w-sm space-y-1">
+                <p className="text-xs font-semibold text-[#0f172a] dark:text-[#f8fafc]">
+                  {webglLost ? 'WebGL 3D context was lost' : 'WebGL / OpenGL 3D rendering is unavailable'}
+                </p>
+                <p className="text-[11px] leading-relaxed text-[#5c6370] dark:text-[#98a2b3]">
+                  Your browser or GPU driver could not initialize 3D rendering for {displayName}. Switch to{' '}
+                  <span className="font-medium text-[#0f172a] dark:text-[#e2e8f0]">SVG Diagram Mode</span>{' '}
+                  to inspect rotatable bonds, dipole vectors, and HOMO/LUMO orbitals without WebGL.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setViewEngine('svg')}
+                className="qb-interactive rainbow-cta-btn inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium cursor-pointer"
+              >
+                <Shapes className="w-3.5 h-3.5" aria-hidden="true" />
+                Switch to SVG Mode
+              </button>
+            </div>
+          )}
+
+          {/* Interactive Pure Vector SVG Diagram Mode */}
+          {viewEngine === 'svg' && (
+            <div className="absolute inset-0">
+              <MoleculeSvgView
+                moleculeId={calculation?.molecule || molecule}
+                moleculeKey={moleculeKey}
+                atoms={atoms}
+                mode={renderMode}
+                dipoleVector={dipoleVec}
+                dipoleMagnitude={dipoleMag}
+                frontierOrbital={activeOrbital}
+                mullikenCharges={atomBadges.map((b) => (b.charge !== null ? { charge: b.charge } : null))}
+                showLabels={showLabels}
+                zoom={svgZoom}
+                resetCounter={svgResetCounter}
+                displayName={displayName}
+                onHoverAtom={(idx) => setHoveredAtom(idx)}
+              />
+            </div>
+          )}
+
+          {/* Shared HOMO / LUMO Phase Legend (for both WebGL 3D and SVG modes) */}
+          {(renderMode === 'homo' || renderMode === 'lumo') && (viewEngine === 'svg' || !webglFailed) && (
+            <div className="absolute top-2.5 left-2.5 pointer-events-none inline-flex items-center gap-2.5 px-2.5 py-1 rounded-[4px] border border-[#cecece] dark:border-[#3c3c3c] bg-white/95 dark:bg-[#181818]/95 text-[10px] font-mono text-[#1f2328] dark:text-[#cccccc]">
+              <span className="inline-flex items-center gap-1">
+                <span className="w-2 h-2 rounded-[2px] bg-[#2563eb] dark:bg-[#38bdf8]" />
+                +
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="w-2 h-2 rounded-[2px] bg-[#e11d48] dark:bg-[#fb7185]" />
+                -
+              </span>
+              {activeOrbital ? (
+                <span className="tabular-nums text-[#616670] dark:text-[#9cdcfe]">
+                  {activeOrbital.label} #{activeOrbital.index + 1} ·{' '}
+                  {activeOrbital.energy_ev.toFixed(2)} eV (occ {activeOrbital.occupation})
+                </span>
+              ) : (
+                <span className="text-[#616670] dark:text-[#858585]">
+                  Run calculation to compute {renderMode.toUpperCase()} lobes
+                </span>
+              )}
+            </div>
           )}
         </div>
       </div>
@@ -401,8 +531,8 @@ export const MoleculeViewer: React.FC<MoleculeViewerProps> = ({
           <div className="inline-flex items-center rounded-[4px] border border-[#cecece] dark:border-[#3c3c3c] bg-[#f8f8f8] dark:bg-[#252526]">
             <button
               type="button"
-              onClick={() => controllerRef.current?.zoomBy(1.22)}
-              aria-label="Zoom out 3D molecule"
+              onClick={handleZoomOut}
+              aria-label="Zoom out molecule"
               className="p-1.5 text-[#616670] dark:text-[#cccccc] hover:bg-[#e8e8e8] dark:hover:bg-[#2a2d2e] transition-colors cursor-pointer"
             >
               <Minus className="w-3 h-3" aria-hidden="true" />
@@ -410,8 +540,8 @@ export const MoleculeViewer: React.FC<MoleculeViewerProps> = ({
             <span className="h-4 w-px bg-[#cecece] dark:bg-[#3c3c3c]" aria-hidden="true" />
             <button
               type="button"
-              onClick={() => controllerRef.current?.zoomBy(0.82)}
-              aria-label="Zoom in 3D molecule"
+              onClick={handleZoomIn}
+              aria-label="Zoom in molecule"
               className="p-1.5 text-[#616670] dark:text-[#cccccc] hover:bg-[#e8e8e8] dark:hover:bg-[#2a2d2e] transition-colors cursor-pointer"
             >
               <Plus className="w-3 h-3" aria-hidden="true" />
@@ -432,7 +562,8 @@ export const MoleculeViewer: React.FC<MoleculeViewerProps> = ({
         ) : (
           <span>
             {atoms.length} {atoms.length === 1 ? 'atom' : 'atoms'} · {geometrySummary.bonds.length}{' '}
-            {geometrySummary.bonds.length === 1 ? 'bond' : 'bonds'} · WebGL 3D
+            {geometrySummary.bonds.length === 1 ? 'bond' : 'bonds'} ·{' '}
+            {viewEngine === 'svg' ? 'SVG Vector' : 'WebGL 3D'}
           </span>
         )}
         <span>

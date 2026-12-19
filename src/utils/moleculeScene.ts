@@ -46,6 +46,8 @@ export interface MoleculeSceneCallbacks {
   onHoverAtom: (index: number | null) => void;
   onProjectLabels: (positions: ProjectedLabelPositions) => void;
   onCameraAngles?: (azimuthDeg: number, polarDeg: number) => void;
+  onContextLost?: () => void;
+  onContextRestored?: () => void;
 }
 
 // Reusable scratch math objects kept outside the render loop to eliminate GC churn.
@@ -439,9 +441,11 @@ export class MoleculeSceneController {
     this.onContextLostBound = (event: Event) => {
       event.preventDefault();
       this.contextLost = true;
+      this.callbacks.onContextLost?.();
     };
     this.onContextRestoredBound = () => {
       this.contextLost = false;
+      this.callbacks.onContextRestored?.();
       this.requestRender();
     };
 
