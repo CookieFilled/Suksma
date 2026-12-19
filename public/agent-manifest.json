@@ -25,18 +25,26 @@
     "mock": false,
     "byok_router": "https://generativelanguage.googleapis.com/v1beta/openai"
   },
-  "allowed_peers": [],
+  "allowed_peers": [
+    "https://citeguard-desk.netlify.app"
+  ],
   "peer_policy": {
     "mode": "closed",
     "deny_origins": [],
-    "note": "Local agents and page-local deterministic compute actions; read-only capabilities shared via bridge."
+    "note": "Closed peer allowlist: delegates scholarly DOI/retraction verification to CiteGuard Desk after visitor consent; local agents run deterministic compute actions."
   },
   "agent_mcp": {
     "protocol": "nsdeploy-agent-mcp/v1",
     "network": "quantum_chem",
     "front_man": "quantum_coordinator",
-    "available": false,
-    "reason": "This is a static-compatible agentic bundle with same-origin deterministic compute endpoints."
+    "available": true,
+    "transport": "streamable-http",
+    "url": "https://suksma-alpha.vercel.app/api/mcp",
+    "tools": [
+      "get_quantum_capabilities",
+      "resolve_molecule_geometry",
+      "verify_molecule_properties"
+    ]
   },
   "theme": {
     "primary": "#0284c7"
@@ -66,7 +74,7 @@
     "browser_mock": false,
     "direct_byok": true,
     "direct_mcp_requires_cors": true,
-    "public_mcp_facade": false
+    "public_mcp_facade": true
   },
   "actions": {
     "version": 1,

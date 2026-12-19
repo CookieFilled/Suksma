@@ -1,0 +1,301 @@
+/**
+ * Pure, stateless MCP Streamable HTTP (JSON-RPC 2.0) protocol handler.
+ * Exposes read-only deterministic quantum chemistry tools over POST /api/mcp (and /mcp)
+ * with zero extra runtime dependencies.
+ */
+
+export const MCP_PROTOCOL_VERSION = '2025-06-18';
+export const SUPPORTED_MCP_VERSIONS = new Set(['2025-06-18', '2025-03-26', '2024-11-05']);
+
+export const MCP_METHODS = ['HF', 'B3LYP', 'PBE', 'PBE0'] as const;
+export const MCP_BASES = ['sto-3g', '3-21g', '6-31g*', 'def2-svp', 'def2-tzvp', 'cc-pvdz'] as const;
+
+export interface McpToolDefinition {
+  name: string;
+  description: string;
+  inputSchema: Record<string, unknown>;
+}
+
+export interface McpToolDependencies {
+  getCapabilities: () => Promise<Record<string, unknown>>;
+  resolveMoleculeGeometry: (
+    name: string
+  ) => Promise<{ ok: boolean; status?: number; [key: string]: unknown }>;
+  verifyMoleculeProperties: (
+    args: Record<string, unknown>
+  ) => Promise<{ ok: boolean; status?: number; data?: unknown; error?: Record<string, unknown> }>;
+}
+
+export interface McpDispatchResult {
+  httpStatus: number;
+  body: Record<string, unknown> | null;
+}
+
+export const MCP_TOOLS: McpToolDefinition[] = [
+  {
+    name: 'get_quantum_capabilities',
+    description:
+      'Read-only discovery of सूक्ष्म · Sūkṣma deterministic quantum chemistry capabilities, active solver engine (PySCF vs builtin-ts), supported molecules, methods, basis sets, and validation contract.',
+    inputSchema: {
+      type: 'object',
+      properties: {},
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'resolve_molecule_geometry',
+    description:
+      'Read-only lookup of verified 3D Cartesian XYZ coordinates (Angstroms), molecular formula, formal charge, and PubChem CID for any named compound (e.g. glycine, aspirin, caffeine) up to 25 atoms.',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['name'],
+      properties: {
+        name: {
+          type: 'string',
+          description: 'Compound name or PubChem CID (e.g. "glycine", "caffeine", "aspirin").',
+        },
+      },
+    },
+  },
+  {
+    name: 'verify_molecule_properties',
+    description:
+      'Deterministic read-only quantum chemistry oracle. Computes verified SCF/DFT total energy (Hartree), HOMO/LUMO gap (eV), dipole moment (Debye), Mulliken charges, and validation checks for any preset molecule, periodic element (H..Og), PubChem compound name (<=25 atoms, auto-resolved), or custom XYZ geometry.',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['molecule'],
+      properties: {
+        molecule: {
+          type: 'string',
+          description:
+            'Preset molecule id (water, methane, ethylene, formaldehyde, benzene, ammonia, co2), periodic element symbol/name (H..Og), or named PubChem 3D compound (e.g. glycine, caffeine).',
+        },
+        xyz: {
+          type: 'string',
+          description: 'Optional Cartesian XYZ lines ("Symbol x y z" in Angstroms, up to 25 atoms).',
+        },
+        charge: {
+          type: 'integer',
+          minimum: -6,
+          maximum: 6,
+          description: 'Optional net integer charge (-6 to +6, default 0).',
+        },
+        spin: {
+          type: 'integer',
+          minimum: 0,
+          maximum: 12,
+          description: 'Optional spin 2S (unpaired electrons; multiplicity = 2S + 1).',
+        },
+        method: {
+          type: 'string',
+          enum: [...MCP_METHODS],
+          description: 'Electronic structure method (default HF; PySCF supports HF, B3LYP, PBE, PBE0).',
+        },
+        basis: {
+          type: 'string',
+          enum: [...MCP_BASES],
+          description: 'Gaussian basis set (default sto-3g; use def2-svp/def2-tzvp for Z=37..86 ECPs on PySCF).',
+        },
+      },
+    },
+  },
+];
+
+function jsonRpcError(
+  id: string | number | null,
+  code: number,
+  message: string
+): McpDispatchResult {
+  return {
+    httpStatus: 200,
+    body: {
+      jsonrpc: '2.0',
+      id,
+      error: { code, message },
+    },
+  };
+}
+
+function toolTextResult(
+  id: string | number | null,
+  payload: unknown,
+  isError = false
+): McpDispatchResult {
+  return {
+    httpStatus: 200,
+    body: {
+      jsonrpc: '2.0',
+      id,
+      result: {
+        content: [
+          {
+            type: 'text',
+            text: JSON.stringify(payload, null, 2),
+          },
+        ],
+        structuredContent:
+          payload && typeof payload === 'object' && !Array.isArray(payload)
+            ? payload
+            : { value: payload },
+        isError,
+      },
+    },
+  };
+}
+
+function isValidId(id: unknown): id is string | number | null {
+  return id === null || typeof id === 'string' || (typeof id === 'number' && Number.isFinite(id));
+}
+
+export async function handleMcpJsonRpc(
+  rawBody: unknown,
+  deps: McpToolDependencies
+): Promise<McpDispatchResult> {
+  if (!rawBody || typeof rawBody !== 'object' || Array.isArray(rawBody)) {
+    return jsonRpcError(null, -32600, 'Invalid Request: expected a JSON-RPC 2.0 object.');
+  }
+
+  const msg = rawBody as Record<string, unknown>;
+  if (msg.jsonrpc !== '2.0' || typeof msg.method !== 'string') {
+    return jsonRpcError(isValidId(msg.id) ? msg.id : null, -32600, 'Invalid Request.');
+  }
+
+  const isNotification = !Object.prototype.hasOwnProperty.call(msg, 'id');
+  const id = isNotification ? null : isValidId(msg.id) ? msg.id : null;
+  if (!isNotification && !isValidId(msg.id)) {
+    return jsonRpcError(null, -32600, 'Invalid Request: invalid id.');
+  }
+
+  // Handle MCP notifications (e.g. notifications/initialized) with HTTP 202.
+  if (isNotification || msg.method.startsWith('notifications/')) {
+    return { httpStatus: 202, body: null };
+  }
+
+  const params =
+    msg.params && typeof msg.params === 'object' && !Array.isArray(msg.params)
+      ? (msg.params as Record<string, unknown>)
+      : {};
+
+  switch (msg.method) {
+    case 'initialize': {
+      const requested =
+        typeof params.protocolVersion === 'string' ? params.protocolVersion : '';
+      const protocolVersion = SUPPORTED_MCP_VERSIONS.has(requested)
+        ? requested
+        : MCP_PROTOCOL_VERSION;
+      return {
+        httpStatus: 200,
+        body: {
+          jsonrpc: '2.0',
+          id,
+          result: {
+            protocolVersion,
+            capabilities: {
+              tools: { listChanged: false },
+            },
+            serverInfo: {
+              name: 'suksma-quantum-chem',
+              version: '0.3.0',
+            },
+            instructions:
+              'Read-only deterministic quantum chemistry MCP server for सूक्ष्म · Sūkṣma. Supports HF, B3LYP, PBE, and PBE0 across all 118 elements (H..Og), curated molecules, PubChem 3D lookups (<=25 atoms), and custom XYZ geometries.',
+          },
+        },
+      };
+    }
+
+    case 'ping':
+      return {
+        httpStatus: 200,
+        body: { jsonrpc: '2.0', id, result: {} },
+      };
+
+    case 'tools/list':
+      return {
+        httpStatus: 200,
+        body: {
+          jsonrpc: '2.0',
+          id,
+          result: { tools: MCP_TOOLS },
+        },
+      };
+
+    case 'tools/call': {
+      const name = typeof params.name === 'string' ? params.name.trim() : '';
+      const args =
+        params.arguments && typeof params.arguments === 'object' && !Array.isArray(params.arguments)
+          ? (params.arguments as Record<string, unknown>)
+          : {};
+
+      if (!name) {
+        return jsonRpcError(id, -32602, 'Invalid params: tool "name" is required.');
+      }
+
+      if (name === 'get_quantum_capabilities') {
+        try {
+          const caps = await deps.getCapabilities();
+          return toolTextResult(id, caps, false);
+        } catch (err) {
+          return toolTextResult(
+            id,
+            { error: 'Capabilities lookup failed', detail: err instanceof Error ? err.message : String(err) },
+            true
+          );
+        }
+      }
+
+      if (name === 'resolve_molecule_geometry') {
+        const query = typeof args.name === 'string' ? args.name.trim() : '';
+        if (!query) {
+          return jsonRpcError(id, -32602, 'Invalid params: "name" must be a non-empty string.');
+        }
+        try {
+          const resolved = await deps.resolveMoleculeGeometry(query);
+          return toolTextResult(id, resolved, !resolved.ok);
+        } catch (err) {
+          return toolTextResult(
+            id,
+            { error: 'PubChem lookup failed', detail: err instanceof Error ? err.message : String(err) },
+            true
+          );
+        }
+      }
+
+      if (name === 'verify_molecule_properties') {
+        const molecule = typeof args.molecule === 'string' ? args.molecule.trim() : '';
+        const xyz = typeof args.xyz === 'string' ? args.xyz.trim() : '';
+        if (!molecule && !xyz) {
+          return jsonRpcError(
+            id,
+            -32602,
+            'Invalid params: provide "molecule" (preset, element, or compound name) or "xyz".'
+          );
+        }
+        try {
+          const outcome = await deps.verifyMoleculeProperties({
+            ...args,
+            method: typeof args.method === 'string' ? args.method : 'HF',
+            basis: typeof args.basis === 'string' ? args.basis : 'sto-3g',
+          });
+          if (!outcome.ok) {
+            return toolTextResult(id, outcome.error ?? { error: 'Calculation failed' }, true);
+          }
+          return toolTextResult(id, outcome.data, false);
+        } catch (err) {
+          return toolTextResult(
+            id,
+            { error: 'Calculation failed', detail: err instanceof Error ? err.message : String(err) },
+            true
+          );
+        }
+      }
+
+      return jsonRpcError(id, -32602, `Unknown tool: "${name}".`);
+    }
+
+    default:
+      return jsonRpcError(id, -32601, `Method not found: "${msg.method}".`);
+  }
+}

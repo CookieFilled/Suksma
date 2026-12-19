@@ -2,6 +2,12 @@
   "protocol": "nsdeploy-agent-mcp/v1",
   "network": "quantum_chem",
   "front_man": "quantum_coordinator",
-  "available": false,
-  "reason": "This is a static-compatible agentic bundle with same-origin deterministic compute endpoints."
+  "available": true,
+  "transport": "streamable-http",
+  "url": "https://suksma-alpha.vercel.app/api/mcp",
+  "tools": [
+    "get_quantum_capabilities",
+    "resolve_molecule_geometry",
+    "verify_molecule_properties"
+  ]
 }

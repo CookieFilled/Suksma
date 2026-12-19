@@ -3237,6 +3237,233 @@ function tagBuiltinFallback(result) {
   };
 }
 
+// src/server/mcpProtocol.ts
+var MCP_PROTOCOL_VERSION = "2025-06-18";
+var SUPPORTED_MCP_VERSIONS = /* @__PURE__ */ new Set(["2025-06-18", "2025-03-26", "2024-11-05"]);
+var MCP_METHODS = ["HF", "B3LYP", "PBE", "PBE0"];
+var MCP_BASES = ["sto-3g", "3-21g", "6-31g*", "def2-svp", "def2-tzvp", "cc-pvdz"];
+var MCP_TOOLS = [
+  {
+    name: "get_quantum_capabilities",
+    description: "Read-only discovery of \u0938\u0942\u0915\u094D\u0937\u094D\u092E \xB7 S\u016Bk\u1E63ma deterministic quantum chemistry capabilities, active solver engine (PySCF vs builtin-ts), supported molecules, methods, basis sets, and validation contract.",
+    inputSchema: {
+      type: "object",
+      properties: {},
+      additionalProperties: false
+    }
+  },
+  {
+    name: "resolve_molecule_geometry",
+    description: "Read-only lookup of verified 3D Cartesian XYZ coordinates (Angstroms), molecular formula, formal charge, and PubChem CID for any named compound (e.g. glycine, aspirin, caffeine) up to 25 atoms.",
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["name"],
+      properties: {
+        name: {
+          type: "string",
+          description: 'Compound name or PubChem CID (e.g. "glycine", "caffeine", "aspirin").'
+        }
+      }
+    }
+  },
+  {
+    name: "verify_molecule_properties",
+    description: "Deterministic read-only quantum chemistry oracle. Computes verified SCF/DFT total energy (Hartree), HOMO/LUMO gap (eV), dipole moment (Debye), Mulliken charges, and validation checks for any preset molecule, periodic element (H..Og), PubChem compound name (<=25 atoms, auto-resolved), or custom XYZ geometry.",
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["molecule"],
+      properties: {
+        molecule: {
+          type: "string",
+          description: "Preset molecule id (water, methane, ethylene, formaldehyde, benzene, ammonia, co2), periodic element symbol/name (H..Og), or named PubChem 3D compound (e.g. glycine, caffeine)."
+        },
+        xyz: {
+          type: "string",
+          description: 'Optional Cartesian XYZ lines ("Symbol x y z" in Angstroms, up to 25 atoms).'
+        },
+        charge: {
+          type: "integer",
+          minimum: -6,
+          maximum: 6,
+          description: "Optional net integer charge (-6 to +6, default 0)."
+        },
+        spin: {
+          type: "integer",
+          minimum: 0,
+          maximum: 12,
+          description: "Optional spin 2S (unpaired electrons; multiplicity = 2S + 1)."
+        },
+        method: {
+          type: "string",
+          enum: [...MCP_METHODS],
+          description: "Electronic structure method (default HF; PySCF supports HF, B3LYP, PBE, PBE0)."
+        },
+        basis: {
+          type: "string",
+          enum: [...MCP_BASES],
+          description: "Gaussian basis set (default sto-3g; use def2-svp/def2-tzvp for Z=37..86 ECPs on PySCF)."
+        }
+      }
+    }
+  }
+];
+function jsonRpcError(id, code, message) {
+  return {
+    httpStatus: 200,
+    body: {
+      jsonrpc: "2.0",
+      id,
+      error: { code, message }
+    }
+  };
+}
+function toolTextResult(id, payload, isError = false) {
+  return {
+    httpStatus: 200,
+    body: {
+      jsonrpc: "2.0",
+      id,
+      result: {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify(payload, null, 2)
+          }
+        ],
+        structuredContent: payload && typeof payload === "object" && !Array.isArray(payload) ? payload : { value: payload },
+        isError
+      }
+    }
+  };
+}
+function isValidId(id) {
+  return id === null || typeof id === "string" || typeof id === "number" && Number.isFinite(id);
+}
+async function handleMcpJsonRpc(rawBody, deps) {
+  if (!rawBody || typeof rawBody !== "object" || Array.isArray(rawBody)) {
+    return jsonRpcError(null, -32600, "Invalid Request: expected a JSON-RPC 2.0 object.");
+  }
+  const msg = rawBody;
+  if (msg.jsonrpc !== "2.0" || typeof msg.method !== "string") {
+    return jsonRpcError(isValidId(msg.id) ? msg.id : null, -32600, "Invalid Request.");
+  }
+  const isNotification = !Object.prototype.hasOwnProperty.call(msg, "id");
+  const id = isNotification ? null : isValidId(msg.id) ? msg.id : null;
+  if (!isNotification && !isValidId(msg.id)) {
+    return jsonRpcError(null, -32600, "Invalid Request: invalid id.");
+  }
+  if (isNotification || msg.method.startsWith("notifications/")) {
+    return { httpStatus: 202, body: null };
+  }
+  const params = msg.params && typeof msg.params === "object" && !Array.isArray(msg.params) ? msg.params : {};
+  switch (msg.method) {
+    case "initialize": {
+      const requested = typeof params.protocolVersion === "string" ? params.protocolVersion : "";
+      const protocolVersion = SUPPORTED_MCP_VERSIONS.has(requested) ? requested : MCP_PROTOCOL_VERSION;
+      return {
+        httpStatus: 200,
+        body: {
+          jsonrpc: "2.0",
+          id,
+          result: {
+            protocolVersion,
+            capabilities: {
+              tools: { listChanged: false }
+            },
+            serverInfo: {
+              name: "suksma-quantum-chem",
+              version: "0.3.0"
+            },
+            instructions: "Read-only deterministic quantum chemistry MCP server for \u0938\u0942\u0915\u094D\u0937\u094D\u092E \xB7 S\u016Bk\u1E63ma. Supports HF, B3LYP, PBE, and PBE0 across all 118 elements (H..Og), curated molecules, PubChem 3D lookups (<=25 atoms), and custom XYZ geometries."
+          }
+        }
+      };
+    }
+    case "ping":
+      return {
+        httpStatus: 200,
+        body: { jsonrpc: "2.0", id, result: {} }
+      };
+    case "tools/list":
+      return {
+        httpStatus: 200,
+        body: {
+          jsonrpc: "2.0",
+          id,
+          result: { tools: MCP_TOOLS }
+        }
+      };
+    case "tools/call": {
+      const name = typeof params.name === "string" ? params.name.trim() : "";
+      const args = params.arguments && typeof params.arguments === "object" && !Array.isArray(params.arguments) ? params.arguments : {};
+      if (!name) {
+        return jsonRpcError(id, -32602, 'Invalid params: tool "name" is required.');
+      }
+      if (name === "get_quantum_capabilities") {
+        try {
+          const caps = await deps.getCapabilities();
+          return toolTextResult(id, caps, false);
+        } catch (err) {
+          return toolTextResult(
+            id,
+            { error: "Capabilities lookup failed", detail: err instanceof Error ? err.message : String(err) },
+            true
+          );
+        }
+      }
+      if (name === "resolve_molecule_geometry") {
+        const query = typeof args.name === "string" ? args.name.trim() : "";
+        if (!query) {
+          return jsonRpcError(id, -32602, 'Invalid params: "name" must be a non-empty string.');
+        }
+        try {
+          const resolved = await deps.resolveMoleculeGeometry(query);
+          return toolTextResult(id, resolved, !resolved.ok);
+        } catch (err) {
+          return toolTextResult(
+            id,
+            { error: "PubChem lookup failed", detail: err instanceof Error ? err.message : String(err) },
+            true
+          );
+        }
+      }
+      if (name === "verify_molecule_properties") {
+        const molecule = typeof args.molecule === "string" ? args.molecule.trim() : "";
+        const xyz = typeof args.xyz === "string" ? args.xyz.trim() : "";
+        if (!molecule && !xyz) {
+          return jsonRpcError(
+            id,
+            -32602,
+            'Invalid params: provide "molecule" (preset, element, or compound name) or "xyz".'
+          );
+        }
+        try {
+          const outcome = await deps.verifyMoleculeProperties({
+            ...args,
+            method: typeof args.method === "string" ? args.method : "HF",
+            basis: typeof args.basis === "string" ? args.basis : "sto-3g"
+          });
+          if (!outcome.ok) {
+            return toolTextResult(id, outcome.error ?? { error: "Calculation failed" }, true);
+          }
+          return toolTextResult(id, outcome.data, false);
+        } catch (err) {
+          return toolTextResult(
+            id,
+            { error: "Calculation failed", detail: err instanceof Error ? err.message : String(err) },
+            true
+          );
+        }
+      }
+      return jsonRpcError(id, -32602, `Unknown tool: "${name}".`);
+    }
+    default:
+      return jsonRpcError(id, -32601, `Method not found: "${msg.method}".`);
+  }
+}
+
 // src/server/geminiProxy.ts
 import {
   FunctionCallingConfigMode,
@@ -3915,10 +4142,13 @@ function createApiApp() {
         return;
       }
     }
-    if (req.path.startsWith("/api/")) {
+    if (req.path.startsWith("/api/") || req.path === "/mcp") {
       res.setHeader("Access-Control-Allow-Origin", "*");
       res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-      res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+      res.setHeader(
+        "Access-Control-Allow-Headers",
+        "Content-Type, Authorization, Mcp-Session-Id, MCP-Protocol-Version"
+      );
       if (req.method === "OPTIONS") {
         res.status(204).end();
         return;
@@ -3969,12 +4199,11 @@ function createApiApp() {
       gemini_proxy_ready: Boolean(process.env.GEMINI_API_KEY)
     });
   });
-  app.get("/api/capabilities", async (_req, res) => {
-    res.setHeader("Access-Control-Allow-Origin", "*");
+  const buildCapabilitiesPayload = async () => {
     const pyscf = await probePyscfHealth();
     const availableMethods = pyscf.reachable ? pyscf.methods : Array.from(ALLOWED_METHODS);
     const availableBases = pyscf.reachable ? pyscf.bases : Array.from(ALLOWED_BASES);
-    res.json({
+    return {
       name: "quantum_chem_agent",
       version: "0.3.0",
       spec_profile: "Open Agentic Web MVP Profile 0.3",
@@ -4045,15 +4274,20 @@ function createApiApp() {
         validation: "{ status: pass|warn|fail, checks: object, notes: string[] }"
       },
       manifest_url: "/agent-manifest.json",
-      network_url: "/quantum_chem.network.json"
-    });
+      network_url: "/quantum_chem.network.json",
+      mcp_url: "/api/mcp"
+    };
+  };
+  app.get("/api/capabilities", async (_req, res) => {
+    res.setHeader("Access-Control-Allow-Origin", "*");
+    res.json(await buildCapabilitiesPayload());
   });
   const calculateRateLimit = rateLimit(
     100,
     10 * 60 * 1e3,
     "Compute rate limit reached. Please wait a moment."
   );
-  const handleCalculate = async (rawInput, res) => {
+  const executeCalculation = async (rawInput) => {
     const readStr = (val) => typeof val === "string" ? val : "";
     const molecule = readStr(rawInput.molecule).trim();
     const element = readStr(rawInput.element).trim();
@@ -4064,42 +4298,57 @@ function createApiApp() {
     const method = (readStr(rawInput.method) || "B3LYP").toUpperCase().trim();
     const basis = (readStr(rawInput.basis) || "6-31g*").toLowerCase().trim();
     if (xyz && xyz.length > MAX_XYZ_LENGTH) {
-      res.status(422).json({
-        error: "XYZ input too large",
-        detail: `XYZ geometry must be ${MAX_XYZ_LENGTH} characters or fewer.`
-      });
-      return;
+      return {
+        ok: false,
+        status: 422,
+        error: {
+          error: "XYZ input too large",
+          detail: `XYZ geometry must be ${MAX_XYZ_LENGTH} characters or fewer.`
+        }
+      };
     }
     const pyscfConfig = readPyscfConfig();
     const methodSet = pyscfConfig.baseUrl ? PYSCF_METHODS_SET : ALLOWED_METHODS;
     const basisSet = pyscfConfig.baseUrl ? PYSCF_BASES_SET : ALLOWED_BASES;
     if (!methodSet.has(method)) {
-      res.status(422).json({
-        error: "Unsupported method",
-        detail: `Method "${readStr(rawInput.method)}" is not supported. Supported: ${Array.from(methodSet).join(", ")}.`
-      });
-      return;
+      return {
+        ok: false,
+        status: 422,
+        error: {
+          error: "Unsupported method",
+          detail: `Method "${readStr(rawInput.method)}" is not supported. Supported: ${Array.from(methodSet).join(", ")}.`
+        }
+      };
     }
     if (!basisSet.has(basis)) {
-      res.status(422).json({
-        error: "Unsupported basis set",
-        detail: `Basis "${readStr(rawInput.basis)}" is not supported. Supported: ${Array.from(basisSet).join(", ")}.`
-      });
-      return;
+      return {
+        ok: false,
+        status: 422,
+        error: {
+          error: "Unsupported basis set",
+          detail: `Basis "${readStr(rawInput.basis)}" is not supported. Supported: ${Array.from(basisSet).join(", ")}.`
+        }
+      };
     }
     if (charge !== void 0 && !Number.isInteger(charge)) {
-      res.status(422).json({
-        error: "Invalid charge",
-        detail: "Charge must be an integer between -6 and +6."
-      });
-      return;
+      return {
+        ok: false,
+        status: 422,
+        error: {
+          error: "Invalid charge",
+          detail: "Charge must be an integer between -6 and +6."
+        }
+      };
     }
     if (spin !== void 0 && (!Number.isInteger(spin) || spin < 0)) {
-      res.status(422).json({
-        error: "Invalid spin",
-        detail: "Spin (2S) must be a non-negative integer between 0 and 12."
-      });
-      return;
+      return {
+        ok: false,
+        status: 422,
+        error: {
+          error: "Invalid spin",
+          detail: "Spin (2S) must be a non-negative integer between 0 and 12."
+        }
+      };
     }
     let resolvedSpec;
     try {
@@ -4112,11 +4361,14 @@ function createApiApp() {
         spin
       });
     } catch (err) {
-      res.status(422).json({
-        error: "Unsupported or invalid chemical system",
-        detail: err instanceof Error ? err.message : String(err)
-      });
-      return;
+      return {
+        ok: false,
+        status: 422,
+        error: {
+          error: "Unsupported or invalid chemical system",
+          detail: err instanceof Error ? err.message : String(err)
+        }
+      };
     }
     if (pyscfConfig.baseUrl) {
       const useBuiltinHeavy = shouldUseBuiltinForHeavyBasis(
@@ -4131,16 +4383,18 @@ function createApiApp() {
           pyscfConfig
         );
         if (pyscfRes.ok) {
-          res.json(pyscfRes.data);
-          return;
+          return { ok: true, data: pyscfRes.data };
         }
         const builtinCompatible = ALLOWED_METHODS.has(method) && ALLOWED_BASES.has(basis);
         if (!pyscfRes.fallbackAllowed || !builtinCompatible) {
-          res.status(pyscfRes.status).json({
-            error: pyscfRes.error,
-            detail: builtinCompatible ? pyscfRes.detail : `${pyscfRes.detail} (${method}/${basis} requires the connected PySCF service.)`
-          });
-          return;
+          return {
+            ok: false,
+            status: pyscfRes.status,
+            error: {
+              error: pyscfRes.error,
+              detail: builtinCompatible ? pyscfRes.detail : `${pyscfRes.detail} (${method}/${basis} requires the connected PySCF service.)`
+            }
+          };
         }
       }
     }
@@ -4155,13 +4409,25 @@ function createApiApp() {
         method,
         basis
       });
-      res.json(tagBuiltinFallback(result));
+      return { ok: true, data: tagBuiltinFallback(result) };
     } catch (err) {
-      res.status(500).json({
-        error: "Calculation failed",
-        detail: err instanceof Error ? err.message : String(err)
-      });
+      return {
+        ok: false,
+        status: 500,
+        error: {
+          error: "Calculation failed",
+          detail: err instanceof Error ? err.message : String(err)
+        }
+      };
     }
+  };
+  const handleCalculate = async (rawInput, res) => {
+    const outcome = await executeCalculation(rawInput);
+    if (!outcome.ok) {
+      res.status(outcome.status).json(outcome.error);
+      return;
+    }
+    res.json(outcome.data);
   };
   app.get(
     "/api/calculate",
@@ -4391,6 +4657,68 @@ function createApiApp() {
       res.json(resolved);
     }
   );
+  const mcpRateLimit = rateLimit(
+    60,
+    10 * 60 * 1e3,
+    "MCP rate limit reached. Please wait a moment."
+  );
+  const mcpPostHandler = async (req, res) => {
+    const dispatch = await handleMcpJsonRpc(req.body, {
+      getCapabilities: buildCapabilitiesPayload,
+      resolveMoleculeGeometry: async (query) => await resolveMoleculeFromPubchem(query),
+      verifyMoleculeProperties: async (args) => {
+        let calcInput = { ...args };
+        let pubchemMeta = null;
+        let outcome = await executeCalculation(calcInput);
+        if (!outcome.ok && outcome.error.error === "Unsupported or invalid chemical system" && !calcInput.xyz && typeof calcInput.molecule === "string" && calcInput.molecule.trim()) {
+          const resolved = await resolveMoleculeFromPubchem(calcInput.molecule);
+          if (!resolved.ok) {
+            return {
+              ok: false,
+              status: resolved.status,
+              error: { error: resolved.error, detail: resolved.detail }
+            };
+          }
+          pubchemMeta = {
+            pubchem_cid: resolved.cid,
+            pubchem_formula: resolved.formula,
+            pubchem_source: resolved.source
+          };
+          calcInput = {
+            ...calcInput,
+            xyz: resolved.xyz,
+            charge: calcInput.charge !== void 0 ? calcInput.charge : resolved.charge
+          };
+          outcome = await executeCalculation(calcInput);
+        }
+        if (!outcome.ok) {
+          return outcome;
+        }
+        return {
+          ok: true,
+          data: pubchemMeta ? { ...outcome.data, ...pubchemMeta } : outcome.data
+        };
+      }
+    });
+    if (dispatch.body === null) {
+      res.status(dispatch.httpStatus).end();
+      return;
+    }
+    res.status(dispatch.httpStatus).json(dispatch.body);
+  };
+  const mcpGetHandler = (_req, res) => {
+    res.setHeader("Allow", "POST, OPTIONS");
+    res.status(405).json({
+      error: "Method Not Allowed",
+      detail: "Use HTTP POST with JSON-RPC 2.0 (Streamable HTTP MCP) against /api/mcp or /mcp.",
+      protocol: "2025-06-18",
+      manifest_url: "/agent-mcp.json"
+    });
+  };
+  app.post("/api/mcp", mcpRateLimit, mcpPostHandler);
+  app.post("/mcp", mcpRateLimit, mcpPostHandler);
+  app.get("/api/mcp", mcpGetHandler);
+  app.get("/mcp", mcpGetHandler);
   app.get("/api/llm/v1/models", (_req, res) => {
     res.json({
       object: "list",

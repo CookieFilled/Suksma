@@ -29,6 +29,7 @@ import {
   tagBuiltinFallback,
   type PyscfCalculatePayload,
 } from './pyscfClient';
+import { handleMcpJsonRpc } from './mcpProtocol';
 import {
   ALLOWED_GEMINI_MODELS,
   DEFAULT_GEMINI_MODEL,
@@ -183,10 +184,13 @@ export function createApiApp(): express.Express {
         return;
       }
     }
-    if (req.path.startsWith('/api/')) {
+    if (req.path.startsWith('/api/') || req.path === '/mcp') {
       res.setHeader('Access-Control-Allow-Origin', '*');
       res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+      res.setHeader(
+        'Access-Control-Allow-Headers',
+        'Content-Type, Authorization, Mcp-Session-Id, MCP-Protocol-Version'
+      );
       if (req.method === 'OPTIONS') {
         res.status(204).end();
         return;
@@ -243,13 +247,12 @@ export function createApiApp(): express.Express {
     });
   });
 
-  app.get('/api/capabilities', async (_req, res) => {
-    res.setHeader('Access-Control-Allow-Origin', '*');
+  const buildCapabilitiesPayload = async (): Promise<Record<string, unknown>> => {
     const pyscf = await probePyscfHealth();
     const availableMethods = pyscf.reachable ? pyscf.methods : Array.from(ALLOWED_METHODS);
     const availableBases = pyscf.reachable ? pyscf.bases : Array.from(ALLOWED_BASES);
 
-    res.json({
+    return {
       name: 'quantum_chem_agent',
       version: '0.3.0',
       spec_profile: 'Open Agentic Web MVP Profile 0.3',
@@ -328,7 +331,13 @@ export function createApiApp(): express.Express {
       },
       manifest_url: '/agent-manifest.json',
       network_url: '/quantum_chem.network.json',
-    });
+      mcp_url: '/api/mcp',
+    };
+  };
+
+  app.get('/api/capabilities', async (_req, res) => {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.json(await buildCapabilitiesPayload());
   });
 
   const calculateRateLimit = rateLimit(
@@ -337,7 +346,12 @@ export function createApiApp(): express.Express {
     'Compute rate limit reached. Please wait a moment.'
   );
 
-  const handleCalculate = async (rawInput: Record<string, unknown>, res: express.Response) => {
+  const executeCalculation = async (
+    rawInput: Record<string, unknown>
+  ): Promise<
+    | { ok: true; data: Record<string, unknown> }
+    | { ok: false; status: number; error: { error: string; detail: string } }
+  > => {
     const readStr = (val: unknown) => (typeof val === 'string' ? val : '');
     const molecule = readStr(rawInput.molecule).trim();
     const element = readStr(rawInput.element).trim();
@@ -355,11 +369,14 @@ export function createApiApp(): express.Express {
     const basis = (readStr(rawInput.basis) || '6-31g*').toLowerCase().trim();
 
     if (xyz && xyz.length > MAX_XYZ_LENGTH) {
-      res.status(422).json({
-        error: 'XYZ input too large',
-        detail: `XYZ geometry must be ${MAX_XYZ_LENGTH} characters or fewer.`,
-      });
-      return;
+      return {
+        ok: false,
+        status: 422,
+        error: {
+          error: 'XYZ input too large',
+          detail: `XYZ geometry must be ${MAX_XYZ_LENGTH} characters or fewer.`,
+        },
+      };
     }
 
     const pyscfConfig = readPyscfConfig();
@@ -367,32 +384,44 @@ export function createApiApp(): express.Express {
     const basisSet = pyscfConfig.baseUrl ? PYSCF_BASES_SET : ALLOWED_BASES;
 
     if (!methodSet.has(method)) {
-      res.status(422).json({
-        error: 'Unsupported method',
-        detail: `Method "${readStr(rawInput.method)}" is not supported. Supported: ${Array.from(methodSet).join(', ')}.`,
-      });
-      return;
+      return {
+        ok: false,
+        status: 422,
+        error: {
+          error: 'Unsupported method',
+          detail: `Method "${readStr(rawInput.method)}" is not supported. Supported: ${Array.from(methodSet).join(', ')}.`,
+        },
+      };
     }
     if (!basisSet.has(basis)) {
-      res.status(422).json({
-        error: 'Unsupported basis set',
-        detail: `Basis "${readStr(rawInput.basis)}" is not supported. Supported: ${Array.from(basisSet).join(', ')}.`,
-      });
-      return;
+      return {
+        ok: false,
+        status: 422,
+        error: {
+          error: 'Unsupported basis set',
+          detail: `Basis "${readStr(rawInput.basis)}" is not supported. Supported: ${Array.from(basisSet).join(', ')}.`,
+        },
+      };
     }
     if (charge !== undefined && !Number.isInteger(charge)) {
-      res.status(422).json({
-        error: 'Invalid charge',
-        detail: 'Charge must be an integer between -6 and +6.',
-      });
-      return;
+      return {
+        ok: false,
+        status: 422,
+        error: {
+          error: 'Invalid charge',
+          detail: 'Charge must be an integer between -6 and +6.',
+        },
+      };
     }
     if (spin !== undefined && (!Number.isInteger(spin) || spin < 0)) {
-      res.status(422).json({
-        error: 'Invalid spin',
-        detail: 'Spin (2S) must be a non-negative integer between 0 and 12.',
-      });
-      return;
+      return {
+        ok: false,
+        status: 422,
+        error: {
+          error: 'Invalid spin',
+          detail: 'Spin (2S) must be a non-negative integer between 0 and 12.',
+        },
+      };
     }
 
     let resolvedSpec: ReturnType<typeof resolveSystemSpec>;
@@ -406,11 +435,14 @@ export function createApiApp(): express.Express {
         spin,
       });
     } catch (err) {
-      res.status(422).json({
-        error: 'Unsupported or invalid chemical system',
-        detail: err instanceof Error ? err.message : String(err),
-      });
-      return;
+      return {
+        ok: false,
+        status: 422,
+        error: {
+          error: 'Unsupported or invalid chemical system',
+          detail: err instanceof Error ? err.message : String(err),
+        },
+      };
     }
 
     if (pyscfConfig.baseUrl) {
@@ -426,18 +458,20 @@ export function createApiApp(): express.Express {
           pyscfConfig
         );
         if (pyscfRes.ok) {
-          res.json(pyscfRes.data);
-          return;
+          return { ok: true, data: pyscfRes.data as unknown as Record<string, unknown> };
         }
         const builtinCompatible = ALLOWED_METHODS.has(method) && ALLOWED_BASES.has(basis);
         if (!pyscfRes.fallbackAllowed || !builtinCompatible) {
-          res.status(pyscfRes.status).json({
-            error: pyscfRes.error,
-            detail: builtinCompatible
-              ? pyscfRes.detail
-              : `${pyscfRes.detail} (${method}/${basis} requires the connected PySCF service.)`,
-          });
-          return;
+          return {
+            ok: false,
+            status: pyscfRes.status,
+            error: {
+              error: pyscfRes.error,
+              detail: builtinCompatible
+                ? pyscfRes.detail
+                : `${pyscfRes.detail} (${method}/${basis} requires the connected PySCF service.)`,
+            },
+          };
         }
       }
     }
@@ -453,13 +487,26 @@ export function createApiApp(): express.Express {
         method: method as MethodId,
         basis: basis as BasisId,
       });
-      res.json(tagBuiltinFallback(result));
+      return { ok: true, data: tagBuiltinFallback(result) as unknown as Record<string, unknown> };
     } catch (err) {
-      res.status(500).json({
-        error: 'Calculation failed',
-        detail: err instanceof Error ? err.message : String(err),
-      });
+      return {
+        ok: false,
+        status: 500,
+        error: {
+          error: 'Calculation failed',
+          detail: err instanceof Error ? err.message : String(err),
+        },
+      };
     }
+  };
+
+  const handleCalculate = async (rawInput: Record<string, unknown>, res: express.Response) => {
+    const outcome = await executeCalculation(rawInput);
+    if (!outcome.ok) {
+      res.status(outcome.status).json(outcome.error);
+      return;
+    }
+    res.json(outcome.data);
   };
 
   app.get('/api/calculate', calculateRateLimit, (req, res) =>
@@ -718,6 +765,84 @@ export function createApiApp(): express.Express {
       res.json(resolved);
     }
   );
+
+  // --- Public Read-Only Streamable HTTP MCP Endpoint (/api/mcp and /mcp) ---
+  const mcpRateLimit = rateLimit(
+    60,
+    10 * 60 * 1000,
+    'MCP rate limit reached. Please wait a moment.'
+  );
+
+  const mcpPostHandler = async (req: Request, res: Response) => {
+    const dispatch = await handleMcpJsonRpc(req.body, {
+      getCapabilities: buildCapabilitiesPayload,
+      resolveMoleculeGeometry: async (query) =>
+        (await resolveMoleculeFromPubchem(query)) as unknown as {
+          ok: boolean;
+          status?: number;
+          [key: string]: unknown;
+        },
+      verifyMoleculeProperties: async (args) => {
+        let calcInput = { ...args };
+        let pubchemMeta: Record<string, unknown> | null = null;
+        let outcome = await executeCalculation(calcInput);
+        if (
+          !outcome.ok &&
+          outcome.error.error === 'Unsupported or invalid chemical system' &&
+          !calcInput.xyz &&
+          typeof calcInput.molecule === 'string' &&
+          calcInput.molecule.trim()
+        ) {
+          const resolved = await resolveMoleculeFromPubchem(calcInput.molecule);
+          if (!resolved.ok) {
+            return {
+              ok: false,
+              status: resolved.status,
+              error: { error: resolved.error, detail: resolved.detail },
+            };
+          }
+          pubchemMeta = {
+            pubchem_cid: resolved.cid,
+            pubchem_formula: resolved.formula,
+            pubchem_source: resolved.source,
+          };
+          calcInput = {
+            ...calcInput,
+            xyz: resolved.xyz,
+            charge: calcInput.charge !== undefined ? calcInput.charge : resolved.charge,
+          };
+          outcome = await executeCalculation(calcInput);
+        }
+        if (!outcome.ok) {
+          return outcome;
+        }
+        return {
+          ok: true,
+          data: pubchemMeta ? { ...outcome.data, ...pubchemMeta } : outcome.data,
+        };
+      },
+    });
+    if (dispatch.body === null) {
+      res.status(dispatch.httpStatus).end();
+      return;
+    }
+    res.status(dispatch.httpStatus).json(dispatch.body);
+  };
+
+  const mcpGetHandler = (_req: Request, res: Response) => {
+    res.setHeader('Allow', 'POST, OPTIONS');
+    res.status(405).json({
+      error: 'Method Not Allowed',
+      detail: 'Use HTTP POST with JSON-RPC 2.0 (Streamable HTTP MCP) against /api/mcp or /mcp.',
+      protocol: '2025-06-18',
+      manifest_url: '/agent-mcp.json',
+    });
+  };
+
+  app.post('/api/mcp', mcpRateLimit, mcpPostHandler);
+  app.post('/mcp', mcpRateLimit, mcpPostHandler);
+  app.get('/api/mcp', mcpGetHandler);
+  app.get('/mcp', mcpGetHandler);
 
   // --- Publisher-Funded Same-Origin Google Gemini LLM Proxy (/api/llm/v1) ---
 

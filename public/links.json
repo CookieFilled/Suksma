@@ -1,6 +1,8 @@
 {
   "version": 1,
   "networks": {
-    "quantum_chem": {}
+    "quantum_chem": {
+      "citeguard": "https://citeguard-desk.netlify.app/citeguard_desk"
+    }
   }
 }

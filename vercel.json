@@ -69,21 +69,33 @@
       ]
     },
     {
+      "source": "/mcp",
+      "headers": [
+        { "key": "Access-Control-Allow-Origin", "value": "*" },
+        { "key": "Access-Control-Allow-Methods", "value": "GET, POST, OPTIONS" },
+        { "key": "Access-Control-Allow-Headers", "value": "Content-Type, Authorization, Mcp-Session-Id, MCP-Protocol-Version" }
+      ]
+    },
+    {
       "source": "/api/(.*)",
       "headers": [
         { "key": "Access-Control-Allow-Origin", "value": "*" },
         { "key": "Access-Control-Allow-Methods", "value": "GET, POST, OPTIONS" },
-        { "key": "Access-Control-Allow-Headers", "value": "Content-Type, Authorization" }
+        { "key": "Access-Control-Allow-Headers", "value": "Content-Type, Authorization, Mcp-Session-Id, MCP-Protocol-Version" }
       ]
     }
   ],
   "rewrites": [
     {
+      "source": "/mcp",
+      "destination": "/api/mcp"
+    },
+    {
       "source": "/api/(.*)",
       "destination": "/api"
     },
     {
-      "source": "/((?!api/|assets/|bridge/|runtime/|\\.well-known/|agent-manifest\\.json|agent-mcp\\.json|links\\.json|quantum_chem\\.network\\.json|quantum_chem\\.hocon|site-actions\\.js).*)",
+      "source": "/((?!api/|mcp$|assets/|bridge/|runtime/|\\.well-known/|agent-manifest\\.json|agent-mcp\\.json|links\\.json|quantum_chem\\.network\\.json|quantum_chem\\.hocon|site-actions\\.js).*)",
       "destination": "/index.html"
     }
   ]
