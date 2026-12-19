@@ -1226,21 +1226,21 @@ export default function App() {
 
               <div
                 ref={middleSplitRef}
-                className="flex-1 min-h-0 flex flex-col p-2.5 overflow-hidden"
+                className="flex-1 min-h-0 flex flex-col overflow-hidden"
               >
                 {calcError && (
                   <div
                     role="alert"
-                    className="mb-2 px-3 py-2 bg-rose-50 dark:bg-[#2d1619] border border-rose-300 dark:border-[#6e242a] rounded text-xs font-mono text-rose-700 dark:text-[#f48771] shrink-0"
+                    className="px-4 py-2 bg-rose-50 dark:bg-[#2d1619] border-b border-rose-300 dark:border-[#6e242a] text-xs font-mono text-rose-700 dark:text-[#f48771] shrink-0"
                   >
                     {calcError}
                   </div>
                 )}
 
-                {/* Middle Panel 1: Independent Resizable 3D Molecular Viewport */}
+                {/* Middle Panel 1: Edge-to-Edge Docked 3D Molecular Viewport */}
                 <div
                   data-testid="viewport-window"
-                  className="ide-panel p-2.5 flex-1 min-h-[160px] flex flex-col overflow-hidden"
+                  className="px-4 py-3 flex-1 min-h-[160px] flex flex-col overflow-hidden"
                 >
                   <MoleculeViewer
                     molecule={activeMoleculeForViewer}
@@ -1253,7 +1253,7 @@ export default function App() {
                   />
                 </div>
 
-                {/* Resizable Horizontal Splitter: Middle Panel 1 <-> Middle Panel 2 */}
+                {/* Flush 1px VS Code Horizontal Sash Splitter */}
                 {bottomPanelOpen && (
                   <div
                     role="separator"
@@ -1276,7 +1276,7 @@ export default function App() {
                   />
                 )}
 
-                {/* Middle Panel 2: Independent Resizable & Minimizable Analysis Panel */}
+                {/* Middle Panel 2: Merged Docked VS Code Analysis Panel */}
                 <div
                   data-testid="analysis-window"
                   style={
@@ -1284,8 +1284,10 @@ export default function App() {
                       ? ({ '--pane-h': `${(bottomPanelRatio * 100).toFixed(2)}%` } as React.CSSProperties)
                       : undefined
                   }
-                  className={`ide-panel shrink-0 flex flex-col overflow-hidden ${
-                    bottomPanelOpen ? 'ide-resizable-bottom mt-2 lg:mt-0' : 'mt-2'
+                  className={`shrink-0 flex flex-col overflow-hidden bg-white/30 dark:bg-black/[0.16] ${
+                    bottomPanelOpen
+                      ? 'ide-resizable-bottom border-t lg:border-t-0 border-black/[0.08] dark:border-white/[0.09]'
+                      : 'border-t border-black/[0.08] dark:border-white/[0.09]'
                   } ${
                     activeSplitter === 'bottom'
                       ? ''
@@ -1293,7 +1295,7 @@ export default function App() {
                   }`}
                 >
                   <div
-                    className={`h-8 px-3 shrink-0 flex items-center justify-between bg-black/[0.025] dark:bg-black/[0.18] ${
+                    className={`h-8 px-4 shrink-0 flex items-center justify-between bg-black/[0.025] dark:bg-black/[0.18] ${
                       bottomPanelOpen ? 'border-b border-black/[0.07] dark:border-white/[0.08]' : ''
                     }`}
                   >
@@ -1371,7 +1373,7 @@ export default function App() {
                     <div
                       data-lenis-prevent
                       className={`flex-1 min-h-0 flex flex-col ${
-                        inspectorTab === 'wavefunction' ? 'ide-scroll-pane p-3' : 'overflow-hidden p-2.5'
+                        inspectorTab === 'wavefunction' ? 'ide-scroll-pane px-4 py-3' : 'overflow-hidden px-4 py-2.5'
                       }`}
                     >
                       <AnimatePresence mode="wait" initial={false}>
