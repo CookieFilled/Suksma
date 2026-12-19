@@ -84,7 +84,13 @@ export const PipelineShowcase: React.FC<PipelineShowcaseProps> = ({ calculation 
           .split('\n')
           .filter((line) => line.trim().length > 0)
           .slice(0, 5)
-      : ['[Molden Format]', '[Title]', 'सूक्ष्म · Sūkṣma Wavefunction Output', '[Atoms] Angs'];
+      : [
+          '[Molden Format]',
+          '[Title] Water (H2O) Wavefunction Preview',
+          '[Atoms] Angs',
+          'O   1   8   0.000000   0.000000   0.000000',
+          'H   2   1   0.757000   0.586000   0.000000',
+        ];
     const dipoleVec = calculation
       ? `(${calculation.dipole_vector_debye.map((v) => v.toFixed(3)).join(', ')}) D`
       : '(0.000, 0.000, 0.000) D';
@@ -225,7 +231,30 @@ export const PipelineShowcase: React.FC<PipelineShowcaseProps> = ({ calculation 
                 aria-selected={selected}
                 aria-controls={`pipeline-panel-${item.id}`}
                 id={`pipeline-tab-${item.id}`}
+                tabIndex={selected ? 0 : -1}
                 onClick={() => setActiveStage(index)}
+                onKeyDown={(e) => {
+                  if (e.key === 'ArrowRight') {
+                    e.preventDefault();
+                    const next = (index + 1) % stages.length;
+                    setActiveStage(next);
+                    document.getElementById(`pipeline-tab-${stages[next].id}`)?.focus();
+                  } else if (e.key === 'ArrowLeft') {
+                    e.preventDefault();
+                    const prev = (index - 1 + stages.length) % stages.length;
+                    setActiveStage(prev);
+                    document.getElementById(`pipeline-tab-${stages[prev].id}`)?.focus();
+                  } else if (e.key === 'Home') {
+                    e.preventDefault();
+                    setActiveStage(0);
+                    document.getElementById(`pipeline-tab-${stages[0].id}`)?.focus();
+                  } else if (e.key === 'End') {
+                    e.preventDefault();
+                    const last = stages.length - 1;
+                    setActiveStage(last);
+                    document.getElementById(`pipeline-tab-${stages[last].id}`)?.focus();
+                  }
+                }}
                 className={`relative px-3 py-1 rounded-[5px] text-xs font-mono transition-colors z-10 whitespace-nowrap inline-flex items-center gap-1.5 cursor-pointer ${
                   selected
                     ? 'text-[#0f172a] dark:text-[#ffffff] font-medium'
@@ -255,8 +284,11 @@ export const PipelineShowcase: React.FC<PipelineShowcaseProps> = ({ calculation 
           aria-hidden="true"
         >
           <div
-            className="h-full w-full origin-left bg-gradient-to-r from-[#4285F4] via-[#EA4335] via-[#FBBC05] to-[#34A853] transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]"
-            style={{ transform: `scaleX(${(activeStage + 1) / stages.length})` }}
+            className="h-full w-full origin-left transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]"
+            style={{
+              background: 'linear-gradient(90deg, #4285F4 0%, #EA4335 33%, #FBBC05 66%, #34A853 100%)',
+              transform: `scaleX(${(activeStage + 1) / stages.length})`,
+            }}
           />
         </div>
       </div>

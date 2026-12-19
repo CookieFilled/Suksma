@@ -938,7 +938,10 @@ export function createApiApp(): express.Express {
           calcInput = {
             ...calcInput,
             xyz: resolved.xyz,
-            charge: calcInput.charge !== undefined ? calcInput.charge : resolved.charge,
+            charge:
+              calcInput.charge !== undefined && calcInput.charge !== null
+                ? calcInput.charge
+                : resolved.charge,
           };
           outcome = await executeCalculation(calcInput);
         }

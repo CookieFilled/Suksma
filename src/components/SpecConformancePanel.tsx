@@ -13,8 +13,19 @@ export const SpecConformancePanel: React.FC = () => {
     setLoadingCaps(true);
     try {
       const res = await fetch('/api/capabilities');
-      const data = await res.json();
-      setCapabilitiesJson(JSON.stringify(data, null, 2));
+      const raw = await res.text();
+      let formatted = raw;
+      try {
+        formatted = JSON.stringify(JSON.parse(raw), null, 2);
+      } catch {
+        /* keep raw body if non-JSON error page */
+      }
+      const statusLabel = res.statusText ? ` (${res.statusText})` : '';
+      setCapabilitiesJson(res.ok ? formatted : `HTTP ${res.status}${statusLabel}\n${formatted}`);
+    } catch (err) {
+      setCapabilitiesJson(
+        `Request failed: ${err instanceof Error ? err.message : String(err)}`
+      );
     } finally {
       setLoadingCaps(false);
     }
@@ -26,10 +37,21 @@ export const SpecConformancePanel: React.FC = () => {
       const res = await fetch('/api/calculate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ molecule: 'aspirin', method: 'CCSD(T)', basis: 'aug-cc-pvdz' }),
+        body: JSON.stringify({ molecule: 'water', method: 'CCSD(T)', basis: 'aug-cc-pvdz' }),
       });
-      const data = await res.json();
-      setFailClosedJson(`HTTP ${res.status} (${res.statusText})\n${JSON.stringify(data, null, 2)}`);
+      const raw = await res.text();
+      let formatted = raw;
+      try {
+        formatted = JSON.stringify(JSON.parse(raw), null, 2);
+      } catch {
+        /* keep raw body if non-JSON error page */
+      }
+      const statusLabel = res.statusText ? ` (${res.statusText})` : '';
+      setFailClosedJson(`HTTP ${res.status}${statusLabel}\n${formatted}`);
+    } catch (err) {
+      setFailClosedJson(
+        `Request failed: ${err instanceof Error ? err.message : String(err)}`
+      );
     } finally {
       setLoadingFail(false);
     }
@@ -38,8 +60,13 @@ export const SpecConformancePanel: React.FC = () => {
   const artifacts = [
     { label: 'agent-manifest.json', href: '/agent-manifest.json', desc: 'Site manifest, router policy, and action registry' },
     { label: 'quantum_chem.network.json', href: '/quantum_chem.network.json', desc: 'Resolved 3-agent Neuro SAN data graph' },
+    { label: 'quantum_chem.hocon', href: '/quantum_chem.hocon', desc: 'Human-readable source network definition' },
+    { label: 'agent-mcp.json', href: '/agent-mcp.json', desc: 'Read-only Streamable HTTP MCP discovery descriptor' },
+    { label: 'site-actions.js', href: '/site-actions.js', desc: 'Browser-runtime action bindings for agent tools' },
     { label: 'links.json', href: '/links.json', desc: 'Peer network export map' },
     { label: '.well-known/nsdeploy.json', href: '/.well-known/nsdeploy.json', desc: 'nsDeploy link discovery descriptor' },
+    { label: '.well-known/nsdeploy-agent.json', href: '/.well-known/nsdeploy-agent.json', desc: 'nsDeploy agent descriptor' },
+    { label: '.well-known/agent-card.json', href: '/.well-known/agent-card.json', desc: 'A2A-style capability card and MCP summary' },
     { label: 'bridge/action-bridge.html', href: '/bridge/action-bridge.html', desc: 'Cross-origin read-only peer bridge' },
   ];
 

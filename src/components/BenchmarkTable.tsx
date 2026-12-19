@@ -120,43 +120,58 @@ export const BenchmarkTable: React.FC<BenchmarkTableProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#e5e5e5] dark:divide-[#2b2b2b] font-mono tabular-nums text-xs">
-                {benchmark.results.map((row) => (
-                  <tr
-                    key={`${row.molecule}-${row.method}-${row.basis}`}
-                    onClick={() => onSelectRow(row)}
-                    className="hover:bg-[#e4eef9] dark:hover:bg-[#04395e]/60 cursor-pointer transition-colors"
-                    title={row.validation.notes.join(' | ') || 'All checks passed'}
-                  >
-                    <td className="py-2.5 px-3 font-sans font-medium text-[#0f172a] dark:text-[#ffffff] capitalize">
-                      {row.name || row.molecule} ({row.formula})
-                    </td>
-                    <td className="py-2.5 px-3 text-[#616670] dark:text-[#cccccc]">
-                      {row.spin_treatment || row.method}
-                    </td>
-                    <td className="py-2.5 px-3 text-[#616670] dark:text-[#858585]">{row.basis}</td>
-                    <td className="py-2.5 px-3 text-right text-[#0f172a] dark:text-[#ffffff]">
-                      {row.energy_hartree.toFixed(6)}
-                    </td>
-                    <td className="py-2.5 px-3 text-right text-[#616670] dark:text-[#cccccc]">
-                      {row.homo_ev.toFixed(3)}
-                    </td>
-                    <td className="py-2.5 px-3 text-right text-[#616670] dark:text-[#cccccc]">
-                      {row.lumo_ev.toFixed(3)}
-                    </td>
-                    <td className="py-2.5 px-3 text-right font-semibold text-[#005fb8] dark:text-[#4fc1ff]">
-                      {row.gap_ev.toFixed(3)}
-                    </td>
-                    <td className="py-2.5 px-3 text-right text-[#616670] dark:text-[#cccccc]">
-                      {row.dipole_debye.toFixed(3)}
-                    </td>
-                    <td className="py-2.5 px-3 text-right text-[#858585]">
-                      {row.time_seconds.toFixed(3)}
-                    </td>
-                    <td className="py-2.5 px-3">
-                      <ValidationStatusText status={row.validation.status} />
-                    </td>
-                  </tr>
-                ))}
+                {benchmark.results.map((row, idx) => {
+                  const fallbackTitle =
+                    row.validation.status === 'pass'
+                      ? 'All checks passed'
+                      : row.validation.status === 'warn'
+                        ? 'Completed with warnings'
+                        : 'Validation failed';
+                  return (
+                    <tr
+                      key={`${row.molecule}-${row.method}-${row.basis}-${row.charge ?? 0}-${row.spin ?? 0}-${idx}`}
+                      tabIndex={0}
+                      onClick={() => onSelectRow(row)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          onSelectRow(row);
+                        }
+                      }}
+                      className="hover:bg-[#e4eef9] dark:hover:bg-[#04395e]/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#005fb8] dark:focus-visible:ring-[#4fc1ff] cursor-pointer transition-colors"
+                      title={row.validation.notes.join(' | ') || fallbackTitle}
+                    >
+                      <td className="py-2.5 px-3 font-sans font-medium text-[#0f172a] dark:text-[#ffffff] capitalize">
+                        {row.name || row.molecule} ({row.formula})
+                      </td>
+                      <td className="py-2.5 px-3 text-[#616670] dark:text-[#cccccc]">
+                        {row.spin_treatment || row.method}
+                      </td>
+                      <td className="py-2.5 px-3 text-[#616670] dark:text-[#858585]">{row.basis}</td>
+                      <td className="py-2.5 px-3 text-right text-[#0f172a] dark:text-[#ffffff]">
+                        {row.energy_hartree.toFixed(6)}
+                      </td>
+                      <td className="py-2.5 px-3 text-right text-[#616670] dark:text-[#cccccc]">
+                        {row.homo_ev.toFixed(3)}
+                      </td>
+                      <td className="py-2.5 px-3 text-right text-[#616670] dark:text-[#cccccc]">
+                        {row.lumo_ev.toFixed(3)}
+                      </td>
+                      <td className="py-2.5 px-3 text-right font-semibold text-[#005fb8] dark:text-[#4fc1ff]">
+                        {row.gap_ev.toFixed(3)}
+                      </td>
+                      <td className="py-2.5 px-3 text-right text-[#616670] dark:text-[#cccccc]">
+                        {row.dipole_debye.toFixed(3)}
+                      </td>
+                      <td className="py-2.5 px-3 text-right text-[#858585]">
+                        {row.time_seconds.toFixed(3)}
+                      </td>
+                      <td className="py-2.5 px-3">
+                        <ValidationStatusText status={row.validation.status} />
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

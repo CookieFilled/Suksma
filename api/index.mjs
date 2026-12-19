@@ -2842,6 +2842,13 @@ function runSingleCalculation(reqOrId, methodArg, basisArg) {
 }
 
 // src/quantum/benchmark.ts
+var CSV_FORMULA_RE = /^[=+\-@\t\r]/;
+var CSV_NUMBER_RE = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/;
+function escapeBenchmarkCsvCell(val) {
+  const raw = String(val ?? "");
+  const safe = CSV_FORMULA_RE.test(raw) && !CSV_NUMBER_RE.test(raw) ? `'${raw}` : raw;
+  return `"${safe.replace(/"/g, '""')}"`;
+}
 function formatBenchmarkCsv(results) {
   const headers = [
     "molecule",
@@ -2867,12 +2874,12 @@ function formatBenchmarkCsv(results) {
   ];
   const rows = results.map(
     (r) => [
-      `"${String(r.molecule).replace(/"/g, '""')}"`,
-      `"${String(r.formula).replace(/"/g, '""')}"`,
-      `"${String(r.point_group).replace(/"/g, '""')}"`,
-      r.method,
-      r.spin_treatment || r.method,
-      r.basis,
+      escapeBenchmarkCsvCell(r.molecule),
+      escapeBenchmarkCsvCell(r.formula),
+      escapeBenchmarkCsvCell(r.point_group),
+      escapeBenchmarkCsvCell(r.method),
+      escapeBenchmarkCsvCell(r.spin_treatment || r.method),
+      escapeBenchmarkCsvCell(r.basis),
       r.charge,
       r.spin,
       r.n_basis,
@@ -3299,11 +3306,14 @@ var MCP_TOOLS = [
     inputSchema: {
       type: "object",
       additionalProperties: false,
-      required: ["molecule"],
       properties: {
         molecule: {
           type: "string",
           description: "Preset molecule id (water, methane, ethylene, formaldehyde, benzene, ammonia, co2), periodic element symbol/name (H..Og), or named PubChem 3D compound (e.g. glycine, caffeine)."
+        },
+        element: {
+          type: "string",
+          description: "Optional periodic element symbol (H through Og, Z=1..118)."
         },
         xyz: {
           type: "string",
@@ -3324,12 +3334,12 @@ var MCP_TOOLS = [
         method: {
           type: "string",
           enum: [...MCP_METHODS],
-          description: "Electronic structure method (default HF; PySCF supports HF, B3LYP, PBE, PBE0)."
+          description: "Electronic structure method (default B3LYP; PySCF supports HF, B3LYP, PBE, PBE0)."
         },
         basis: {
           type: "string",
           enum: [...MCP_BASES],
-          description: "Gaussian basis set (default sto-3g; use def2-svp/def2-tzvp for Z=37..86 ECPs on PySCF)."
+          description: "Gaussian basis set (default 6-31g*; use def2-svp/def2-tzvp for Z=37..86 ECPs on PySCF)."
         }
       }
     }
@@ -3367,6 +3377,9 @@ function toolTextResult(id, payload, isError = false) {
 function isValidId(id) {
   return id === null || typeof id === "string" || typeof id === "number" && Number.isFinite(id);
 }
+function isPlainObject(value) {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
 async function handleMcpJsonRpc(rawBody, deps) {
   if (!rawBody || typeof rawBody !== "object" || Array.isArray(rawBody)) {
     return jsonRpcError(null, -32600, "Invalid Request: expected a JSON-RPC 2.0 object.");
@@ -3380,10 +3393,19 @@ async function handleMcpJsonRpc(rawBody, deps) {
   if (!isNotification && !isValidId(msg.id)) {
     return jsonRpcError(null, -32600, "Invalid Request: invalid id.");
   }
-  if (isNotification || msg.method.startsWith("notifications/")) {
+  if (msg.method.startsWith("notifications/")) {
+    if (!isNotification) {
+      return jsonRpcError(id, -32600, "Invalid Request: notifications must not include an id.");
+    }
     return { httpStatus: 202, body: null };
   }
-  const params = msg.params && typeof msg.params === "object" && !Array.isArray(msg.params) ? msg.params : {};
+  if (isNotification) {
+    return { httpStatus: 202, body: null };
+  }
+  if (Object.prototype.hasOwnProperty.call(msg, "params") && msg.params !== void 0 && !isPlainObject(msg.params)) {
+    return jsonRpcError(id, -32602, "Invalid params: expected an object.");
+  }
+  const params = isPlainObject(msg.params) ? msg.params : {};
   switch (msg.method) {
     case "initialize": {
       const requested = typeof params.protocolVersion === "string" ? params.protocolVersion : "";
@@ -3423,7 +3445,10 @@ async function handleMcpJsonRpc(rawBody, deps) {
       };
     case "tools/call": {
       const name = typeof params.name === "string" ? params.name.trim() : "";
-      const args = params.arguments && typeof params.arguments === "object" && !Array.isArray(params.arguments) ? params.arguments : {};
+      if (Object.prototype.hasOwnProperty.call(params, "arguments") && params.arguments !== void 0 && !isPlainObject(params.arguments)) {
+        return jsonRpcError(id, -32602, 'Invalid params: "arguments" must be an object.');
+      }
+      const args = isPlainObject(params.arguments) ? params.arguments : {};
       if (!name) {
         return jsonRpcError(id, -32602, 'Invalid params: tool "name" is required.');
       }
@@ -3457,19 +3482,20 @@ async function handleMcpJsonRpc(rawBody, deps) {
       }
       if (name === "verify_molecule_properties") {
         const molecule = typeof args.molecule === "string" ? args.molecule.trim() : "";
+        const element = typeof args.element === "string" ? args.element.trim() : "";
         const xyz = typeof args.xyz === "string" ? args.xyz.trim() : "";
-        if (!molecule && !xyz) {
+        if (!molecule && !element && !xyz) {
           return jsonRpcError(
             id,
             -32602,
-            'Invalid params: provide "molecule" (preset, element, or compound name) or "xyz".'
+            'Invalid params: provide at least one of "molecule", "element", or "xyz".'
           );
         }
         try {
           const outcome = await deps.verifyMoleculeProperties({
             ...args,
-            method: typeof args.method === "string" ? args.method : "HF",
-            basis: typeof args.basis === "string" ? args.basis : "sto-3g"
+            method: typeof args.method === "string" && args.method.trim() ? args.method : "B3LYP",
+            basis: typeof args.basis === "string" && args.basis.trim() ? args.basis : "6-31g*"
           });
           if (!outcome.ok) {
             return toolTextResult(id, outcome.error ?? { error: "Calculation failed" }, true);
@@ -4846,7 +4872,7 @@ function createApiApp() {
           calcInput = {
             ...calcInput,
             xyz: resolved.xyz,
-            charge: calcInput.charge !== void 0 ? calcInput.charge : resolved.charge
+            charge: calcInput.charge !== void 0 && calcInput.charge !== null ? calcInput.charge : resolved.charge
           };
           outcome = await executeCalculation(calcInput);
         }

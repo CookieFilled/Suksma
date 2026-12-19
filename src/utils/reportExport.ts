@@ -1,8 +1,19 @@
 import type { CalculationOutput } from '../types/quantum';
 import { formatBenchmarkCsv } from '../quantum/benchmark';
 
-function csvCell(val: unknown): string {
+const FORMULA_LIKE_RE = /^[=+\-@\t\r]/;
+const PLAIN_NUMBER_RE = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/;
+
+export function neutralizeCsvCell(val: unknown): string {
   const str = String(val ?? '');
+  if (FORMULA_LIKE_RE.test(str) && !PLAIN_NUMBER_RE.test(str)) {
+    return `'${str}`;
+  }
+  return str;
+}
+
+function csvCell(val: unknown): string {
+  const str = neutralizeCsvCell(val);
   if (/[",\r\n]/.test(str)) {
     return `"${str.replace(/"/g, '""')}"`;
   }
@@ -182,6 +193,12 @@ function escapePdfString(text: string): string {
     .replace(/Ū/g, 'U')
     .replace(/ṣ/g, 's')
     .replace(/Ṣ/g, 'S')
+    .replace(/Δ/g, 'Delta ')
+    .replace(/μ/g, 'mu')
+    .replace(/⟨/g, '<')
+    .replace(/⟩/g, '>')
+    .replace(/·/g, '-')
+    .replace(/Å/g, 'A')
     .replace(/[^\x20-\x7E]/g, ' ');
   return ascii.replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
 }
@@ -237,9 +254,10 @@ function buildReportLines(calc: CalculationOutput): PdfLine[] {
     ]);
   }
   kv.push(['Wall-Clock Runtime', `${calc.time_seconds.toFixed(4)} s`]);
+  const moldenOk = calc.validation.checks.molden_roundtrip ?? calc.validation.checks.iodata_roundtrip;
   kv.push([
     'Validation Audit',
-    `${calc.validation.status.toUpperCase()} (SCF=${calc.validation.checks.scf_converged}, Molden=${calc.validation.checks.iodata_roundtrip})`,
+    `${calc.validation.status.toUpperCase()} (SCF=${calc.validation.checks.scf_converged}, Molden=${moldenOk})`,
   ]);
 
   for (const [k, v] of kv) {
@@ -258,11 +276,21 @@ function buildReportLines(calc: CalculationOutput): PdfLine[] {
       spaceBefore: 8,
     });
     for (const note of calc.validation.notes) {
-      lines.push({
-        text: `- ${note}`.slice(0, 92),
-        font: 'F1',
-        size: 9,
-      });
+      const full = `- ${note}`;
+      const words = full.split(/\s+/);
+      let line = '';
+      for (const word of words) {
+        const candidate = line ? `${line} ${word}` : word;
+        if (candidate.length > 94 && line) {
+          lines.push({ text: line, font: 'F1', size: 9 });
+          line = `  ${word}`;
+        } else {
+          line = candidate;
+        }
+      }
+      if (line) {
+        lines.push({ text: line, font: 'F1', size: 9 });
+      }
     }
   }
 
@@ -315,6 +343,32 @@ function buildReportLines(calc: CalculationOutput): PdfLine[] {
       i === nOccAlpha - 1 ? ' (HOMO)' : i === nOccAlpha ? ' (LUMO)' : '';
     const row = `${String(i + 1).padStart(5, ' ')}    ${String(occ).padStart(5, ' ')}    ${eEv.toFixed(4).padStart(14, ' ')}    ${eHa.toFixed(6).padStart(16, ' ')}${tag}`;
     lines.push({ text: row, font: 'F3', size: 8.5 });
+  }
+
+  if (calc.mo_energies_beta_ev?.length && calc.mo_occupations_beta?.length) {
+    lines.push({
+      text: '3b. Frontier Molecular Orbitals (Beta Channel Window)',
+      font: 'F2',
+      size: 11,
+      spaceBefore: 10,
+    });
+    lines.push({
+      text: 'MO Index     Occ        Energy (eV)        Energy (Hartree)',
+      font: 'F3',
+      size: 9,
+    });
+    const nOccBeta = calc.n_beta;
+    const startBeta = Math.max(0, nOccBeta - 5);
+    const endBeta = Math.min(calc.mo_energies_beta_ev.length, nOccBeta + 5);
+    for (let i = startBeta; i < endBeta; i++) {
+      const eEv = calc.mo_energies_beta_ev[i];
+      const eHa = eEv / 27.211386245988;
+      const occ = calc.mo_occupations_beta[i] ?? 0;
+      const tag =
+        i === nOccBeta - 1 ? ' (HOMO)' : i === nOccBeta ? ' (LUMO)' : '';
+      const row = `${String(i + 1).padStart(5, ' ')}    ${String(occ).padStart(5, ' ')}    ${eEv.toFixed(4).padStart(14, ' ')}    ${eHa.toFixed(6).padStart(16, ' ')}${tag}`;
+      lines.push({ text: row, font: 'F3', size: 8.5 });
+    }
   }
 
   lines.push({

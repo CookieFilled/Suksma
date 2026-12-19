@@ -14,9 +14,12 @@ interface PeriodicTableModalProps {
 const CATEGORY_LABELS: Array<{ id: 'all' | ElementCategory; label: string }> = [
   { id: 'all', label: 'All 118' },
   { id: 'reactive-nonmetal', label: 'Nonmetals' },
+  { id: 'halogen', label: 'Halogens' },
   { id: 'noble-gas', label: 'Noble Gases' },
+  { id: 'metalloid', label: 'Metalloids' },
   { id: 'alkali-metal', label: 'Alkali' },
   { id: 'alkaline-earth', label: 'Alkaline Earth' },
+  { id: 'post-transition', label: 'Post-Transition' },
   { id: 'transition-metal', label: 'Transition Metals' },
   { id: 'lanthanide', label: 'Lanthanides' },
   { id: 'actinide', label: 'Actinides' },

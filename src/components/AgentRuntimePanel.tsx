@@ -89,20 +89,31 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
     async function mountRuntime() {
       const mountEl = document.querySelector('#agent-app');
       if (!mountEl) return;
-      if (mountEl.getAttribute('data-ns-booted') === '1') return;
-      mountEl.setAttribute('data-ns-booted', '1');
+      if (mountEl.getAttribute('data-ns-booted') === '1' || mountEl.getAttribute('data-ns-booting') === '1') {
+        return;
+      }
+      mountEl.setAttribute('data-ns-booting', '1');
 
       try {
         const runtimeUrl = `${window.location.origin}/runtime/index.js`;
         const mod = await import(/* @vite-ignore */ runtimeUrl);
-        if (cancelled) return;
+        if (cancelled) {
+          mountEl.removeAttribute('data-ns-booting');
+          return;
+        }
 
         const booted = await mod.boot('#agent-app', {
           originUrl: `${window.location.origin}/`,
           sandboxWorkerUrl: `${window.location.origin}/runtime/sandbox-worker.js`,
         });
 
-        if (cancelled) return;
+        if (cancelled) {
+          mountEl.removeAttribute('data-ns-booting');
+          return;
+        }
+
+        mountEl.removeAttribute('data-ns-booting');
+        mountEl.setAttribute('data-ns-booted', '1');
 
         const defaultReview = booted.engine.onActionConfirm;
         booted.engine.onActionConfirm = async (items: Array<{
@@ -121,29 +132,45 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
           return new Promise<boolean>((resolve) => {
             const dlg = document.createElement('dialog');
             dlg.className = 'assistant-review';
-            const benchItem = items.find((i) => i.action === 'benchmark_molecules')!;
-            const mols = Array.isArray(benchItem.arguments?.molecules)
-              ? (benchItem.arguments.molecules as string[]).join(', ')
-              : 'all 5 molecules';
-            const meths = Array.isArray(benchItem.arguments?.methods)
-              ? (benchItem.arguments.methods as Array<{ type: string; basis: string }>)
-                  .map((m) => `${m.type}/${m.basis}`)
-                  .join(', ')
-              : 'HF/sto-3g, B3LYP/6-31g*';
 
             const heading = document.createElement('h2');
             heading.tabIndex = -1;
-            heading.textContent = 'Run Full Quantum Chemistry Benchmark?';
+            heading.textContent =
+              items.length > 1
+                ? `Approve ${items.length} Queued Workbench Actions?`
+                : 'Run Quantum Chemistry Benchmark?';
             const desc = document.createElement('p');
             desc.textContent =
-              'This executes deterministic SCF/DFT calculations on the backend and updates the benchmark table.';
+              items.length > 1
+                ? 'Review every queued action below before execution. Benchmark runs execute deterministic SCF/DFT calculations on the backend.'
+                : 'This executes deterministic SCF/DFT calculations on the backend and updates the benchmark table.';
             const dl = document.createElement('dl');
-            const rows: Array<[string, string]> = [
-              ['Action', 'benchmark_molecules'],
-              ['Targets', mols],
-              ['Methods', meths],
-              ['Destination', `${window.location.origin}/api/benchmark`],
-            ];
+            const rows: Array<[string, string]> = [];
+            items.forEach((item, idx) => {
+              const prefix = items.length > 1 ? `[${idx + 1}] ` : '';
+              if (item.action === 'benchmark_molecules') {
+                const mols = Array.isArray(item.arguments?.molecules)
+                  ? (item.arguments.molecules as string[]).join(', ')
+                  : 'all 5 molecules';
+                const meths = Array.isArray(item.arguments?.methods)
+                  ? (item.arguments.methods as Array<{ type: string; basis: string }>)
+                      .map((m) => `${m.type}/${m.basis}`)
+                      .join(', ')
+                  : 'HF/sto-3g, B3LYP/6-31g*';
+                rows.push(
+                  [`${prefix}Action`, `${item.action} (${item.effect})`],
+                  [`${prefix}Targets`, mols],
+                  [`${prefix}Methods`, meths],
+                  [`${prefix}Destination`, `${item.origin}/api/benchmark`]
+                );
+              } else {
+                rows.push(
+                  [`${prefix}Action`, `${item.action} (${item.effect})`],
+                  [`${prefix}Arguments`, JSON.stringify(item.arguments ?? {})],
+                  [`${prefix}Origin`, item.origin]
+                );
+              }
+            });
             for (const [k, v] of rows) {
               const dt = document.createElement('dt');
               dt.textContent = k;
@@ -156,7 +183,8 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
             const confirmBtn = document.createElement('button');
             confirmBtn.type = 'button';
             confirmBtn.className = 'review-confirm';
-            confirmBtn.textContent = 'Run Benchmark Batch';
+            confirmBtn.textContent =
+              items.length > 1 ? `Approve ${items.length} Actions` : 'Run Benchmark Batch';
             const declineBtn = document.createElement('button');
             declineBtn.type = 'button';
             declineBtn.className = 'review-decline';
@@ -185,16 +213,24 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
         const firstMsg = document.querySelector('#ns-msgs .ns-msg.bot');
         if (firstMsg) {
           firstMsg.textContent =
-            'Site-funded Google Gemini router active (no BYOK key required). Ask me to solve any of the 118 elements, custom XYZ geometries, or run the 5x2 benchmark.';
+            'Checking backend solver and LLM router availability...';
         }
 
         setBootedOk(true);
-        setStatusText('nsDeploy ready · Gemini 3.5 Flash-Lite proxy (BYOK optional)');
+        setStatusText('nsDeploy ready · checking /api/health...');
 
         void fetch('/api/health')
           .then((r) => (r.ok ? r.json() : null))
           .then((health) => {
-            if (cancelled || !health) return;
+            if (cancelled) return;
+            if (!health) {
+              if (firstMsg) {
+                firstMsg.textContent =
+                  'Runtime ready. Could not verify backend health right now — direct workbench controls or BYOK settings remain available.';
+              }
+              setStatusText('nsDeploy ready · health check unavailable');
+              return;
+            }
             const solverLabel =
               health.engine === 'pyscf' && health.pyscf?.version
                 ? `PySCF ${health.pyscf.version}`
@@ -216,9 +252,15 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
             }
           })
           .catch(() => {
-            /* keep default ready status if /api/health probe fails */
+            if (cancelled) return;
+            if (firstMsg) {
+              firstMsg.textContent =
+                'Runtime ready. Could not reach /api/health — open BYOK settings if needed.';
+            }
+            setStatusText('nsDeploy ready · health check unavailable');
           });
       } catch (err) {
+        mountEl.removeAttribute('data-ns-booting');
         if (!cancelled) {
           setStatusText(
             `Agent runtime could not initialize (${err instanceof Error ? err.message : String(err)}). Direct workbench controls remain operational.`

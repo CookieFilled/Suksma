@@ -101,4 +101,36 @@ test('handleMcpJsonRpc executes tools/call and fails closed on invalid requests'
 
   const badReq = await handleMcpJsonRpc({ method: 'ping' }, stubDeps);
   assert.equal((badReq.body?.error as Record<string, unknown>).code, -32600);
+
+  const notifWithId = await handleMcpJsonRpc(
+    { jsonrpc: '2.0', id: 9, method: 'notifications/initialized' },
+    stubDeps
+  );
+  assert.equal((notifWithId.body?.error as Record<string, unknown>).code, -32600);
+
+  const badParams = await handleMcpJsonRpc(
+    { jsonrpc: '2.0', id: 10, method: 'tools/call', params: ['not', 'an', 'object'] },
+    stubDeps
+  );
+  assert.equal((badParams.body?.error as Record<string, unknown>).code, -32602);
+
+  const badArgs = await handleMcpJsonRpc(
+    { jsonrpc: '2.0', id: 11, method: 'tools/call', params: { name: 'verify_molecule_properties', arguments: 'water' } },
+    stubDeps
+  );
+  assert.equal((badArgs.body?.error as Record<string, unknown>).code, -32602);
+
+  const elementDefault = await handleMcpJsonRpc(
+    { jsonrpc: '2.0', id: 12, method: 'tools/call', params: { name: 'verify_molecule_properties', arguments: { element: 'Fe' } } },
+    stubDeps
+  );
+  const elResult = (elementDefault.body?.result as Record<string, unknown>).structuredContent as Record<string, unknown>;
+  assert.equal(elResult.method, 'B3LYP');
+  assert.equal(elResult.basis, '6-31g*');
+
+  const missingTarget = await handleMcpJsonRpc(
+    { jsonrpc: '2.0', id: 13, method: 'tools/call', params: { name: 'verify_molecule_properties', arguments: {} } },
+    stubDeps
+  );
+  assert.equal((missingTarget.body?.error as Record<string, unknown>).code, -32602);
 });

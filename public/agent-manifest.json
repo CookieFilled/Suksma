@@ -14,7 +14,7 @@
       "sample_queries": [
         "Calculate glycine at B3LYP/6-31G* using PubChem 3D",
         "Verify Gold (Au) on PySCF at B3LYP/def2-SVP",
-        "Run the full 5-molecule benchmark across both methods",
+        "Run the full 5-molecule benchmark across HF, B3LYP, PBE, and PBE0",
         "Calculate the energy of aspirin at CCSD(T)"
       ]
     }

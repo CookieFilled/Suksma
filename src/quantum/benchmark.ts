@@ -61,6 +61,15 @@ export function getLatestBenchmarkResults(): CalculationOutput[] {
   return latestBenchmarkResults;
 }
 
+const CSV_FORMULA_RE = /^[=+\-@\t\r]/;
+const CSV_NUMBER_RE = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/;
+
+function escapeBenchmarkCsvCell(val: unknown): string {
+  const raw = String(val ?? '');
+  const safe = CSV_FORMULA_RE.test(raw) && !CSV_NUMBER_RE.test(raw) ? `'${raw}` : raw;
+  return `"${safe.replace(/"/g, '""')}"`;
+}
+
 export function formatBenchmarkCsv(results: CalculationOutput[]): string {
   const headers = [
     'molecule',
@@ -86,12 +95,12 @@ export function formatBenchmarkCsv(results: CalculationOutput[]): string {
   ];
   const rows = results.map((r) =>
     [
-      `"${String(r.molecule).replace(/"/g, '""')}"`,
-      `"${String(r.formula).replace(/"/g, '""')}"`,
-      `"${String(r.point_group).replace(/"/g, '""')}"`,
-      r.method,
-      r.spin_treatment || r.method,
-      r.basis,
+      escapeBenchmarkCsvCell(r.molecule),
+      escapeBenchmarkCsvCell(r.formula),
+      escapeBenchmarkCsvCell(r.point_group),
+      escapeBenchmarkCsvCell(r.method),
+      escapeBenchmarkCsvCell(r.spin_treatment || r.method),
+      escapeBenchmarkCsvCell(r.basis),
       r.charge,
       r.spin,
       r.n_basis,

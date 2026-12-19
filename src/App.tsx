@@ -441,15 +441,38 @@ export default function App() {
     setBasis(b);
   };
 
-  const handleSelectRow = (row: CalculationOutput) => {
-    setSystemMode('presets');
-    setMolecule(row.molecule);
-    setMethod(row.method);
-    setBasis(row.basis);
-    setCharge(row.charge ?? 0);
-    setSpinMode('auto');
-    setCalculation(row);
+  const applyCalculationToWorkbench = (res: CalculationOutput) => {
+    const lowerId = res.molecule.toLowerCase();
+    if (Object.prototype.hasOwnProperty.call(MOLECULES, lowerId)) {
+      setSystemMode('presets');
+      setMolecule(lowerId);
+    } else if (res.atoms && res.atoms.length > 1) {
+      setSystemMode('xyz');
+      setXyzName(res.name || res.molecule);
+      setXyzText(
+        res.atoms
+          .map(
+            (a) =>
+              `${a.element.padEnd(2)} ${a.coordsAng[0].toFixed(6).padStart(11)} ${a.coordsAng[1].toFixed(6).padStart(11)} ${a.coordsAng[2].toFixed(6).padStart(11)}`
+          )
+          .join('\n')
+      );
+      setMolecule(res.molecule);
+    } else {
+      setSystemMode('elements');
+      setElementQuery(res.molecule);
+      setMolecule(res.molecule);
+    }
+    setMethod(res.method);
+    setBasis(res.basis);
+    setCharge(res.charge ?? 0);
+    setSpinMode(res.spin !== undefined ? String(res.spin) : 'auto');
+    setCalculation(res);
     setWorkspaceTab('workbench');
+  };
+
+  const handleSelectRow = (row: CalculationOutput) => {
+    applyCalculationToWorkbench(row);
     scrollTo(0, { offset: 0 });
   };
 
@@ -484,7 +507,7 @@ export default function App() {
       <CursorTrailCanvas />
       <div
         ref={pageRef}
-        className="relative z-10 min-h-screen lg:h-screen lg:overflow-hidden ide-chrome flex flex-col select-none sm:select-auto"
+        className="relative z-10 min-h-screen lg:h-screen lg:overflow-hidden ide-chrome flex flex-col"
       >
         {/* Frosted Rainbow VS Code Title Bar & Command Center */}
         <header className="rainbow-glass-header h-10 px-2.5 flex items-center justify-between gap-3 shrink-0 z-30">
@@ -950,7 +973,7 @@ export default function App() {
                         onChange={(e) => setCharge(Number(e.target.value))}
                         className="ide-input w-full px-2 py-1 text-xs font-mono"
                       >
-                        {[-2, -1, 0, 1, 2, 3].map((q) => (
+                        {Array.from({ length: 13 }, (_, idx) => idx - 6).map((q) => (
                           <option key={q} value={q}>
                             {q > 0 ? `+${q}` : q}
                           </option>
@@ -971,13 +994,25 @@ export default function App() {
                         className="ide-input w-full px-2 py-1 text-xs font-mono"
                       >
                         <option value="auto">Auto</option>
-                        <option value="0">0 (Singlet)</option>
-                        <option value="1">1 (Doublet)</option>
-                        <option value="2">2 (Triplet)</option>
-                        <option value="3">3 (Quartet)</option>
-                        <option value="4">4 (Quintet)</option>
-                        <option value="5">5 (Sextet)</option>
-                        <option value="6">6 (Septet)</option>
+                        {[
+                          [0, 'Singlet'],
+                          [1, 'Doublet'],
+                          [2, 'Triplet'],
+                          [3, 'Quartet'],
+                          [4, 'Quintet'],
+                          [5, 'Sextet'],
+                          [6, 'Septet'],
+                          [7, 'Octet'],
+                          [8, 'Nonet'],
+                          [9, 'Decet'],
+                          [10, 'Undecet'],
+                          [11, 'Duodecet'],
+                          [12, 'Tredecet'],
+                        ].map(([val, label]) => (
+                          <option key={val} value={String(val)}>
+                            {val} ({label})
+                          </option>
+                        ))}
                       </select>
                     </div>
                   </div>
@@ -1640,35 +1675,11 @@ export default function App() {
               latestCalculation={calculation}
               benchmark={benchmark}
               onCalculationResult={(res) => {
-                const lowerId = res.molecule.toLowerCase();
-                if (Object.prototype.hasOwnProperty.call(MOLECULES, lowerId)) {
-                  setSystemMode('presets');
-                  setMolecule(lowerId);
-                } else if (res.atoms && res.atoms.length > 1) {
-                  setSystemMode('xyz');
-                  setXyzName(res.name || res.molecule);
-                  setXyzText(
-                    res.atoms
-                      .map(
-                        (a) =>
-                          `${a.element.padEnd(2)} ${a.coordsAng[0].toFixed(6).padStart(11)} ${a.coordsAng[1].toFixed(6).padStart(11)} ${a.coordsAng[2].toFixed(6).padStart(11)}`
-                      )
-                      .join('\n')
-                  );
-                  setMolecule(res.molecule);
-                } else {
-                  setSystemMode('elements');
-                  setElementQuery(res.molecule);
-                  setMolecule(res.molecule);
-                }
-                setMethod(res.method);
-                setBasis(res.basis);
-                setCharge(res.charge ?? 0);
-                setSpinMode(res.spin !== undefined ? String(res.spin) : 'auto');
-                setCalculation(res);
+                applyCalculationToWorkbench(res);
               }}
               onBenchmarkResult={(bench) => {
                 setBenchmark(bench);
+                setWorkspaceTab('benchmarks');
               }}
             />
           </aside>

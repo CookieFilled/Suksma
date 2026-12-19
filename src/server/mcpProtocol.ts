@@ -65,12 +65,15 @@ export const MCP_TOOLS: McpToolDefinition[] = [
     inputSchema: {
       type: 'object',
       additionalProperties: false,
-      required: ['molecule'],
       properties: {
         molecule: {
           type: 'string',
           description:
             'Preset molecule id (water, methane, ethylene, formaldehyde, benzene, ammonia, co2), periodic element symbol/name (H..Og), or named PubChem 3D compound (e.g. glycine, caffeine).',
+        },
+        element: {
+          type: 'string',
+          description: 'Optional periodic element symbol (H through Og, Z=1..118).',
         },
         xyz: {
           type: 'string',
@@ -91,12 +94,12 @@ export const MCP_TOOLS: McpToolDefinition[] = [
         method: {
           type: 'string',
           enum: [...MCP_METHODS],
-          description: 'Electronic structure method (default HF; PySCF supports HF, B3LYP, PBE, PBE0).',
+          description: 'Electronic structure method (default B3LYP; PySCF supports HF, B3LYP, PBE, PBE0).',
         },
         basis: {
           type: 'string',
           enum: [...MCP_BASES],
-          description: 'Gaussian basis set (default sto-3g; use def2-svp/def2-tzvp for Z=37..86 ECPs on PySCF).',
+          description: 'Gaussian basis set (default 6-31g*; use def2-svp/def2-tzvp for Z=37..86 ECPs on PySCF).',
         },
       },
     },
@@ -149,6 +152,10 @@ function isValidId(id: unknown): id is string | number | null {
   return id === null || typeof id === 'string' || (typeof id === 'number' && Number.isFinite(id));
 }
 
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
 export async function handleMcpJsonRpc(
   rawBody: unknown,
   deps: McpToolDependencies
@@ -168,15 +175,25 @@ export async function handleMcpJsonRpc(
     return jsonRpcError(null, -32600, 'Invalid Request: invalid id.');
   }
 
-  // Handle MCP notifications (e.g. notifications/initialized) with HTTP 202.
-  if (isNotification || msg.method.startsWith('notifications/')) {
+  // Reject notifications carrying an id per JSON-RPC 2.0 / MCP rules.
+  if (msg.method.startsWith('notifications/')) {
+    if (!isNotification) {
+      return jsonRpcError(id, -32600, 'Invalid Request: notifications must not include an id.');
+    }
+    return { httpStatus: 202, body: null };
+  }
+  if (isNotification) {
     return { httpStatus: 202, body: null };
   }
 
-  const params =
-    msg.params && typeof msg.params === 'object' && !Array.isArray(msg.params)
-      ? (msg.params as Record<string, unknown>)
-      : {};
+  if (
+    Object.prototype.hasOwnProperty.call(msg, 'params') &&
+    msg.params !== undefined &&
+    !isPlainObject(msg.params)
+  ) {
+    return jsonRpcError(id, -32602, 'Invalid params: expected an object.');
+  }
+  const params = isPlainObject(msg.params) ? msg.params : {};
 
   switch (msg.method) {
     case 'initialize': {
@@ -224,10 +241,14 @@ export async function handleMcpJsonRpc(
 
     case 'tools/call': {
       const name = typeof params.name === 'string' ? params.name.trim() : '';
-      const args =
-        params.arguments && typeof params.arguments === 'object' && !Array.isArray(params.arguments)
-          ? (params.arguments as Record<string, unknown>)
-          : {};
+      if (
+        Object.prototype.hasOwnProperty.call(params, 'arguments') &&
+        params.arguments !== undefined &&
+        !isPlainObject(params.arguments)
+      ) {
+        return jsonRpcError(id, -32602, 'Invalid params: "arguments" must be an object.');
+      }
+      const args = isPlainObject(params.arguments) ? params.arguments : {};
 
       if (!name) {
         return jsonRpcError(id, -32602, 'Invalid params: tool "name" is required.');
@@ -265,19 +286,20 @@ export async function handleMcpJsonRpc(
 
       if (name === 'verify_molecule_properties') {
         const molecule = typeof args.molecule === 'string' ? args.molecule.trim() : '';
+        const element = typeof args.element === 'string' ? args.element.trim() : '';
         const xyz = typeof args.xyz === 'string' ? args.xyz.trim() : '';
-        if (!molecule && !xyz) {
+        if (!molecule && !element && !xyz) {
           return jsonRpcError(
             id,
             -32602,
-            'Invalid params: provide "molecule" (preset, element, or compound name) or "xyz".'
+            'Invalid params: provide at least one of "molecule", "element", or "xyz".'
           );
         }
         try {
           const outcome = await deps.verifyMoleculeProperties({
             ...args,
-            method: typeof args.method === 'string' ? args.method : 'HF',
-            basis: typeof args.basis === 'string' ? args.basis : 'sto-3g',
+            method: typeof args.method === 'string' && args.method.trim() ? args.method : 'B3LYP',
+            basis: typeof args.basis === 'string' && args.basis.trim() ? args.basis : '6-31g*',
           });
           if (!outcome.ok) {
             return toolTextResult(id, outcome.error ?? { error: 'Calculation failed' }, true);

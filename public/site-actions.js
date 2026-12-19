@@ -130,7 +130,10 @@ export async function executeCalculationWithAutoPubchem(args) {
     calcArgs = {
       ...calcArgs,
       xyz: resolved.xyz,
-      charge: calcArgs.charge !== undefined ? calcArgs.charge : resolved.charge,
+      charge:
+        calcArgs.charge !== undefined && calcArgs.charge !== null
+          ? calcArgs.charge
+          : resolved.charge,
     };
     result = await requestCalculate(calcArgs);
   }
@@ -251,6 +254,14 @@ export function registerActions(actions) {
           type: 'string',
           description:
             'Preset molecule id (water, methane, ethylene, formaldehyde, benzene, ammonia, co2), periodic element symbol/name (H, Fe, Au, Og), diatomic/hydride (N2, HCl), or named PubChem compound (e.g. glycine, aspirin, ethanol, acetone — auto-resolved if xyz is omitted).',
+        },
+        element: {
+          type: 'string',
+          description: 'Optional periodic element symbol (H through Og, Z=1..118).',
+        },
+        name: {
+          type: 'string',
+          description: 'Optional display label for custom XYZ or named geometry.',
         },
         xyz: {
           type: 'string',

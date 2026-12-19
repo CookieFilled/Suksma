@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildMoleculeCsv, buildMoleculePdfBytes } from './reportExport';
+import { buildMoleculeCsv, buildMoleculePdfBytes, neutralizeCsvCell } from './reportExport';
+import { formatBenchmarkCsv } from '../quantum/benchmark';
 import { runSingleCalculation } from '../quantum/validator';
 
 test('Molecule report generator builds structured CSV and valid PDF 1.4 binary', () => {
@@ -22,4 +23,35 @@ test('Molecule report generator builds structured CSV and valid PDF 1.4 binary',
   assert.ok(pdfText.includes('Suksma Electronic Structure Report'));
   assert.ok(pdfText.includes('%%EOF\n'), 'PDF should end with %%EOF marker');
   assert.ok(pdfText.includes('xref\n'), 'PDF should include valid xref table');
+});
+
+test('CSV export neutralizes formula injection while preserving signed numeric values', () => {
+  assert.equal(neutralizeCsvCell('=HYPERLINK("http://evil")'), `'=HYPERLINK("http://evil")`);
+  assert.equal(neutralizeCsvCell('+cmd|"/c calc"!A0'), `'+cmd|"/c calc"!A0`);
+  assert.equal(neutralizeCsvCell('@SUM(1+1)'), `'@SUM(1+1)`);
+  assert.equal(neutralizeCsvCell('-74.96294665'), '-74.96294665');
+  assert.equal(neutralizeCsvCell('-1.2e-4'), '-1.2e-4');
+
+  const calc = runSingleCalculation({
+    molecule: 'water',
+    method: 'HF',
+    basis: 'sto-3g',
+  });
+  const poisoned = { ...calc, molecule: '=CMD()', formula: '+H2O' };
+  const benchCsv = formatBenchmarkCsv([poisoned]);
+  assert.ok(benchCsv.includes(`"'=CMD()"`));
+  assert.ok(benchCsv.includes(`"'+H2O"`));
+  assert.ok(benchCsv.includes('-74.96294'));
+});
+
+test('Open-shell PDF report includes Beta molecular orbitals section and transliterates symbols', () => {
+  const o2 = runSingleCalculation({
+    molecule: 'O2',
+    method: 'HF',
+    basis: 'sto-3g',
+  });
+  assert.ok(o2.mo_energies_beta_ev?.length);
+  const pdfText = new TextDecoder().decode(buildMoleculePdfBytes(o2));
+  assert.ok(pdfText.includes('3b. Frontier Molecular Orbitals \\(Beta Channel Window\\)'));
+  assert.ok(pdfText.includes('<S^2>'));
 });

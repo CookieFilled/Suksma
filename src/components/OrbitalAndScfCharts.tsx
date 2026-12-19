@@ -35,6 +35,12 @@ export const OrbitalAndScfCharts: React.FC<OrbitalAndScfProps> = ({
       ? calculation.mo_occupations_beta
       : calculation.mo_occupations;
   const nOcc = activeChannel === 'beta' ? calculation.n_beta : calculation.n_alpha;
+  const channelGapEv =
+    activeChannel === 'beta' && calculation.mo_energies_beta_ev
+      ? nOcc > 0 && nOcc < energies.length
+        ? Math.max(0, energies[nOcc] - energies[nOcc - 1])
+        : 0
+      : calculation.gap_ev;
 
   const startIdx = Math.max(0, nOcc - 3);
   const endIdx = Math.min(energies.length, Math.max(nOcc + 3, 2));
@@ -155,7 +161,8 @@ export const OrbitalAndScfCharts: React.FC<OrbitalAndScfProps> = ({
                 </div>
               )}
               <span className="text-xs font-mono tabular-nums text-[#0071e3] dark:text-[#0a84ff] font-medium whitespace-nowrap shrink-0">
-                dE = {calculation.gap_ev.toFixed(3)} eV
+                {isOpenShell ? `dE (${activeChannel}) = ` : 'dE = '}
+                {channelGapEv.toFixed(3)} eV
               </span>
             </div>
           </div>
@@ -203,7 +210,7 @@ export const OrbitalAndScfCharts: React.FC<OrbitalAndScfProps> = ({
                 : mo.occ > 0
                 ? 'fill-[#1d1d1f] dark:fill-[#d1d1d6]'
                 : 'fill-[#6e6e73] dark:fill-[#8e8e93]';
-              const spinGlyph = isOpenShell ? (activeChannel === 'alpha' ? '^' : 'v') : '^v';
+              const spinGlyph = isOpenShell ? (activeChannel === 'alpha' ? '↑' : '↓') : '↑↓';
               return (
                 <g key={mo.idx}>
                   <line
@@ -229,7 +236,7 @@ export const OrbitalAndScfCharts: React.FC<OrbitalAndScfProps> = ({
                   {mo.occ > 0 && (
                     <text
                       x="108"
-                      y={ly + 3.5}
+                      y={y - 3.5}
                       textAnchor="middle"
                       className="text-[9.5px] font-mono fill-[#1d1d1f] dark:fill-[#e5e5ea]"
                     >
@@ -330,182 +337,272 @@ interface BenchmarkChartsProps {
   results: CalculationOutput[];
 }
 
+const GAP_SERIES_STYLES = [
+  {
+    swatch: 'bg-[#a1a1aa] dark:bg-[#52525b]',
+    bar: 'fill-[#a1a1aa] dark:fill-[#52525b]',
+    label: 'fill-[#6e6e73] dark:fill-[#a1a1aa]',
+  },
+  {
+    swatch: 'bg-[#0071e3] dark:bg-[#0a84ff]',
+    bar: 'fill-[#0071e3] dark:fill-[#0a84ff]',
+    label: 'fill-[#0071e3] dark:fill-[#60a5fa]',
+  },
+  {
+    swatch: 'bg-[#34a853] dark:bg-[#30d158]',
+    bar: 'fill-[#34a853] dark:fill-[#30d158]',
+    label: 'fill-[#15803d] dark:fill-[#4ade80]',
+  },
+  {
+    swatch: 'bg-[#ea4335] dark:bg-[#ff453a]',
+    bar: 'fill-[#ea4335] dark:fill-[#ff453a]',
+    label: 'fill-[#b91c1c] dark:fill-[#fb7185]',
+  },
+  {
+    swatch: 'bg-[#d97706] dark:bg-[#ffd60a]',
+    bar: 'fill-[#d97706] dark:fill-[#ffd60a]',
+    label: 'fill-[#b45309] dark:fill-[#facc15]',
+  },
+  {
+    swatch: 'bg-[#7c3aed] dark:bg-[#a78bfa]',
+    bar: 'fill-[#7c3aed] dark:fill-[#a78bfa]',
+    label: 'fill-[#6d28d9] dark:fill-[#c4b5fd]',
+  },
+];
+
+const TIME_SERIES_STYLES = [
+  {
+    swatch: 'bg-[#d4d4d8] dark:bg-[#52525b]',
+    bar: 'fill-[#d4d4d8] dark:fill-[#52525b]',
+    label: 'fill-[#6e6e73] dark:fill-[#a1a1aa]',
+  },
+  {
+    swatch: 'bg-[#1d1d1f] dark:bg-[#f5f5f7]',
+    bar: 'fill-[#1d1d1f] dark:fill-[#f5f5f7]',
+    label: 'fill-[#1d1d1f] dark:fill-[#f5f5f7]',
+  },
+  {
+    swatch: 'bg-[#0f766e] dark:bg-[#2dd4bf]',
+    bar: 'fill-[#0f766e] dark:fill-[#2dd4bf]',
+    label: 'fill-[#0f766e] dark:fill-[#5eead4]',
+  },
+  {
+    swatch: 'bg-[#be123c] dark:bg-[#fb7185]',
+    bar: 'fill-[#be123c] dark:fill-[#fb7185]',
+    label: 'fill-[#be123c] dark:fill-[#fda4af]',
+  },
+  {
+    swatch: 'bg-[#b45309] dark:bg-[#fbbf24]',
+    bar: 'fill-[#b45309] dark:fill-[#fbbf24]',
+    label: 'fill-[#b45309] dark:fill-[#fcd34d]',
+  },
+  {
+    swatch: 'bg-[#5b21b6] dark:bg-[#c4b5fd]',
+    bar: 'fill-[#5b21b6] dark:fill-[#c4b5fd]',
+    label: 'fill-[#5b21b6] dark:fill-[#ddd6fe]',
+  },
+];
+
+function formatSeriesLabel(key: string): string {
+  const [method, basis] = key.split('/');
+  return `${method}/${(basis || '').toUpperCase()}`;
+}
+
 export const BenchmarkCharts: React.FC<BenchmarkChartsProps> = ({ results }) => {
   if (!results.length) return null;
 
+  const seriesKey = (r: CalculationOutput) => `${r.method}/${r.basis}`;
   const molecules = Array.from(new Set(results.map((r) => r.molecule)));
-  const maxGap = Math.max(...results.map((r) => r.gap_ev), 10);
-  const maxTime = Math.max(...results.map((r) => r.time_seconds), 1);
+  const seriesKeys = Array.from(new Set(results.map(seriesKey)));
+
+  const maxGap = Math.max(...results.map((r) => Math.max(0, r.gap_ev)), 10);
+  const maxTime = Math.max(...results.map((r) => Math.max(0, r.time_seconds)), 1);
+
+  const barWidth = Math.max(10, Math.min(20, Math.floor(54 / Math.max(seriesKeys.length, 1))));
+  const barGap = 3;
+  const clusterWidth = seriesKeys.length * barWidth + Math.max(0, seriesKeys.length - 1) * barGap;
+  const groupWidth = Math.max(76, clusterWidth + 30);
+  const vbWidth = Math.max(460, 62 + molecules.length * groupWidth + 16);
+  const xAxisEnd = vbWidth - 16;
 
   return (
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 pt-5 border-t border-[#e5e5e5] dark:border-[#2b2b2b]">
-      <div>
-        <div className="flex items-center justify-between mb-3">
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 pt-5 border-t border-[#e5e5e5] dark:border-[#2b2b2b]">
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
           <h4 className="text-sm font-display font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
-            HOMO-LUMO Gap: HF/STO-3G vs B3LYP/6-31G*
+            HOMO-LUMO Gap ({seriesKeys.length} {seriesKeys.length === 1 ? 'method' : 'methods'})
           </h4>
-          <div className="flex items-center gap-3 text-xs text-[#6e6e73] dark:text-[#98989d]">
-            <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-xs bg-[#a1a1aa] dark:bg-[#52525b] inline-block" /> HF/STO-3G
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-xs bg-[#0071e3] dark:bg-[#0a84ff] inline-block" /> B3LYP/6-31G*
-            </span>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#6e6e73] dark:text-[#98989d]">
+            {seriesKeys.map((key, idx) => {
+              const style = GAP_SERIES_STYLES[idx % GAP_SERIES_STYLES.length];
+              return (
+                <span key={key} className="inline-flex items-center gap-1.5 font-mono text-[11px]">
+                  <span className={`w-2.5 h-2.5 rounded-xs inline-block ${style.swatch}`} />
+                  {formatSeriesLabel(key)}
+                </span>
+              );
+            })}
           </div>
         </div>
-        <svg viewBox="0 0 460 220" className="w-full h-56" role="img" aria-label="HOMO-LUMO gap grouped bar chart">
-          <line x1="48" y1="16" x2="48" y2="176" className="stroke-black/15 dark:stroke-white/15" strokeWidth="1" />
-          <line x1="48" y1="176" x2="444" y2="176" className="stroke-black/15 dark:stroke-white/15" strokeWidth="1" />
-          <text x="8" y="24" className="text-[10px] font-mono fill-[#8e8e93]">
-            {maxGap.toFixed(0)} eV
-          </text>
-          <text x="16" y="176" className="text-[10px] font-mono fill-[#8e8e93]">
-            0 eV
-          </text>
+        <div className="overflow-x-auto">
+          <svg
+            viewBox={`0 0 ${vbWidth} 220`}
+            className="w-full h-56"
+            style={{ minWidth: molecules.length > 5 ? `${vbWidth}px` : undefined }}
+            role="img"
+            aria-label="HOMO-LUMO gap grouped bar chart"
+          >
+            <line x1="48" y1="16" x2="48" y2="176" className="stroke-black/15 dark:stroke-white/15" strokeWidth="1" />
+            <line x1="48" y1="176" x2={xAxisEnd} y2="176" className="stroke-black/15 dark:stroke-white/15" strokeWidth="1" />
+            <text x="8" y="24" className="text-[10px] font-mono fill-[#8e8e93]">
+              {maxGap.toFixed(0)} eV
+            </text>
+            <text x="16" y="176" className="text-[10px] font-mono fill-[#8e8e93]">
+              0 eV
+            </text>
 
-          {molecules.map((mol, i) => {
-            const hf = results.find((r) => r.molecule === mol && r.method === 'HF');
-            const dft = results.find((r) => r.molecule === mol && r.method === 'B3LYP');
-            const cx = 86 + i * 76;
-            const hHf = hf ? (hf.gap_ev / maxGap) * 148 : 0;
-            const hDft = dft ? (dft.gap_ev / maxGap) * 148 : 0;
+            {molecules.map((mol, i) => {
+              const cx = 56 + i * groupWidth + groupWidth / 2;
+              const startX = cx - clusterWidth / 2;
+              const shortLabel = mol.length > 12 ? `${mol.slice(0, 11)}…` : mol;
 
-            return (
-              <g key={mol}>
-                {hf && (
-                  <>
-                    <rect
-                      x={cx - 20}
-                      y={176 - hHf}
-                      width="18"
-                      height={hHf}
-                      className="fill-[#a1a1aa] dark:fill-[#52525b]"
-                      rx="4"
-                    />
-                    <text
-                      x={cx - 11}
-                      y={171 - hHf}
-                      textAnchor="middle"
-                      className="text-[9px] font-mono fill-[#6e6e73] dark:fill-[#a1a1aa]"
-                    >
-                      {hf.gap_ev.toFixed(1)}
-                    </text>
-                  </>
-                )}
-                {dft && (
-                  <>
-                    <rect
-                      x={cx + 2}
-                      y={176 - hDft}
-                      width="18"
-                      height={hDft}
-                      className="fill-[#0071e3] dark:fill-[#0a84ff]"
-                      rx="4"
-                    />
-                    <text
-                      x={cx + 11}
-                      y={171 - hDft}
-                      textAnchor="middle"
-                      className="text-[9px] font-mono fill-[#0071e3] dark:fill-[#60a5fa]"
-                    >
-                      {dft.gap_ev.toFixed(1)}
-                    </text>
-                  </>
-                )}
-                <text
-                  x={cx}
-                  y="195"
-                  textAnchor="middle"
-                  className="text-[10px] font-sans fill-[#1d1d1f] dark:fill-[#d1d1d6] capitalize"
-                >
-                  {mol}
-                </text>
-              </g>
-            );
-          })}
-        </svg>
+              return (
+                <g key={mol}>
+                  {seriesKeys.map((key, sIdx) => {
+                    const entry = results.find((r) => r.molecule === mol && seriesKey(r) === key);
+                    if (!entry) return null;
+                    const clampedGap = Math.max(0, entry.gap_ev);
+                    const barH = (clampedGap / maxGap) * 148;
+                    const bx = startX + sIdx * (barWidth + barGap);
+                    const style = GAP_SERIES_STYLES[sIdx % GAP_SERIES_STYLES.length];
+                    return (
+                      <g key={key}>
+                        <rect
+                          x={bx}
+                          y={176 - barH}
+                          width={barWidth}
+                          height={barH}
+                          className={style.bar}
+                          rx="4"
+                        >
+                          <title>
+                            {mol} · {formatSeriesLabel(key)}: {entry.gap_ev.toFixed(3)} eV
+                          </title>
+                        </rect>
+                        <text
+                          x={bx + barWidth / 2}
+                          y={171 - barH}
+                          textAnchor="middle"
+                          className={`text-[8.5px] font-mono ${style.label}`}
+                        >
+                          {clampedGap.toFixed(1)}
+                        </text>
+                      </g>
+                    );
+                  })}
+                  <text
+                    x={cx}
+                    y="195"
+                    textAnchor="middle"
+                    className="text-[10px] font-sans fill-[#1d1d1f] dark:fill-[#d1d1d6] capitalize"
+                  >
+                    <title>{mol}</title>
+                    {shortLabel}
+                  </text>
+                </g>
+              );
+            })}
+          </svg>
+        </div>
       </div>
 
-      <div>
-        <div className="flex items-center justify-between mb-3">
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
           <h4 className="text-sm font-display font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
             Wall-Clock SCF Runtime (seconds)
           </h4>
-          <span className="text-xs font-mono text-[#6e6e73] dark:text-[#98989d]">
-            Method + basis scaling
-          </span>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#6e6e73] dark:text-[#98989d]">
+            {seriesKeys.map((key, idx) => {
+              const style = TIME_SERIES_STYLES[idx % TIME_SERIES_STYLES.length];
+              return (
+                <span key={key} className="inline-flex items-center gap-1.5 font-mono text-[11px]">
+                  <span className={`w-2.5 h-2.5 rounded-xs inline-block ${style.swatch}`} />
+                  {formatSeriesLabel(key)}
+                </span>
+              );
+            })}
+          </div>
         </div>
-        <svg viewBox="0 0 460 220" className="w-full h-56" role="img" aria-label="Wall-clock runtime bar chart">
-          <line x1="48" y1="16" x2="48" y2="176" className="stroke-black/15 dark:stroke-white/15" strokeWidth="1" />
-          <line x1="48" y1="176" x2="444" y2="176" className="stroke-black/15 dark:stroke-white/15" strokeWidth="1" />
-          <text x="8" y="24" className="text-[10px] font-mono fill-[#8e8e93]">
-            {maxTime.toFixed(1)}s
-          </text>
-          <text x="18" y="176" className="text-[10px] font-mono fill-[#8e8e93]">
-            0s
-          </text>
+        <div className="overflow-x-auto">
+          <svg
+            viewBox={`0 0 ${vbWidth} 220`}
+            className="w-full h-56"
+            style={{ minWidth: molecules.length > 5 ? `${vbWidth}px` : undefined }}
+            role="img"
+            aria-label="Wall-clock runtime bar chart"
+          >
+            <line x1="48" y1="16" x2="48" y2="176" className="stroke-black/15 dark:stroke-white/15" strokeWidth="1" />
+            <line x1="48" y1="176" x2={xAxisEnd} y2="176" className="stroke-black/15 dark:stroke-white/15" strokeWidth="1" />
+            <text x="8" y="24" className="text-[10px] font-mono fill-[#8e8e93]">
+              {maxTime.toFixed(1)}s
+            </text>
+            <text x="18" y="176" className="text-[10px] font-mono fill-[#8e8e93]">
+              0s
+            </text>
 
-          {molecules.map((mol, i) => {
-            const hf = results.find((r) => r.molecule === mol && r.method === 'HF');
-            const dft = results.find((r) => r.molecule === mol && r.method === 'B3LYP');
-            const cx = 86 + i * 76;
-            const hHf = hf ? Math.max((hf.time_seconds / maxTime) * 148, 3) : 0;
-            const hDft = dft ? Math.max((dft.time_seconds / maxTime) * 148, 3) : 0;
+            {molecules.map((mol, i) => {
+              const cx = 56 + i * groupWidth + groupWidth / 2;
+              const startX = cx - clusterWidth / 2;
+              const shortLabel = mol.length > 12 ? `${mol.slice(0, 11)}…` : mol;
 
-            return (
-              <g key={mol}>
-                {hf && (
-                  <>
-                    <rect
-                      x={cx - 20}
-                      y={176 - hHf}
-                      width="18"
-                      height={hHf}
-                      className="fill-[#d4d4d8] dark:fill-[#52525b]"
-                      rx="4"
-                    />
-                    <text
-                      x={cx - 11}
-                      y={171 - hHf}
-                      textAnchor="middle"
-                      className="text-[9px] font-mono fill-[#6e6e73] dark:fill-[#a1a1aa]"
-                    >
-                      {hf.time_seconds.toFixed(2)}
-                    </text>
-                  </>
-                )}
-                {dft && (
-                  <>
-                    <rect
-                      x={cx + 2}
-                      y={176 - hDft}
-                      width="18"
-                      height={hDft}
-                      className="fill-[#1d1d1f] dark:fill-[#f5f5f7]"
-                      rx="4"
-                    />
-                    <text
-                      x={cx + 11}
-                      y={171 - hDft}
-                      textAnchor="middle"
-                      className="text-[9px] font-mono fill-[#1d1d1f] dark:fill-[#f5f5f7]"
-                    >
-                      {dft.time_seconds.toFixed(2)}
-                    </text>
-                  </>
-                )}
-                <text
-                  x={cx}
-                  y="195"
-                  textAnchor="middle"
-                  className="text-[10px] font-sans fill-[#1d1d1f] dark:fill-[#d1d1d6] capitalize"
-                >
-                  {mol}
-                </text>
-              </g>
-            );
-          })}
-        </svg>
+              return (
+                <g key={mol}>
+                  {seriesKeys.map((key, sIdx) => {
+                    const entry = results.find((r) => r.molecule === mol && seriesKey(r) === key);
+                    if (!entry) return null;
+                    const clampedTime = Math.max(0, entry.time_seconds);
+                    const barH = Math.max((clampedTime / maxTime) * 148, 3);
+                    const bx = startX + sIdx * (barWidth + barGap);
+                    const style = TIME_SERIES_STYLES[sIdx % TIME_SERIES_STYLES.length];
+                    return (
+                      <g key={key}>
+                        <rect
+                          x={bx}
+                          y={176 - barH}
+                          width={barWidth}
+                          height={barH}
+                          className={style.bar}
+                          rx="4"
+                        >
+                          <title>
+                            {mol} · {formatSeriesLabel(key)}: {clampedTime.toFixed(3)}s
+                          </title>
+                        </rect>
+                        <text
+                          x={bx + barWidth / 2}
+                          y={171 - barH}
+                          textAnchor="middle"
+                          className={`text-[8.5px] font-mono ${style.label}`}
+                        >
+                          {clampedTime.toFixed(2)}
+                        </text>
+                      </g>
+                    );
+                  })}
+                  <text
+                    x={cx}
+                    y="195"
+                    textAnchor="middle"
+                    className="text-[10px] font-sans fill-[#1d1d1f] dark:fill-[#d1d1d6] capitalize"
+                  >
+                    <title>{mol}</title>
+                    {shortLabel}
+                  </text>
+                </g>
+              );
+            })}
+          </svg>
+        </div>
       </div>
     </div>
   );
