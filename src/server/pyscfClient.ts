@@ -23,6 +23,7 @@ export interface PyscfHealthStatus {
   configured: boolean;
   reachable: boolean;
   version: string | null;
+  iodata_version?: string | null;
   service_host: string | null;
   hosting_provider: string | null;
   methods: string[];
@@ -317,6 +318,7 @@ export async function probePyscfHealth(
     }
     const data = (await resp.json()) as {
       version?: unknown;
+      iodata_version?: unknown;
       methods?: unknown;
       bases?: unknown;
       ecp_bases?: unknown;
@@ -325,6 +327,7 @@ export async function probePyscfHealth(
       configured: true,
       reachable: true,
       version: typeof data.version === 'string' ? data.version : null,
+      iodata_version: typeof data.iodata_version === 'string' ? data.iodata_version : null,
       service_host: hostInfo.service_host,
       hosting_provider: hostInfo.hosting_provider,
       methods: Array.isArray(data.methods) ? data.methods.filter((v): v is string => typeof v === 'string') : [...PYSCF_SUPPORTED_METHODS],

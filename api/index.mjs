@@ -3237,6 +3237,7 @@ async function probePyscfHealth(config = readPyscfConfig(), fetchImpl = fetch, b
       configured: true,
       reachable: true,
       version: typeof data.version === "string" ? data.version : null,
+      iodata_version: typeof data.iodata_version === "string" ? data.iodata_version : null,
       service_host: hostInfo.service_host,
       hosting_provider: hostInfo.hosting_provider,
       methods: Array.isArray(data.methods) ? data.methods.filter((v) => typeof v === "string") : [...PYSCF_SUPPORTED_METHODS],

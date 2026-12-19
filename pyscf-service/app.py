@@ -19,6 +19,7 @@ import io
 import math
 import os
 import re
+import tempfile
 import threading
 import time
 from typing import Any, Optional
@@ -332,14 +333,23 @@ def resolve_atoms(payload: CalculatePayload) -> tuple[list[tuple[str, tuple[floa
     return atoms, meta
 
 
+def _get_iodata_module() -> tuple[Any, Optional[str]]:
+    try:
+        import iodata  # type: ignore[import-not-found]
+        return iodata, str(getattr(iodata, "__version__", "installed"))
+    except Exception:
+        return None, None
+
+
 def audit_molden_text(
     molden_text: str,
     expected_atoms: int,
     expected_electrons: int,
     expected_mos: int,
-) -> bool:
+    expected_energies_ha: Optional[list[float]] = None,
+) -> tuple[bool, str]:
     if "[Molden Format]" not in molden_text or "[GTO]" not in molden_text or "[MO]" not in molden_text:
-        return False
+        return False, "Missing required [Molden Format], [GTO], or [MO] section."
     in_atoms = False
     atom_rows = 0
     for raw_line in molden_text.splitlines():
@@ -352,14 +362,119 @@ def audit_molden_text(
         if in_atoms and len(line.split()) >= 6:
             atom_rows += 1
     if atom_rows != expected_atoms:
-        return False
-    enes = re.findall(r"Ene\s*=\s*([0-9.eE+-]+)", molden_text)
+        return False, f"Atom count mismatch (parsed {atom_rows}, expected {expected_atoms})."
+    enes = [float(val) for val in re.findall(r"Ene\s*=\s*([0-9.eE+-]+)", molden_text)]
     if len(enes) < expected_mos:
-        return False
+        return False, f"MO count mismatch (parsed {len(enes)}, expected {expected_mos})."
+    if expected_energies_ha is not None and len(expected_energies_ha) == expected_mos:
+        if len(enes) != expected_mos:
+            return False, f"MO count mismatch (parsed {len(enes)}, expected {expected_mos})."
+        max_diff = max(abs(a - b) for a, b in zip(sorted(enes), sorted(expected_energies_ha)))
+        if max_diff > 1e-4:
+            return False, f"MO energy mismatch (max delta {max_diff:.2e} Ha > 1e-4 Ha)."
     occs = [float(val) for val in re.findall(r"Occup\s*=\s*([0-9.eE+-]+)", molden_text)]
     if not occs:
-        return False
-    return abs(sum(occs) - expected_electrons) < 1e-2
+        return False, "Missing MO occupation entries."
+    occ_sum = sum(occs)
+    if abs(occ_sum - expected_electrons) >= 1e-2:
+        return False, f"Electron sum mismatch (parsed {occ_sum:.4f}, expected {expected_electrons})."
+    return True, "Validated [Atoms]/[GTO]/[MO] counts, electron sum, and MO energies (<= 1e-4 Ha)."
+
+
+def audit_wavefunction_with_iodata(
+    molden_text: str,
+    expected_atoms: int,
+    expected_electrons: int,
+    expected_mos: int,
+    expected_energies_ha: list[float],
+) -> tuple[bool, str, str]:
+    """
+    Round-trip the generated Molden wavefunction through qc-iodata (when installed),
+    verifying atom count, MO count, electron count, and MO eigenvalues (<= 1e-4 Ha).
+    Falls back to strict regex Molden verification only if qc-iodata is unavailable
+    or hits an unsupported Molden basis angular momentum (e.g. superheavy g-shells).
+    """
+    iodata_mod, iodata_ver = _get_iodata_module()
+    if iodata_mod is None:
+        ok, detail = audit_molden_text(
+            molden_text, expected_atoms, expected_electrons, expected_mos, expected_energies_ha
+        )
+        return ok, "molden-parser", f"Molden strict round-trip (qc-iodata unavailable): {detail}"
+
+    tmp_path = ""
+    try:
+        import numpy as np
+
+        with tempfile.NamedTemporaryFile(
+            mode="w", suffix=".molden", encoding="utf-8", delete=False
+        ) as tmp:
+            tmp.write(molden_text)
+            tmp_path = tmp.name
+
+        loaded = iodata_mod.load_one(tmp_path, fmt="molden", norm_threshold=1e-2)
+        parsed_atoms = len(loaded.atcoords) if loaded.atcoords is not None else 0
+        if parsed_atoms != expected_atoms:
+            return (
+                False,
+                f"qc-iodata {iodata_ver}",
+                f"qc-iodata {iodata_ver} atom count mismatch ({parsed_atoms} != {expected_atoms}).",
+            )
+        if loaded.mo is None or loaded.mo.energies is None or loaded.mo.occs is None:
+            return (
+                False,
+                f"qc-iodata {iodata_ver}",
+                f"qc-iodata {iodata_ver} found no [MO] dataset.",
+            )
+        parsed_enes = [float(x) for x in np.asarray(loaded.mo.energies, dtype=float).ravel()]
+        parsed_occs = [float(x) for x in np.asarray(loaded.mo.occs, dtype=float).ravel()]
+        if len(parsed_enes) != expected_mos:
+            return (
+                False,
+                f"qc-iodata {iodata_ver}",
+                f"qc-iodata {iodata_ver} MO count mismatch ({len(parsed_enes)} != {expected_mos}).",
+            )
+        max_diff = max(abs(a - b) for a, b in zip(sorted(parsed_enes), sorted(expected_energies_ha)))
+        if max_diff > 1e-4:
+            return (
+                False,
+                f"qc-iodata {iodata_ver}",
+                f"qc-iodata {iodata_ver} MO energy mismatch (max delta {max_diff:.2e} Ha > 1e-4 Ha).",
+            )
+        occ_sum = sum(parsed_occs)
+        if abs(occ_sum - expected_electrons) >= 1e-2:
+            return (
+                False,
+                f"qc-iodata {iodata_ver}",
+                f"qc-iodata {iodata_ver} electron sum mismatch ({occ_sum:.4f} != {expected_electrons}).",
+            )
+        return (
+            True,
+            f"qc-iodata {iodata_ver}",
+            f"Wavefunction round-trip verified with qc-iodata {iodata_ver} (atoms={parsed_atoms}, MOs={len(parsed_enes)}, max |dE|={max_diff:.2e} Ha).",
+        )
+    except Exception as exc:
+        msg = str(exc)
+        # Only fall back on known format-extension limitations (e.g. g-shells / exotic basis types).
+        if isinstance(exc, NotImplementedError) or "angular momentum" in msg.lower() or "unsupported" in msg.lower():
+            ok, detail = audit_molden_text(
+                molden_text, expected_atoms, expected_electrons, expected_mos, expected_energies_ha
+            )
+            return (
+                ok,
+                "molden-parser",
+                f"Strict Molden fallback ({msg[:80]}): {detail}",
+            )
+        return (
+            False,
+            f"qc-iodata {iodata_ver}",
+            f"qc-iodata {iodata_ver} failed to parse Molden output: {msg[:140]}",
+        )
+    finally:
+        if tmp_path:
+            try:
+                os.unlink(tmp_path)
+            except OSError:
+                pass
 
 
 def _extract_single_orbital(
@@ -708,7 +823,14 @@ def run_pyscf_sync(payload: CalculatePayload) -> dict[str, Any]:
             molden.orbital_coeff(mol, buf, mf.mo_coeff, ene=mf.mo_energy, occ=mf.mo_occ)
         molden_full = buf.getvalue()
         expected_mos = len(mo_energies_ev) * (2 if is_open else 1)
-        molden_ok = audit_molden_text(molden_full, int(mol.natm), n_elec, expected_mos)
+        expected_energies_ha = (
+            [float(x) for x in mf.mo_energy[0]] + [float(x) for x in mf.mo_energy[1]]
+            if is_open
+            else [float(x) for x in mf.mo_energy]
+        )
+        molden_ok, iodata_auditor, audit_note = audit_wavefunction_with_iodata(
+            molden_full, int(mol.natm), n_elec, expected_mos, expected_energies_ha
+        )
         molden_preview = molden_full[:4000]
 
         atom_charges = mol.atom_charges()
@@ -746,7 +868,10 @@ def run_pyscf_sync(payload: CalculatePayload) -> dict[str, Any]:
         "molden_roundtrip": molden_ok,
         "iodata_roundtrip": molden_ok,
     }
-    notes: list[str] = [f"Computed with genuine PySCF {pyscf.__version__} (libcint/libxc)."]
+    notes: list[str] = [
+        f"Computed with genuine PySCF {pyscf.__version__} (libcint/libxc).",
+        audit_note,
+    ]
 
     if meta["is_symmetric_nonpolar"]:
         zero_ok = dip_mag < 0.01
@@ -776,6 +901,7 @@ def run_pyscf_sync(payload: CalculatePayload) -> dict[str, Any]:
         "engine": f"PySCF {pyscf.__version__}",
         "engine_version": str(pyscf.__version__),
         "engine_mode": "pyscf",
+        "iodata_auditor": iodata_auditor,
         "charge": payload.charge,
         "spin": spin,
         "multiplicity": spin + 1,
@@ -827,10 +953,12 @@ def run_pyscf_sync(payload: CalculatePayload) -> dict[str, Any]:
 def health() -> dict[str, Any]:
     import pyscf
 
+    _, iodata_ver = _get_iodata_module()
     return {
         "status": "ok",
         "engine": "pyscf",
         "version": str(pyscf.__version__),
+        "iodata_version": iodata_ver,
         "methods": list(ALLOWED_METHODS),
         "bases": list(ALLOWED_BASES),
         "ecp_bases": sorted(ECP_BASES),

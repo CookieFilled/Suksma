@@ -84,6 +84,7 @@ export interface CalculationOutput {
   engine?: string;
   engine_version?: string;
   engine_mode?: 'pyscf' | 'builtin-ts';
+  iodata_auditor?: string;
   charge: number;
   spin: number;
   multiplicity: number;

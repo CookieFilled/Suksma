@@ -56,7 +56,7 @@ import type {
 
 type WorkspaceTab = 'workbench' | 'benchmarks' | 'pipeline' | 'protocol';
 type SystemMode = 'presets' | 'elements' | 'xyz';
-type InspectorTab = 'orbitals' | 'scf' | 'wavefunction';
+type InspectorTab = 'orbitals' | 'scf' | 'dos' | 'charges' | 'wavefunction';
 
 const WORKSPACE_TABS: Array<{ id: WorkspaceTab; label: string; fileTag: string; dotColor: string }> = [
   { id: 'workbench', label: 'Workbench', fileTag: 'viewport.3d', dotColor: '#3794ff' },
@@ -68,6 +68,8 @@ const WORKSPACE_TABS: Array<{ id: WorkspaceTab; label: string; fileTag: string; 
 const INSPECTOR_TABS: Array<{ id: InspectorTab; label: string }> = [
   { id: 'orbitals', label: 'Orbitals' },
   { id: 'scf', label: 'SCF Curve' },
+  { id: 'dos', label: 'DOS' },
+  { id: 'charges', label: 'Charges' },
   { id: 'wavefunction', label: 'Wavefunction' },
 ];
 
@@ -1422,7 +1424,11 @@ export default function App() {
                             ? `ΔE ${calculation.gap_ev.toFixed(2)} eV`
                             : inspectorTab === 'scf'
                               ? `${calculation.iterations} SCF cyc`
-                              : `${calculation.n_basis} AOs`}
+                              : inspectorTab === 'dos'
+                                ? `${calculation.mo_energies_ev.length} MOs · σ 0.8 eV`
+                                : inspectorTab === 'charges'
+                                  ? `${calculation.atoms.length} atoms · μ ${calculation.dipole_debye.toFixed(2)} D`
+                                  : `${calculation.n_basis} AOs`}
                         </span>
                       )}
                       <Terminal className="w-3.5 h-3.5 text-[#5c6370] dark:text-[#8b93a6]" aria-hidden="true" />
@@ -1471,6 +1477,14 @@ export default function App() {
 
                     {inspectorTab === 'scf' && (
                       <OrbitalAndScfCharts calculation={calculation} mode="scf" fillHeight />
+                    )}
+
+                    {inspectorTab === 'dos' && (
+                      <OrbitalAndScfCharts calculation={calculation} mode="dos" fillHeight />
+                    )}
+
+                    {inspectorTab === 'charges' && (
+                      <OrbitalAndScfCharts calculation={calculation} mode="charges" fillHeight />
                     )}
 
                     {inspectorTab === 'wavefunction' && (
@@ -1536,7 +1550,9 @@ export default function App() {
                                 >
                                   {(calculation.validation.checks.molden_roundtrip ??
                                   calculation.validation.checks.iodata_roundtrip)
-                                    ? 'Verified'
+                                    ? calculation.iodata_auditor
+                                      ? `Verified (${calculation.iodata_auditor})`
+                                      : 'Verified'
                                     : 'Mismatch'}
                                 </span>
                               </div>
