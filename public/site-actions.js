@@ -77,10 +77,41 @@ export function summarizeCalculation(result, pubchemMeta = null) {
   };
 }
 
+async function requestCalculate(payload) {
+  const params = new URLSearchParams();
+  if (payload?.molecule) params.set('molecule', String(payload.molecule));
+  if (payload?.element) params.set('element', String(payload.element));
+  if (payload?.name) params.set('name', String(payload.name));
+  if (payload?.xyz) params.set('xyz', String(payload.xyz));
+  if (payload?.charge !== undefined && payload?.charge !== null && payload?.charge !== '') {
+    params.set('charge', String(payload.charge));
+  }
+  if (payload?.spin !== undefined && payload?.spin !== null && payload?.spin !== '') {
+    params.set('spin', String(payload.spin));
+  }
+  if (payload?.method) params.set('method', String(payload.method));
+  if (payload?.basis) params.set('basis', String(payload.basis));
+  const qs = params.toString();
+  if (qs.length <= 3500) {
+    const resp = await fetch(`/api/calculate?${qs}`, { method: 'GET' });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) {
+      return {
+        ok: false,
+        status: resp.status,
+        error: data.error || '',
+        reason: data.detail || data.error || `HTTP ${resp.status}`,
+      };
+    }
+    return data;
+  }
+  return postJson('/api/calculate', payload);
+}
+
 export async function executeCalculationWithAutoPubchem(args) {
   let calcArgs = args || {};
   let pubchemMeta = null;
-  let result = await postJson('/api/calculate', calcArgs);
+  let result = await requestCalculate(calcArgs);
   if (
     result.ok === false &&
     result.error === 'Unsupported or invalid chemical system' &&
@@ -101,7 +132,7 @@ export async function executeCalculationWithAutoPubchem(args) {
       xyz: resolved.xyz,
       charge: calcArgs.charge !== undefined ? calcArgs.charge : resolved.charge,
     };
-    result = await postJson('/api/calculate', calcArgs);
+    result = await requestCalculate(calcArgs);
   }
   if (result.ok === false) {
     return { ok: false, error: result };

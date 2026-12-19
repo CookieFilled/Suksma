@@ -331,133 +331,143 @@ export function createApiApp(): express.Express {
     });
   });
 
-  app.post(
-    '/api/calculate',
-    rateLimit(100, 10 * 60 * 1000, 'Compute rate limit reached. Please wait a moment.'),
-    async (req, res) => {
-      const body = req.body ?? {};
-      const molecule = typeof body.molecule === 'string' ? body.molecule.trim() : '';
-      const element = typeof body.element === 'string' ? body.element.trim() : '';
-      const name = typeof body.name === 'string' ? body.name.trim() : '';
-      const xyz = typeof body.xyz === 'string' ? body.xyz : undefined;
-      const charge =
-        body.charge !== undefined && body.charge !== null && body.charge !== ''
-          ? Number(body.charge)
-          : undefined;
-      const spin =
-        body.spin !== undefined && body.spin !== null && body.spin !== ''
-          ? Number(body.spin)
-          : undefined;
-      const method = typeof body.method === 'string' ? body.method.toUpperCase().trim() : 'B3LYP';
-      const basis = typeof body.basis === 'string' ? body.basis.toLowerCase().trim() : '6-31g*';
+  const calculateRateLimit = rateLimit(
+    100,
+    10 * 60 * 1000,
+    'Compute rate limit reached. Please wait a moment.'
+  );
 
-      if (xyz && xyz.length > MAX_XYZ_LENGTH) {
-        res.status(422).json({
-          error: 'XYZ input too large',
-          detail: `XYZ geometry must be ${MAX_XYZ_LENGTH} characters or fewer.`,
-        });
-        return;
-      }
+  const handleCalculate = async (rawInput: Record<string, unknown>, res: express.Response) => {
+    const readStr = (val: unknown) => (typeof val === 'string' ? val : '');
+    const molecule = readStr(rawInput.molecule).trim();
+    const element = readStr(rawInput.element).trim();
+    const name = readStr(rawInput.name).trim();
+    const xyz = typeof rawInput.xyz === 'string' ? rawInput.xyz : undefined;
+    const charge =
+      rawInput.charge !== undefined && rawInput.charge !== null && rawInput.charge !== ''
+        ? Number(rawInput.charge)
+        : undefined;
+    const spin =
+      rawInput.spin !== undefined && rawInput.spin !== null && rawInput.spin !== ''
+        ? Number(rawInput.spin)
+        : undefined;
+    const method = (readStr(rawInput.method) || 'B3LYP').toUpperCase().trim();
+    const basis = (readStr(rawInput.basis) || '6-31g*').toLowerCase().trim();
 
-      const pyscfConfig = readPyscfConfig();
-      const methodSet = pyscfConfig.baseUrl ? PYSCF_METHODS_SET : ALLOWED_METHODS;
-      const basisSet = pyscfConfig.baseUrl ? PYSCF_BASES_SET : ALLOWED_BASES;
+    if (xyz && xyz.length > MAX_XYZ_LENGTH) {
+      res.status(422).json({
+        error: 'XYZ input too large',
+        detail: `XYZ geometry must be ${MAX_XYZ_LENGTH} characters or fewer.`,
+      });
+      return;
+    }
 
-      if (!methodSet.has(method)) {
-        res.status(422).json({
-          error: 'Unsupported method',
-          detail: `Method "${String(body.method ?? '')}" is not supported. Supported: ${Array.from(methodSet).join(', ')}.`,
-        });
-        return;
-      }
-      if (!basisSet.has(basis)) {
-        res.status(422).json({
-          error: 'Unsupported basis set',
-          detail: `Basis "${String(body.basis ?? '')}" is not supported. Supported: ${Array.from(basisSet).join(', ')}.`,
-        });
-        return;
-      }
-      if (charge !== undefined && !Number.isInteger(charge)) {
-        res.status(422).json({
-          error: 'Invalid charge',
-          detail: 'Charge must be an integer between -6 and +6.',
-        });
-        return;
-      }
-      if (spin !== undefined && (!Number.isInteger(spin) || spin < 0)) {
-        res.status(422).json({
-          error: 'Invalid spin',
-          detail: 'Spin (2S) must be a non-negative integer between 0 and 12.',
-        });
-        return;
-      }
+    const pyscfConfig = readPyscfConfig();
+    const methodSet = pyscfConfig.baseUrl ? PYSCF_METHODS_SET : ALLOWED_METHODS;
+    const basisSet = pyscfConfig.baseUrl ? PYSCF_BASES_SET : ALLOWED_BASES;
 
-      let resolvedSpec: ReturnType<typeof resolveSystemSpec>;
-      try {
-        resolvedSpec = resolveSystemSpec({
-          molecule: molecule || undefined,
-          element: element || undefined,
-          name: name || undefined,
-          xyz,
-          charge,
-          spin,
-        });
-      } catch (err) {
-        res.status(422).json({
-          error: 'Unsupported or invalid chemical system',
-          detail: err instanceof Error ? err.message : String(err),
-        });
-        return;
-      }
+    if (!methodSet.has(method)) {
+      res.status(422).json({
+        error: 'Unsupported method',
+        detail: `Method "${readStr(rawInput.method)}" is not supported. Supported: ${Array.from(methodSet).join(', ')}.`,
+      });
+      return;
+    }
+    if (!basisSet.has(basis)) {
+      res.status(422).json({
+        error: 'Unsupported basis set',
+        detail: `Basis "${readStr(rawInput.basis)}" is not supported. Supported: ${Array.from(basisSet).join(', ')}.`,
+      });
+      return;
+    }
+    if (charge !== undefined && !Number.isInteger(charge)) {
+      res.status(422).json({
+        error: 'Invalid charge',
+        detail: 'Charge must be an integer between -6 and +6.',
+      });
+      return;
+    }
+    if (spin !== undefined && (!Number.isInteger(spin) || spin < 0)) {
+      res.status(422).json({
+        error: 'Invalid spin',
+        detail: 'Spin (2S) must be a non-negative integer between 0 and 12.',
+      });
+      return;
+    }
 
-      if (pyscfConfig.baseUrl) {
-        const useBuiltinHeavy = shouldUseBuiltinForHeavyBasis(
-          resolvedSpec,
-          method,
-          basis,
-          pyscfConfig.allowFallback
+    let resolvedSpec: ReturnType<typeof resolveSystemSpec>;
+    try {
+      resolvedSpec = resolveSystemSpec({
+        molecule: molecule || undefined,
+        element: element || undefined,
+        name: name || undefined,
+        xyz,
+        charge,
+        spin,
+      });
+    } catch (err) {
+      res.status(422).json({
+        error: 'Unsupported or invalid chemical system',
+        detail: err instanceof Error ? err.message : String(err),
+      });
+      return;
+    }
+
+    if (pyscfConfig.baseUrl) {
+      const useBuiltinHeavy = shouldUseBuiltinForHeavyBasis(
+        resolvedSpec,
+        method,
+        basis,
+        pyscfConfig.allowFallback
+      );
+      if (!useBuiltinHeavy) {
+        const pyscfRes = await requestPyscfCalculation(
+          toPyscfPayload(resolvedSpec, method, basis),
+          pyscfConfig
         );
-        if (!useBuiltinHeavy) {
-          const pyscfRes = await requestPyscfCalculation(
-            toPyscfPayload(resolvedSpec, method, basis),
-            pyscfConfig
-          );
-          if (pyscfRes.ok) {
-            res.json(pyscfRes.data);
-            return;
-          }
-          const builtinCompatible = ALLOWED_METHODS.has(method) && ALLOWED_BASES.has(basis);
-          if (!pyscfRes.fallbackAllowed || !builtinCompatible) {
-            res.status(pyscfRes.status).json({
-              error: pyscfRes.error,
-              detail: builtinCompatible
-                ? pyscfRes.detail
-                : `${pyscfRes.detail} (${method}/${basis} requires the connected PySCF service.)`,
-            });
-            return;
-          }
+        if (pyscfRes.ok) {
+          res.json(pyscfRes.data);
+          return;
+        }
+        const builtinCompatible = ALLOWED_METHODS.has(method) && ALLOWED_BASES.has(basis);
+        if (!pyscfRes.fallbackAllowed || !builtinCompatible) {
+          res.status(pyscfRes.status).json({
+            error: pyscfRes.error,
+            detail: builtinCompatible
+              ? pyscfRes.detail
+              : `${pyscfRes.detail} (${method}/${basis} requires the connected PySCF service.)`,
+          });
+          return;
         }
       }
-
-      try {
-        const result = await calculateAsync({
-          molecule: molecule || undefined,
-          element: element || undefined,
-          name: name || undefined,
-          xyz,
-          charge,
-          spin,
-          method: method as MethodId,
-          basis: basis as BasisId,
-        });
-        res.json(tagBuiltinFallback(result));
-      } catch (err) {
-        res.status(500).json({
-          error: 'Calculation failed',
-          detail: err instanceof Error ? err.message : String(err),
-        });
-      }
     }
+
+    try {
+      const result = await calculateAsync({
+        molecule: molecule || undefined,
+        element: element || undefined,
+        name: name || undefined,
+        xyz,
+        charge,
+        spin,
+        method: method as MethodId,
+        basis: basis as BasisId,
+      });
+      res.json(tagBuiltinFallback(result));
+    } catch (err) {
+      res.status(500).json({
+        error: 'Calculation failed',
+        detail: err instanceof Error ? err.message : String(err),
+      });
+    }
+  };
+
+  app.get('/api/calculate', calculateRateLimit, (req, res) =>
+    handleCalculate((req.query ?? {}) as Record<string, unknown>, res)
+  );
+
+  app.post('/api/calculate', calculateRateLimit, (req, res) =>
+    handleCalculate((req.body ?? {}) as Record<string, unknown>, res)
   );
 
   app.post(

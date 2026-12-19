@@ -4048,119 +4048,130 @@ function createApiApp() {
       network_url: "/quantum_chem.network.json"
     });
   });
-  app.post(
-    "/api/calculate",
-    rateLimit(100, 10 * 60 * 1e3, "Compute rate limit reached. Please wait a moment."),
-    async (req, res) => {
-      const body = req.body ?? {};
-      const molecule = typeof body.molecule === "string" ? body.molecule.trim() : "";
-      const element = typeof body.element === "string" ? body.element.trim() : "";
-      const name = typeof body.name === "string" ? body.name.trim() : "";
-      const xyz = typeof body.xyz === "string" ? body.xyz : void 0;
-      const charge = body.charge !== void 0 && body.charge !== null && body.charge !== "" ? Number(body.charge) : void 0;
-      const spin = body.spin !== void 0 && body.spin !== null && body.spin !== "" ? Number(body.spin) : void 0;
-      const method = typeof body.method === "string" ? body.method.toUpperCase().trim() : "B3LYP";
-      const basis = typeof body.basis === "string" ? body.basis.toLowerCase().trim() : "6-31g*";
-      if (xyz && xyz.length > MAX_XYZ_LENGTH) {
-        res.status(422).json({
-          error: "XYZ input too large",
-          detail: `XYZ geometry must be ${MAX_XYZ_LENGTH} characters or fewer.`
-        });
-        return;
-      }
-      const pyscfConfig = readPyscfConfig();
-      const methodSet = pyscfConfig.baseUrl ? PYSCF_METHODS_SET : ALLOWED_METHODS;
-      const basisSet = pyscfConfig.baseUrl ? PYSCF_BASES_SET : ALLOWED_BASES;
-      if (!methodSet.has(method)) {
-        res.status(422).json({
-          error: "Unsupported method",
-          detail: `Method "${String(body.method ?? "")}" is not supported. Supported: ${Array.from(methodSet).join(", ")}.`
-        });
-        return;
-      }
-      if (!basisSet.has(basis)) {
-        res.status(422).json({
-          error: "Unsupported basis set",
-          detail: `Basis "${String(body.basis ?? "")}" is not supported. Supported: ${Array.from(basisSet).join(", ")}.`
-        });
-        return;
-      }
-      if (charge !== void 0 && !Number.isInteger(charge)) {
-        res.status(422).json({
-          error: "Invalid charge",
-          detail: "Charge must be an integer between -6 and +6."
-        });
-        return;
-      }
-      if (spin !== void 0 && (!Number.isInteger(spin) || spin < 0)) {
-        res.status(422).json({
-          error: "Invalid spin",
-          detail: "Spin (2S) must be a non-negative integer between 0 and 12."
-        });
-        return;
-      }
-      let resolvedSpec;
-      try {
-        resolvedSpec = resolveSystemSpec({
-          molecule: molecule || void 0,
-          element: element || void 0,
-          name: name || void 0,
-          xyz,
-          charge,
-          spin
-        });
-      } catch (err) {
-        res.status(422).json({
-          error: "Unsupported or invalid chemical system",
-          detail: err instanceof Error ? err.message : String(err)
-        });
-        return;
-      }
-      if (pyscfConfig.baseUrl) {
-        const useBuiltinHeavy = shouldUseBuiltinForHeavyBasis(
-          resolvedSpec,
-          method,
-          basis,
-          pyscfConfig.allowFallback
+  const calculateRateLimit = rateLimit(
+    100,
+    10 * 60 * 1e3,
+    "Compute rate limit reached. Please wait a moment."
+  );
+  const handleCalculate = async (rawInput, res) => {
+    const readStr = (val) => typeof val === "string" ? val : "";
+    const molecule = readStr(rawInput.molecule).trim();
+    const element = readStr(rawInput.element).trim();
+    const name = readStr(rawInput.name).trim();
+    const xyz = typeof rawInput.xyz === "string" ? rawInput.xyz : void 0;
+    const charge = rawInput.charge !== void 0 && rawInput.charge !== null && rawInput.charge !== "" ? Number(rawInput.charge) : void 0;
+    const spin = rawInput.spin !== void 0 && rawInput.spin !== null && rawInput.spin !== "" ? Number(rawInput.spin) : void 0;
+    const method = (readStr(rawInput.method) || "B3LYP").toUpperCase().trim();
+    const basis = (readStr(rawInput.basis) || "6-31g*").toLowerCase().trim();
+    if (xyz && xyz.length > MAX_XYZ_LENGTH) {
+      res.status(422).json({
+        error: "XYZ input too large",
+        detail: `XYZ geometry must be ${MAX_XYZ_LENGTH} characters or fewer.`
+      });
+      return;
+    }
+    const pyscfConfig = readPyscfConfig();
+    const methodSet = pyscfConfig.baseUrl ? PYSCF_METHODS_SET : ALLOWED_METHODS;
+    const basisSet = pyscfConfig.baseUrl ? PYSCF_BASES_SET : ALLOWED_BASES;
+    if (!methodSet.has(method)) {
+      res.status(422).json({
+        error: "Unsupported method",
+        detail: `Method "${readStr(rawInput.method)}" is not supported. Supported: ${Array.from(methodSet).join(", ")}.`
+      });
+      return;
+    }
+    if (!basisSet.has(basis)) {
+      res.status(422).json({
+        error: "Unsupported basis set",
+        detail: `Basis "${readStr(rawInput.basis)}" is not supported. Supported: ${Array.from(basisSet).join(", ")}.`
+      });
+      return;
+    }
+    if (charge !== void 0 && !Number.isInteger(charge)) {
+      res.status(422).json({
+        error: "Invalid charge",
+        detail: "Charge must be an integer between -6 and +6."
+      });
+      return;
+    }
+    if (spin !== void 0 && (!Number.isInteger(spin) || spin < 0)) {
+      res.status(422).json({
+        error: "Invalid spin",
+        detail: "Spin (2S) must be a non-negative integer between 0 and 12."
+      });
+      return;
+    }
+    let resolvedSpec;
+    try {
+      resolvedSpec = resolveSystemSpec({
+        molecule: molecule || void 0,
+        element: element || void 0,
+        name: name || void 0,
+        xyz,
+        charge,
+        spin
+      });
+    } catch (err) {
+      res.status(422).json({
+        error: "Unsupported or invalid chemical system",
+        detail: err instanceof Error ? err.message : String(err)
+      });
+      return;
+    }
+    if (pyscfConfig.baseUrl) {
+      const useBuiltinHeavy = shouldUseBuiltinForHeavyBasis(
+        resolvedSpec,
+        method,
+        basis,
+        pyscfConfig.allowFallback
+      );
+      if (!useBuiltinHeavy) {
+        const pyscfRes = await requestPyscfCalculation(
+          toPyscfPayload(resolvedSpec, method, basis),
+          pyscfConfig
         );
-        if (!useBuiltinHeavy) {
-          const pyscfRes = await requestPyscfCalculation(
-            toPyscfPayload(resolvedSpec, method, basis),
-            pyscfConfig
-          );
-          if (pyscfRes.ok) {
-            res.json(pyscfRes.data);
-            return;
-          }
-          const builtinCompatible = ALLOWED_METHODS.has(method) && ALLOWED_BASES.has(basis);
-          if (!pyscfRes.fallbackAllowed || !builtinCompatible) {
-            res.status(pyscfRes.status).json({
-              error: pyscfRes.error,
-              detail: builtinCompatible ? pyscfRes.detail : `${pyscfRes.detail} (${method}/${basis} requires the connected PySCF service.)`
-            });
-            return;
-          }
+        if (pyscfRes.ok) {
+          res.json(pyscfRes.data);
+          return;
+        }
+        const builtinCompatible = ALLOWED_METHODS.has(method) && ALLOWED_BASES.has(basis);
+        if (!pyscfRes.fallbackAllowed || !builtinCompatible) {
+          res.status(pyscfRes.status).json({
+            error: pyscfRes.error,
+            detail: builtinCompatible ? pyscfRes.detail : `${pyscfRes.detail} (${method}/${basis} requires the connected PySCF service.)`
+          });
+          return;
         }
       }
-      try {
-        const result = await calculateAsync({
-          molecule: molecule || void 0,
-          element: element || void 0,
-          name: name || void 0,
-          xyz,
-          charge,
-          spin,
-          method,
-          basis
-        });
-        res.json(tagBuiltinFallback(result));
-      } catch (err) {
-        res.status(500).json({
-          error: "Calculation failed",
-          detail: err instanceof Error ? err.message : String(err)
-        });
-      }
     }
+    try {
+      const result = await calculateAsync({
+        molecule: molecule || void 0,
+        element: element || void 0,
+        name: name || void 0,
+        xyz,
+        charge,
+        spin,
+        method,
+        basis
+      });
+      res.json(tagBuiltinFallback(result));
+    } catch (err) {
+      res.status(500).json({
+        error: "Calculation failed",
+        detail: err instanceof Error ? err.message : String(err)
+      });
+    }
+  };
+  app.get(
+    "/api/calculate",
+    calculateRateLimit,
+    (req, res) => handleCalculate(req.query ?? {}, res)
+  );
+  app.post(
+    "/api/calculate",
+    calculateRateLimit,
+    (req, res) => handleCalculate(req.body ?? {}, res)
   );
   app.post(
     "/api/benchmark",
