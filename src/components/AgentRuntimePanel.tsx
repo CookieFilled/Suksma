@@ -1,7 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { KeyRound, Sparkles, Terminal } from 'lucide-react';
+import { motion } from 'motion/react';
+import { Activity, FileText, KeyRound, MessageSquare, Settings2, Sparkles, Terminal } from 'lucide-react';
 import { MaskedText } from './MaskedText';
 import { Magnetic } from './Magnetic';
+import { AgentTraceView } from './AgentTraceView';
+import {
+  createInitialTraceState,
+  reduceTraceEvent,
+  type AgentTraceState,
+  type TraceEventPayload,
+} from '../utils/agentTrace';
 import type {
   BenchmarkResponse,
   CalculationOutput,
@@ -9,6 +17,8 @@ import type {
   SolverBasisId,
   SolverMethodId,
 } from '../types/quantum';
+
+type SidebarTab = 'chat' | 'agents' | 'settings';
 
 interface SelectedSystemState {
   molecule: MoleculeId;
@@ -19,10 +29,20 @@ interface SelectedSystemState {
   xyz?: string;
 }
 
+interface ReportPdfOffer {
+  molecule: string;
+  formula: string;
+  method: string;
+  basis: string;
+  engineMode?: 'pyscf' | 'builtin-ts';
+}
+
 interface AgentRuntimePanelProps {
   selected: SelectedSystemState;
   latestCalculation: CalculationOutput | null;
   benchmark: BenchmarkResponse | null;
+  pdfLoading?: boolean;
+  onDownloadReportPdf?: () => void;
   onCalculationResult: (res: CalculationOutput) => void;
   onBenchmarkResult: (res: BenchmarkResponse) => void;
 }
@@ -37,6 +57,7 @@ declare global {
       };
       setCalculationResult: (res: CalculationOutput) => void;
       setBenchmarkResult: (res: BenchmarkResponse) => void;
+      offerReportPdf: (offer: ReportPdfOffer) => void;
     };
   }
 }
@@ -45,6 +66,7 @@ const SAMPLE_PROMPTS: Array<{ label: string; query: string }> = [
   { label: 'Glycine', query: 'Solve glycine via PubChem 3D at B3LYP/6-31G*' },
   { label: 'Au PySCF', query: 'Verify Gold (Au) on PySCF at B3LYP/def2-SVP' },
   { label: 'Bench mix', query: 'Run a benchmark for benzene, water, and caffeine' },
+  { label: 'Report PDF', query: 'Prepare the report PDF for the active molecule' },
   { label: 'CCSD(T)', query: 'Calculate aspirin at CCSD(T)' },
 ];
 
@@ -52,11 +74,24 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
   selected,
   latestCalculation,
   benchmark,
+  pdfLoading = false,
+  onDownloadReportPdf,
   onCalculationResult,
   onBenchmarkResult,
 }) => {
+  const [sidebarTab, setSidebarTab] = useState<SidebarTab>('chat');
   const [statusText, setStatusText] = useState('Connecting nsDeploy browser runtime...');
+  const [healthSummary, setHealthSummary] = useState<{
+    solver: string;
+    iodata: string | null;
+    model: string;
+    proxyReady: boolean;
+  } | null>(null);
   const [bootedOk, setBootedOk] = useState(false);
+  const [traceState, setTraceState] = useState<AgentTraceState>(() => createInitialTraceState());
+  const [pdfOffer, setPdfOffer] = useState<ReportPdfOffer | null>(null);
+  const traceBusRef = useRef<{ export?: () => unknown } | null>(null);
+
   const stateRef = useRef({ selected, latestCalculation, benchmark });
   stateRef.current = { selected, latestCalculation, benchmark };
 
@@ -75,8 +110,18 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
           : null,
         benchmarkCount: stateRef.current.benchmark?.results.length ?? 0,
       }),
-      setCalculationResult: (res) => callbacksRef.current.onCalculationResult(res),
+      setCalculationResult: (res) => {
+        callbacksRef.current.onCalculationResult(res);
+        setPdfOffer({
+          molecule: res.name || res.molecule,
+          formula: res.formula,
+          method: res.method,
+          basis: res.basis,
+          engineMode: res.engine_mode,
+        });
+      },
       setBenchmarkResult: (res) => callbacksRef.current.onBenchmarkResult(res),
+      offerReportPdf: (offer) => setPdfOffer(offer),
     };
     return () => {
       delete window.__qchemWorkbench;
@@ -85,6 +130,7 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
 
   useEffect(() => {
     let cancelled = false;
+    let detachTrace: (() => void) | null = null;
 
     async function mountRuntime() {
       const mountEl = document.querySelector('#agent-app');
@@ -114,6 +160,18 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
 
         mountEl.removeAttribute('data-ns-booting');
         mountEl.setAttribute('data-ns-booted', '1');
+
+        // Subscribe cleanly to real TraceBus spans emitted by nsDeploy (zero vendor modification).
+        if (booted.trace && typeof booted.trace.addEventListener === 'function') {
+          traceBusRef.current = booted.trace;
+          const onTrace = (evt: Event) => {
+            const detail = (evt as CustomEvent<TraceEventPayload>).detail;
+            if (!detail || cancelled) return;
+            setTraceState((prev) => reduceTraceEvent(prev, detail));
+          };
+          booted.trace.addEventListener('event', onTrace);
+          detachTrace = () => booted.trace.removeEventListener('event', onTrace);
+        }
 
         const defaultReview = booted.engine.onActionConfirm;
         booted.engine.onActionConfirm = async (items: Array<{
@@ -212,8 +270,7 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
 
         const firstMsg = document.querySelector('#ns-msgs .ns-msg.bot');
         if (firstMsg) {
-          firstMsg.textContent =
-            'Checking backend solver and LLM router availability...';
+          firstMsg.textContent = 'Checking backend solver and LLM router availability...';
         }
 
         setBootedOk(true);
@@ -239,23 +296,31 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
               typeof health.default_model === 'string' && health.default_model
                 ? health.default_model
                 : 'gemini-3.5-flash-lite';
+            const iodataVer =
+              typeof health.pyscf?.iodata_version === 'string' ? health.pyscf.iodata_version : null;
+            setHealthSummary({
+              solver: solverLabel,
+              iodata: iodataVer,
+              model: modelLabel,
+              proxyReady: Boolean(health.gemini_proxy_ready),
+            });
             if (health.gemini_proxy_ready) {
               if (firstMsg) {
-                firstMsg.textContent = `Site-funded Google Gemini router active (${solverLabel} ready). Ask me to solve any of the 118 elements, PubChem 3D molecules (like glycine or aspirin), custom XYZ, or benchmarks — click Report PDF for Matplotlib plots & 2D orbital contours.`;
+                firstMsg.textContent = `Site-funded Google Gemini router active (${solverLabel} ready). Ask me to solve any of the 118 elements, PubChem 3D molecules, custom XYZ, benchmarks, or ask for the Report PDF anytime.`;
               }
-              setStatusText(`nsDeploy ready · ${solverLabel} · ${modelLabel} (BYOK optional)`);
+              setStatusText(`${solverLabel} · ${modelLabel}`);
             } else {
               if (firstMsg) {
-                firstMsg.textContent = `Open BYOK settings (⚙ AI model settings) to connect a key, or solve interactively with ${solverLabel}.`;
+                firstMsg.textContent = `Open Settings → AI model settings to connect a BYOK key, or solve interactively with ${solverLabel}.`;
               }
-              setStatusText(`nsDeploy ready · ${solverLabel} · BYOK mode`);
+              setStatusText(`${solverLabel} · BYOK mode`);
             }
           })
           .catch(() => {
             if (cancelled) return;
             if (firstMsg) {
               firstMsg.textContent =
-                'Runtime ready. Could not reach /api/health — open BYOK settings if needed.';
+                'Runtime ready. Could not reach /api/health — open Settings if needed.';
             }
             setStatusText('nsDeploy ready · health check unavailable');
           });
@@ -272,10 +337,12 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
     mountRuntime();
     return () => {
       cancelled = true;
+      detachTrace?.();
     };
   }, []);
 
   const sendSampleQuery = (query: string) => {
+    setSidebarTab('chat');
     const input = document.querySelector<HTMLTextAreaElement | HTMLInputElement>(
       '#agent-app #ns-input, #agent-app .ns-input, #agent-app textarea, #agent-app input[type="text"]'
     );
@@ -292,21 +359,46 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
   };
 
   const openByokSettings = () => {
-    const details = document.querySelector<HTMLDetailsElement>('#agent-app details.ns-settings');
-    if (details) {
-      details.open = true;
-      details.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      const keyInput = details.querySelector<HTMLInputElement>('input[type="password"], input');
-      keyInput?.focus();
-      return;
-    }
-    const settingsSummary = document.querySelector<HTMLElement>('#agent-app details summary');
-    settingsSummary?.click();
+    setSidebarTab('settings');
+    window.setTimeout(() => {
+      const details = document.querySelector<HTMLDetailsElement>('#agent-app details.ns-settings');
+      if (details) {
+        details.open = true;
+        const keyInput = details.querySelector<HTMLInputElement>('input[type="password"], input');
+        keyInput?.focus();
+        return;
+      }
+      const settingsSummary = document.querySelector<HTMLElement>('#agent-app details summary');
+      settingsSummary?.click();
+    }, 30);
   };
+
+  const exportTraceJson = () => {
+    const payload = traceBusRef.current?.export?.() ?? {
+      version: 1,
+      generatedAt: new Date().toISOString(),
+      events: traceState.rawEvents,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'suksma_agent_trace.json';
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => {
+      a.remove();
+      URL.revokeObjectURL(url);
+    }, 1000);
+  };
+
+  const activeAgentCount = traceState.turns[traceState.turns.length - 1]?.lanes.length ?? 0;
 
   return (
     <aside
       id="agent-network"
+      data-sidebar-tab={sidebarTab}
       aria-label="Open Agentic Web Assistant"
       className="flex flex-col h-full min-h-0"
     >
@@ -324,7 +416,11 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
           <span
             aria-hidden="true"
             className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-              bootedOk ? 'bg-emerald-500' : 'bg-amber-400 animate-pulse'
+              bootedOk
+                ? traceState.hasRunning
+                  ? 'bg-sky-400 animate-pulse'
+                  : 'bg-emerald-500'
+                : 'bg-amber-400 animate-pulse'
             }`}
           />
         </div>
@@ -341,22 +437,61 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
         </Magnetic>
       </div>
 
-      <div
-        data-lenis-prevent
-        className="p-2.5 flex flex-col gap-2 flex-1 min-h-0 ide-scroll-pane"
-      >
-        <p
-          id="assistant-status"
-          role="status"
-          className="text-[10.5px] font-mono text-[#5c6370] dark:text-[#8b93a6] truncate shrink-0"
-          title={statusText}
-        >
-          {statusText}
-        </p>
+      {/* 3-Tab Segmented Navigation: Chat | Agents | Settings */}
+      <div className="px-2.5 pt-2 pb-1.5 border-b border-black/[0.06] dark:border-white/[0.07] shrink-0 flex items-center gap-1">
+        {(
+          [
+            { id: 'chat', label: 'Chat', icon: MessageSquare },
+            { id: 'agents', label: 'Agents', icon: Activity },
+            { id: 'settings', label: 'Settings', icon: Settings2 },
+          ] as const
+        ).map((tab) => {
+          const active = sidebarTab === tab.id;
+          const Icon = tab.icon;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setSidebarTab(tab.id)}
+              className={`relative flex-1 inline-flex items-center justify-center gap-1.5 py-1 px-2 rounded-md text-[11px] font-medium transition-colors z-10 cursor-pointer whitespace-nowrap ${
+                active
+                  ? 'text-[#0f172a] dark:text-[#ffffff]'
+                  : 'text-[#5c6370] dark:text-[#94a3b8] hover:text-[#0f172a] dark:hover:text-[#e2e8f0]'
+              }`}
+            >
+              {active && (
+                <motion.span
+                  layoutId="copilot-tab-pill"
+                  transition={{ type: 'spring', stiffness: 440, damping: 34 }}
+                  className="absolute inset-0 rounded-md rainbow-glass-pill -z-10"
+                />
+              )}
+              <Icon className="w-3 h-3 shrink-0" aria-hidden="true" />
+              <span>{tab.label}</span>
+              {tab.id === 'agents' && activeAgentCount > 0 && (
+                <span
+                  className={`text-[9px] font-mono px-1 rounded-full leading-tight ${
+                    traceState.hasRunning
+                      ? 'bg-sky-500/20 text-sky-700 dark:text-sky-300 animate-pulse'
+                      : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                  }`}
+                >
+                  {activeAgentCount}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
 
-        {bootedOk && (
-          <div className="flex flex-wrap items-center gap-1 shrink-0">
-            <span className="text-[10px] font-mono text-[#5c6370] dark:text-[#8b93a6] mr-0.5">
+      {/* Main Dock Content Area */}
+      <div className="p-2.5 flex flex-col gap-2 flex-1 min-h-0 overflow-hidden">
+        {/* Chat-only compact prompt chips */}
+        {sidebarTab === 'chat' && bootedOk && (
+          <div className="flex items-center gap-1 overflow-x-auto pb-0.5 shrink-0 no-scrollbar">
+            <span className="text-[10px] font-mono text-[#5c6370] dark:text-[#8b93a6] shrink-0 mr-0.5">
               Try:
             </span>
             {SAMPLE_PROMPTS.map((item) => (
@@ -364,7 +499,7 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
                 key={item.label}
                 type="button"
                 onClick={() => sendSampleQuery(item.query)}
-                className="qb-interactive px-2 py-0.5 rounded-[4px] border border-black/[0.09] dark:border-white/[0.12] bg-white/60 dark:bg-white/[0.05] text-[10.5px] font-mono text-[#005fb8] dark:text-[#4fc1ff] hover:bg-[#e4eef9] dark:hover:bg-[#04395e] hover:border-[#0078d4] whitespace-nowrap cursor-pointer inline-flex items-center gap-1"
+                className="qb-interactive px-2 py-0.5 rounded-[4px] border border-black/[0.09] dark:border-white/[0.12] bg-white/60 dark:bg-white/[0.05] text-[10px] font-mono text-[#005fb8] dark:text-[#4fc1ff] hover:bg-[#e4eef9] dark:hover:bg-[#04395e] hover:border-[#0078d4] whitespace-nowrap cursor-pointer inline-flex items-center gap-1 shrink-0"
                 title={item.query}
               >
                 <Terminal className="w-2.5 h-2.5 opacity-70 shrink-0" aria-hidden="true" />
@@ -374,17 +509,120 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
           </div>
         )}
 
-        {/* Official nsDeploy runtime mount */}
-        <div id="agent-app" className="w-full shrink-0">
+        {/* Settings-only compact health overview */}
+        {sidebarTab === 'settings' && (
+          <div className="rounded-md border border-black/[0.08] dark:border-white/[0.1] bg-white/60 dark:bg-white/[0.03] px-2.5 py-2 space-y-1 text-[10.5px] font-mono shrink-0">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[#64748b] dark:text-[#94a3b8]">Runtime</span>
+              <span id="assistant-status" role="status" className="text-[#0f172a] dark:text-[#e2e8f0] truncate" title={statusText}>
+                {statusText}
+              </span>
+            </div>
+            {healthSummary && (
+              <>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[#64748b] dark:text-[#94a3b8]">Solver / Audit</span>
+                  <span className="text-emerald-700 dark:text-emerald-300 truncate">
+                    {healthSummary.solver}
+                    {healthSummary.iodata ? ` · qc-iodata ${healthSummary.iodata}` : ''}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[#64748b] dark:text-[#94a3b8]">Default LLM</span>
+                  <span className="text-[#0f172a] dark:text-[#e2e8f0] truncate">
+                    {healthSummary.proxyReady ? `${healthSummary.model} (Site Proxy)` : 'BYOK Mode'}
+                  </span>
+                </div>
+              </>
+            )}
+            <div className="flex items-center justify-between gap-2 pt-1 border-t border-black/[0.05] dark:border-white/[0.06]">
+              <span className="text-[#64748b] dark:text-[#94a3b8]">Public MCP</span>
+              <a
+                href="/agent-mcp.json"
+                target="_blank"
+                rel="noreferrer"
+                className="text-[#005fb8] dark:text-[#4fc1ff] hover:underline"
+              >
+                /api/mcp →
+              </a>
+            </div>
+          </div>
+        )}
+
+        {/* Official nsDeploy runtime mount — stays permanently mounted; CSS reveals Chat vs Settings slots cleanly */}
+        <div
+          id="agent-app"
+          className={
+            sidebarTab === 'agents'
+              ? 'hidden'
+              : sidebarTab === 'settings'
+                ? 'w-full flex-1 min-h-0 ide-scroll-pane'
+                : 'w-full flex-1 min-h-0 flex flex-col'
+          }
+        >
           <div data-ns-slot="header" />
           <div data-ns-slot="chat" data-lenis-prevent />
-          <div data-ns-slot="agents" className="mt-2" />
-          <div data-ns-slot="settings" className="mt-2" />
+          <div data-ns-slot="agents" />
+          <div data-ns-slot="settings" />
         </div>
 
-        <p className="text-[10.5px] text-[#5c6370] dark:text-[#8b93a6] leading-snug border-t border-black/[0.06] dark:border-white/[0.08] pt-2 shrink-0">
-          Site Gemini proxy is built in (BYOK optional and browser-local).
-        </p>
+        {/* Dedicated Live Multi-Agent Swimlane View */}
+        {sidebarTab === 'agents' && (
+          <div className="flex-1 min-h-0 flex flex-col">
+            <AgentTraceView
+              traceState={traceState}
+              onExportTrace={exportTraceJson}
+              onClearTrace={() => setTraceState(createInitialTraceState())}
+              onSwitchToChat={() => setSidebarTab('chat')}
+            />
+          </div>
+        )}
+
+        {/* Seamless Chat Report PDF Download Card */}
+        {sidebarTab === 'chat' && pdfOffer && onDownloadReportPdf && (
+          <div className="rounded-md border border-emerald-500/30 bg-emerald-500/[0.07] dark:bg-emerald-500/[0.09] px-2.5 py-1.5 flex items-center justify-between gap-2 shrink-0">
+            <div className="min-w-0">
+              <div className="text-[10.5px] font-semibold text-[#0f172a] dark:text-[#f1f5f9] truncate">
+                {pdfOffer.molecule} ({pdfOffer.method}/{pdfOffer.basis})
+              </div>
+              <div className="text-[9.5px] font-mono text-[#475569] dark:text-[#94a3b8] truncate">
+                {pdfOffer.engineMode === 'pyscf'
+                  ? 'Matplotlib figures + 2D orbital contours'
+                  : 'Vector PDF report with charts ready'}
+              </div>
+            </div>
+            <button
+              type="button"
+              disabled={pdfLoading}
+              onClick={onDownloadReportPdf}
+              className="qb-interactive shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-[10.5px] font-mono font-medium disabled:opacity-50 cursor-pointer"
+            >
+              <FileText className="w-3 h-3" aria-hidden="true" />
+              {pdfLoading ? 'Building…' : 'Download PDF'}
+            </button>
+          </div>
+        )}
+
+        {/* Live 1-Line Multi-Agent Handoff Strip inside Chat */}
+        {sidebarTab === 'chat' && traceState.activeLine && (
+          <button
+            type="button"
+            onClick={() => setSidebarTab('agents')}
+            title="Click to inspect each agent's separate activity lane"
+            className="w-full px-2.5 py-1 rounded-md border border-black/[0.08] dark:border-white/[0.1] bg-black/[0.03] dark:bg-white/[0.04] hover:border-[#4285F4]/60 flex items-center justify-between gap-2 text-[10px] font-mono text-[#334155] dark:text-[#cbd5e1] cursor-pointer shrink-0 transition-colors"
+          >
+            <span className="inline-flex items-center gap-1.5 min-w-0">
+              <span
+                aria-hidden="true"
+                className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                  traceState.hasRunning ? 'bg-sky-400 animate-pulse' : 'bg-emerald-500'
+                }`}
+              />
+              <span className="truncate">{traceState.activeLine}</span>
+            </span>
+            <span className="text-[#005fb8] dark:text-[#4fc1ff] shrink-0">View →</span>
+          </button>
+        )}
       </div>
     </aside>
   );

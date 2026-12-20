@@ -482,6 +482,28 @@ export default function App() {
     scrollTo(0, { offset: 0 });
   };
 
+  const triggerReportPdf = () => {
+    if (!calculation || pdfLoading) return;
+    setPdfLoading(true);
+    setPdfNotice(null);
+    const snap = captureSnapshotRef.current?.() ?? {
+      pngDataUrl: null,
+      renderMode: 'ball-stick' as MoleculeRenderMode,
+    };
+    void downloadMoleculePdfSmart(calculation, snap)
+      .then((source) => {
+        const msg =
+          source === 'pyscf-matplotlib'
+            ? 'PySCF Matplotlib PDF downloaded — includes 2D HOMO/LUMO contours'
+            : 'Vector backup PDF downloaded — includes scientific charts';
+        setPdfNotice(msg);
+        window.setTimeout(() => {
+          setPdfNotice((cur) => (cur === msg ? null : cur));
+        }, 5000);
+      })
+      .finally(() => setPdfLoading(false));
+  };
+
   const handleSelectFromPeriodicTable = (targetId: string, recommendedSpin?: number) => {
     setSystemMode('elements');
     setElementQuery(targetId);
@@ -1237,27 +1259,7 @@ export default function App() {
                         type="button"
                         disabled={!calculation || calcLoading || pdfLoading}
                         aria-describedby="report-pdf-preview"
-                        onClick={() => {
-                          if (!calculation || pdfLoading) return;
-                          setPdfLoading(true);
-                          setPdfNotice(null);
-                          const snap = captureSnapshotRef.current?.() ?? {
-                            pngDataUrl: null,
-                            renderMode: 'ball-stick' as MoleculeRenderMode,
-                          };
-                          void downloadMoleculePdfSmart(calculation, snap)
-                            .then((source) => {
-                              const msg =
-                                source === 'pyscf-matplotlib'
-                                  ? 'PySCF Matplotlib PDF downloaded — includes 2D HOMO/LUMO contours'
-                                  : 'Vector backup PDF downloaded — includes scientific charts';
-                              setPdfNotice(msg);
-                              window.setTimeout(() => {
-                                setPdfNotice((cur) => (cur === msg ? null : cur));
-                              }, 5000);
-                            })
-                            .finally(() => setPdfLoading(false));
-                        }}
+                        onClick={triggerReportPdf}
                         className="qb-interactive ide-btn-secondary inline-flex items-center gap-1.5 px-2.5 py-0.5 text-[11px] font-mono disabled:opacity-40 cursor-pointer whitespace-nowrap"
                       >
                         <FileText className="w-3 h-3 text-[#4285F4]" aria-hidden="true" />
@@ -1788,6 +1790,8 @@ export default function App() {
               }}
               latestCalculation={calculation}
               benchmark={benchmark}
+              pdfLoading={pdfLoading}
+              onDownloadReportPdf={triggerReportPdf}
               onCalculationResult={(res) => {
                 applyCalculationToWorkbench(res);
               }}

@@ -578,12 +578,63 @@ body.is-resizing-row * {
   margin-bottom: 6px;
 }
 
+#agent-network[data-sidebar-tab="chat"] #agent-app.ns-composed-app {
+  display: flex !important;
+  flex-direction: column !important;
+  height: 100% !important;
+  min-height: 0 !important;
+}
+
 #agent-app.ns-composed-app [data-ns-slot="chat"] {
-  height: 360px;
-  min-height: 300px;
+  flex: 1 1 auto;
+  min-height: 220px;
+  height: 0;
   position: relative;
   display: flex;
   flex-direction: column;
+}
+
+/* Tabbed sidebar visibility without unmounting nsDeploy DOM nodes */
+#agent-network[data-sidebar-tab="agents"] #agent-app {
+  display: none !important;
+}
+
+#agent-network[data-sidebar-tab="chat"] #agent-app .ns-action-status,
+#agent-network[data-sidebar-tab="chat"] #agent-app [data-ns-slot="agents"],
+#agent-network[data-sidebar-tab="chat"] #agent-app [data-ns-slot="settings"] {
+  display: none !important;
+}
+
+#agent-network[data-sidebar-tab="settings"] #agent-app [data-ns-slot="header"],
+#agent-network[data-sidebar-tab="settings"] #agent-app .ns-msgs,
+#agent-network[data-sidebar-tab="settings"] #agent-app .ns-inputbar,
+#agent-network[data-sidebar-tab="settings"] #agent-app .ns-turn-status {
+  display: none !important;
+}
+
+#agent-network[data-sidebar-tab="settings"] #agent-app [data-ns-slot="chat"] {
+  flex: 0 0 auto;
+  min-height: auto;
+  margin-bottom: 8px;
+}
+
+#agent-network[data-sidebar-tab="settings"] #agent-app [data-ns-slot="chat"] > .ns-chat {
+  height: auto !important;
+  border: none;
+  background: transparent;
+  backdrop-filter: none;
+}
+
+#agent-network[data-sidebar-tab="settings"] #agent-app .ns-action-status {
+  border: 1px solid var(--vscode-border-strong);
+  border-radius: 6px;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 #agent-app .ns-title {

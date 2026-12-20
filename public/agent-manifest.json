@@ -87,6 +87,7 @@
       "resolve_molecule_geometry",
       "run_calculation",
       "benchmark_molecules",
+      "prepare_report_pdf",
       "get_quantum_capabilities"
     ]
   }

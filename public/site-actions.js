@@ -370,6 +370,52 @@ export function registerActions(actions) {
   });
 
   actions.register({
+    name: 'prepare_report_pdf',
+    description:
+      'Surface a one-click Download Report PDF button right in the chat for the latest active calculation (Matplotlib figures + real 2D HOMO/LUMO contours when PySCF is active, or vector PDF backup offline). Changes no backend state.',
+    effect: 'read',
+    inputSchema: {
+      type: 'object',
+      properties: {},
+      additionalProperties: false,
+    },
+    execute: async () => {
+      const state =
+        typeof window !== 'undefined' && window.__qchemWorkbench?.getState
+          ? window.__qchemWorkbench.getState()
+          : null;
+      const calc = state?.latestCalculation;
+      if (!calc) {
+        return {
+          ok: false,
+          reason: 'No calculation is currently loaded. Run a calculation first, then ask for the Report PDF.',
+        };
+      }
+      if (typeof window !== 'undefined' && window.__qchemWorkbench?.offerReportPdf) {
+        window.__qchemWorkbench.offerReportPdf({
+          molecule: calc.name || calc.molecule,
+          formula: calc.formula,
+          method: calc.method,
+          basis: calc.basis,
+          engineMode: calc.engine_mode,
+        });
+      }
+      return {
+        ok: true,
+        download_ready: true,
+        molecule: calc.molecule,
+        name: calc.name || calc.molecule,
+        formula: calc.formula,
+        method: calc.method,
+        basis: calc.basis,
+        engine_mode: calc.engine_mode,
+        includes_2d_contours: calc.engine_mode === 'pyscf',
+        message: 'A Download PDF button is now displayed right below the chat so the visitor can save the Report PDF in one click.',
+      };
+    },
+  });
+
+  actions.register({
     name: 'get_quantum_capabilities',
     description:
       'Peer-callable read-only discovery action returning full सूक्ष्म · Sūkṣma capabilities across all 118 elements, methods, output JSON schema, and validation rules. Changes nothing.',
