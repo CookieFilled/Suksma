@@ -175,6 +175,73 @@ export function humanizeLabel(raw?: string): string {
   return cleaned.replace(/\b\w/g, (ch) => ch.toUpperCase());
 }
 
+const SUBSCRIPT_DIGITS = '₀₁₂₃₄₅₆₇₈₉';
+
+function toUnicodeSubscript(digits: string): string {
+  return digits.replace(/[0-9]/g, (d) => SUBSCRIPT_DIGITS[Number(d)] ?? d);
+}
+
+/**
+ * Strips raw LaTeX delimiters/macros ($...$, \text{}, \mathrm{}, \*) that LLMs
+ * occasionally emit inside plain-text / Markdown replies while preserving numbers,
+ * units, currency amounts (e.g. $100), and chemical subscripts (e.g. C₂H₅NO₂).
+ */
+export function cleanChemistryText(input: string): string {
+  if (!input) return input;
+  let text = input;
+
+  // Unwrap inline $...$ only when it contains LaTeX commands, sub/superscripts, or numeric units.
+  text = text.replace(/\$([^$\n]{1,120})\$/g, (full, inner: string) => {
+    const looksLikeLatex =
+      /\\(?:text|mathrm|mathbf|operatorname|cdot|times|pm|approx|mu|Delta|alpha|beta|gamma|sigma|pi|angstrom|AA)\b/i.test(
+        inner
+      ) ||
+      /[_^]/.test(inner) ||
+      /^[+-]?\d+(?:\.\d+)?(?:\s*(?:Ha|eV|D|Debye|Å|A|K|s|ms|cm-1|kcal\/mol|kJ\/mol|%))?\s*$/i.test(
+        inner.trim()
+      );
+    if (!looksLikeLatex) return full;
+    return inner;
+  });
+
+  // Unwrap common LaTeX text/font wrappers even if emitted bare.
+  text = text.replace(/\\(?:text|mathrm|mathbf|operatorname)\{([^{}]*)\}/g, '$1');
+  // Second pass handles simple nested wrappers like \text{H$_2$O}.
+  text = text.replace(/\\(?:text|mathrm|mathbf|operatorname)\{([^{}]*)\}/g, '$1');
+
+  // Common LaTeX symbols & escaped markdown characters.
+  text = text
+    .replace(/\\times\b/g, '×')
+    .replace(/\\cdot\b/g, '·')
+    .replace(/\\pm\b/g, '±')
+    .replace(/\\approx\b/g, '≈')
+    .replace(/\\Delta\b/g, 'Δ')
+    .replace(/\\mu\b/g, 'μ')
+    .replace(/\\AA\b|\\angstrom\b/g, 'Å')
+    .replace(/\\\*/g, '*');
+
+  // Convert chemical formula subscripts like C_2, H_{12}, NO_2 into clean Unicode subscripts.
+  text = text.replace(/([A-Za-z)\]])_\{([0-9]+)\}/g, (_m, base: string, nums: string) => `${base}${toUnicodeSubscript(nums)}`);
+  text = text.replace(/([A-Za-z)\]])_([0-9]+)/g, (_m, base: string, nums: string) => `${base}${toUnicodeSubscript(nums)}`);
+  // Simplify ^{+} / ^{-} charges cleanly without raw braces.
+  text = text.replace(/\^\{([+-])\}/g, '$1');
+  text = text.replace(/\\ /g, ' ');
+
+  return text;
+}
+
+export function stripMarkdownForPreview(value: string, maxLen = 240): string {
+  const cleaned = cleanChemistryText(value)
+    .replace(/```[\s\S]*?```/g, '[code]')
+    .replace(/^#{1,6}\s+/gm, '')
+    .replace(/\s#{1,6}\s+/g, ' · ')
+    .replace(/\*\*([^*\n]+)\*\*/g, '$1')
+    .replace(/`([^`\n]+)`/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return cleaned.length > maxLen ? `${cleaned.slice(0, maxLen - 1)}…` : cleaned;
+}
+
 function safePreview(value: unknown, maxLen = 220): string {
   if (value === undefined || value === null) return '';
   let text = '';
@@ -374,7 +441,39 @@ export function reduceTraceEvent(
           lane.status = 'declined';
         }
       } else if (ev.kind === 'agent_result' && typeof ev.text === 'string' && ev.text.trim()) {
-        lane.summaryText = safePreview(ev.text, 260);
+        // nsDeploy runner.js emits note:agent_result with parent=caller's tool span,
+        // while ev.agent identifies the child agent that actually produced this text.
+        const { turn } = findTurnAndLane(next, ev.parent);
+        const targetAgentKey = normalizeAgentKey(ev.agent, ev.network, ev.origin);
+        let ownerLane: TraceAgentLane | null = lane;
+        if (turn) {
+          for (let i = turn.lanes.length - 1; i >= 0; i--) {
+            const candidate = turn.lanes[i];
+            if (ev.parent && candidate.parentSpanId === ev.parent && candidate.agentKey === targetAgentKey) {
+              ownerLane = candidate;
+              break;
+            }
+          }
+          if (ownerLane === lane && ev.parent) {
+            for (let i = turn.lanes.length - 1; i >= 0; i--) {
+              if (turn.lanes[i].parentSpanId === ev.parent) {
+                ownerLane = turn.lanes[i];
+                break;
+              }
+            }
+          }
+          if (ownerLane === lane && (ev.agent || ev.network)) {
+            for (let i = turn.lanes.length - 1; i >= 0; i--) {
+              if (turn.lanes[i].agentKey === targetAgentKey) {
+                ownerLane = turn.lanes[i];
+                break;
+              }
+            }
+          }
+        }
+        if (ownerLane) {
+          ownerLane.summaryText = stripMarkdownForPreview(ev.text, 240);
+        }
       } else if (ev.kind === 'composition_limit' || ev.kind === 'composition_skip') {
         lane.notes.push({
           seq: ev.seq ?? lane.notes.length,

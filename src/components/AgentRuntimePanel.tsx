@@ -1,10 +1,20 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
-import { Activity, FileText, KeyRound, MessageSquare, Settings2, Sparkles, Terminal } from 'lucide-react';
+import {
+  Activity,
+  ArrowDown,
+  FileText,
+  KeyRound,
+  MessageSquare,
+  Settings2,
+  Sparkles,
+  Terminal,
+} from 'lucide-react';
 import { MaskedText } from './MaskedText';
 import { Magnetic } from './Magnetic';
 import { AgentTraceView } from './AgentTraceView';
 import {
+  cleanChemistryText,
   createInitialTraceState,
   reduceTraceEvent,
   type AgentTraceState,
@@ -64,11 +74,45 @@ declare global {
 
 const SAMPLE_PROMPTS: Array<{ label: string; query: string }> = [
   { label: 'Glycine', query: 'Solve glycine via PubChem 3D at B3LYP/6-31G*' },
-  { label: 'Au PySCF', query: 'Verify Gold (Au) on PySCF at B3LYP/def2-SVP' },
-  { label: 'Bench mix', query: 'Run a benchmark for benzene, water, and caffeine' },
-  { label: 'Report PDF', query: 'Prepare the report PDF for the active molecule' },
+  { label: 'Au', query: 'Verify Gold (Au) on PySCF at B3LYP/def2-SVP' },
+  { label: 'Bench', query: 'Run a benchmark for benzene, water, and caffeine' },
+  { label: 'PDF', query: 'Prepare the report PDF for the active molecule' },
   { label: 'CCSD(T)', query: 'Calculate aspirin at CCSD(T)' },
 ];
+
+const LATEX_SIGNAL_RE =
+  /\$|\\(?:text|mathrm|mathbf|operatorname|times|cdot|pm|approx|Delta|mu|AA|angstrom)\b|\\\*/;
+
+function sanitizeCompletedBotMessages(container: HTMLElement): void {
+  const inputBar = document.querySelector<HTMLElement>('#agent-app .ns-inputbar');
+  const turnActive = inputBar?.dataset.turnActive === 'true';
+  const botMsgs = container.querySelectorAll<HTMLElement>('.ns-msg.bot');
+  botMsgs.forEach((msg, idx) => {
+    if (
+      msg.classList.contains('ns-turn-status') ||
+      msg.classList.contains('ns-consent') ||
+      msg.classList.contains('ns-linker') ||
+      msg.classList.contains('ns-widget')
+    ) {
+      return;
+    }
+    // Never rewrite the live streaming bubble mid-turn.
+    if (turnActive && idx === botMsgs.length - 1) return;
+
+    const walker = document.createTreeWalker(msg, NodeFilter.SHOW_TEXT);
+    let node: Node | null;
+    while ((node = walker.nextNode())) {
+      const parentTag = node.parentElement?.tagName;
+      if (parentTag === 'CODE' || parentTag === 'PRE') continue;
+      const raw = node.nodeValue;
+      if (!raw || !LATEX_SIGNAL_RE.test(raw)) continue;
+      const cleaned = cleanChemistryText(raw);
+      if (cleaned !== raw) {
+        node.nodeValue = cleaned;
+      }
+    }
+  });
+}
 
 export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
   selected,
@@ -90,7 +134,9 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
   const [bootedOk, setBootedOk] = useState(false);
   const [traceState, setTraceState] = useState<AgentTraceState>(() => createInitialTraceState());
   const [pdfOffer, setPdfOffer] = useState<ReportPdfOffer | null>(null);
+  const [showJumpToBottom, setShowJumpToBottom] = useState(false);
   const traceBusRef = useRef<{ export?: () => unknown } | null>(null);
+  const nearBottomRef = useRef(true);
 
   const stateRef = useRef({ selected, latestCalculation, benchmark });
   stateRef.current = { selected, latestCalculation, benchmark };
@@ -341,6 +387,73 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
     };
   }, []);
 
+  // Enhance #ns-msgs scrolling, Lenis isolation, jump-to-bottom pill, and post-turn LaTeX cleanup.
+  useEffect(() => {
+    if (!bootedOk) return;
+    const msgsEl = document.querySelector<HTMLElement>('#agent-app #ns-msgs');
+    if (!msgsEl) return;
+
+    msgsEl.setAttribute('data-lenis-prevent', '');
+
+    let rafId: number | null = null;
+    const syncScrollState = () => {
+      const distance = msgsEl.scrollHeight - msgsEl.scrollTop - msgsEl.clientHeight;
+      nearBottomRef.current = distance <= 84;
+      setShowJumpToBottom(distance > 96);
+    };
+
+    const onScroll = () => syncScrollState();
+    msgsEl.addEventListener('scroll', onScroll, { passive: true });
+    syncScrollState();
+
+    const observer = new MutationObserver(() => {
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      rafId = window.requestAnimationFrame(() => {
+        rafId = null;
+        sanitizeCompletedBotMessages(msgsEl);
+        if (nearBottomRef.current) {
+          msgsEl.scrollTop = msgsEl.scrollHeight;
+        }
+        syncScrollState();
+      });
+    });
+    observer.observe(msgsEl, { childList: true, subtree: true, characterData: true });
+
+    // Also run once right after turn completion clears data-turn-active.
+    const inputBar = document.querySelector<HTMLElement>('#agent-app .ns-inputbar');
+    const barObserver = inputBar
+      ? new MutationObserver(() => {
+          if (inputBar.dataset.turnActive !== 'true') {
+            sanitizeCompletedBotMessages(msgsEl);
+            syncScrollState();
+          }
+        })
+      : null;
+    if (inputBar && barObserver) {
+      barObserver.observe(inputBar, { attributes: true, attributeFilter: ['data-turn-active'] });
+    }
+
+    const resizeObserver =
+      typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => syncScrollState()) : null;
+    resizeObserver?.observe(msgsEl);
+
+    return () => {
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      msgsEl.removeEventListener('scroll', onScroll);
+      observer.disconnect();
+      barObserver?.disconnect();
+      resizeObserver?.disconnect();
+    };
+  }, [bootedOk, sidebarTab]);
+
+  const jumpToLatestMessage = () => {
+    const msgsEl = document.querySelector<HTMLElement>('#agent-app #ns-msgs');
+    if (!msgsEl) return;
+    msgsEl.scrollTo({ top: msgsEl.scrollHeight, behavior: 'smooth' });
+    nearBottomRef.current = true;
+    setShowJumpToBottom(false);
+  };
+
   const sendSampleQuery = (query: string) => {
     setSidebarTab('chat');
     const input = document.querySelector<HTMLTextAreaElement | HTMLInputElement>(
@@ -488,9 +601,9 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
 
       {/* Main Dock Content Area */}
       <div className="p-2.5 flex flex-col gap-2 flex-1 min-h-0 overflow-hidden">
-        {/* Chat-only compact prompt chips */}
+        {/* Chat-only compact prompt chips (wraps cleanly with zero clipping) */}
         {sidebarTab === 'chat' && bootedOk && (
-          <div className="flex items-center gap-1 overflow-x-auto pb-0.5 shrink-0 no-scrollbar">
+          <div className="flex flex-wrap items-center gap-1 pb-0.5 shrink-0">
             <span className="text-[10px] font-mono text-[#5c6370] dark:text-[#8b93a6] shrink-0 mr-0.5">
               Try:
             </span>
@@ -551,19 +664,31 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
 
         {/* Official nsDeploy runtime mount — stays permanently mounted; CSS reveals Chat vs Settings slots cleanly */}
         <div
-          id="agent-app"
           className={
             sidebarTab === 'agents'
               ? 'hidden'
-              : sidebarTab === 'settings'
-                ? 'w-full flex-1 min-h-0 ide-scroll-pane'
-                : 'w-full flex-1 min-h-0 flex flex-col'
+              : 'relative w-full flex-1 min-h-0 flex flex-col'
           }
         >
-          <div data-ns-slot="header" />
-          <div data-ns-slot="chat" data-lenis-prevent />
-          <div data-ns-slot="agents" />
-          <div data-ns-slot="settings" />
+          {/* Keep #agent-app className static so React never wipes nsDeploy's runtime-added .ns-composed-app class */}
+          <div id="agent-app" className="w-full flex-1 min-h-0">
+            <div data-ns-slot="header" />
+            <div data-ns-slot="chat" data-lenis-prevent />
+            <div data-ns-slot="agents" />
+            <div data-ns-slot="settings" />
+          </div>
+
+          {sidebarTab === 'chat' && showJumpToBottom && (
+            <button
+              type="button"
+              onClick={jumpToLatestMessage}
+              aria-label="Scroll to latest message"
+              className="absolute bottom-[56px] right-4 z-20 inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-[#4285F4]/40 bg-white/95 dark:bg-[#1e2433]/95 backdrop-blur-md shadow-md text-[10.5px] font-mono text-[#005fb8] dark:text-[#7dd3fc] hover:bg-[#e4eef9] dark:hover:bg-[#04395e] cursor-pointer transition-colors"
+            >
+              <ArrowDown className="w-3 h-3" aria-hidden="true" />
+              Latest
+            </button>
+          )}
         </div>
 
         {/* Dedicated Live Multi-Agent Swimlane View */}
@@ -587,8 +712,8 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
               </div>
               <div className="text-[9.5px] font-mono text-[#475569] dark:text-[#94a3b8] truncate">
                 {pdfOffer.engineMode === 'pyscf'
-                  ? 'Matplotlib figures + 2D orbital contours'
-                  : 'Vector PDF report with charts ready'}
+                  ? 'Matplotlib + 2D orbital contours'
+                  : 'Vector PDF charts ready'}
               </div>
             </div>
             <button

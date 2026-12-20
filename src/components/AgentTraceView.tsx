@@ -190,7 +190,7 @@ const AgentLaneCard: React.FC<{ lane: TraceAgentLane }> = ({ lane }) => {
         ))}
 
         {lane.summaryText && (
-          <p className="text-[10px] text-[#475569] dark:text-[#cbd5e1] bg-black/[0.025] dark:bg-white/[0.04] rounded px-2 py-1 leading-snug">
+          <p className="text-[10px] text-[#475569] dark:text-[#cbd5e1] bg-black/[0.025] dark:bg-white/[0.04] rounded px-2 py-1 leading-snug break-words">
             {lane.summaryText}
           </p>
         )}
