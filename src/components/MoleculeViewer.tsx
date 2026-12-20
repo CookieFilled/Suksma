@@ -380,6 +380,7 @@ export const MoleculeViewer: React.FC<MoleculeViewerProps> = ({
       >
         <div
           ref={stageRef}
+          data-lenis-prevent
           data-molecule-parallax
           data-testid="molecule-viewport"
           data-render-mode={renderMode}

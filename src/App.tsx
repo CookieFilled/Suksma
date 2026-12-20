@@ -24,6 +24,11 @@ import {
   ChevronDown,
   ChevronRight,
   Terminal,
+  ArrowRight,
+  ArrowUpRight,
+  Code2,
+  Home,
+  Sparkles,
 } from 'lucide-react';
 import {
   BENCHMARK_MOLECULES,
@@ -42,6 +47,12 @@ import { CursorTrailCanvas } from './components/CursorTrailCanvas';
 import { BrandMark } from './components/BrandMark';
 import { Magnetic } from './components/Magnetic';
 import { PipelineShowcase } from './components/PipelineShowcase';
+import {
+  GITHUB_REPO_URL,
+  LandingHero,
+  LandingNavbar,
+  LandingStoryBelow,
+} from './components/LandingSections';
 import { useMotionEngine } from './motion/SmoothScrollProvider';
 import { downloadMoleculeCsv, downloadMoleculePdfSmart } from './utils/reportExport';
 import type { MoleculeRenderMode } from './utils/molecule3d';
@@ -55,6 +66,7 @@ import type {
   SolverMethodId,
 } from './types/quantum';
 
+type AppRoute = 'landing' | 'workbench';
 type WorkspaceTab = 'workbench' | 'benchmarks' | 'pipeline' | 'protocol';
 type SystemMode = 'presets' | 'elements' | 'xyz';
 type InspectorTab = 'orbitals' | 'scf' | 'dos' | 'charges' | 'wavefunction';
@@ -110,6 +122,15 @@ export default function App() {
     }
     return true;
   });
+
+  const [route, setRoute] = useState<AppRoute>(() => {
+    if (typeof window !== 'undefined' && window.location.pathname.startsWith('/workbench')) {
+      return 'workbench';
+    }
+    return 'landing';
+  });
+  const isLanding = route === 'landing';
+  const isWorkbench = route === 'workbench';
 
   const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>('workbench');
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>('orbitals');
@@ -433,9 +454,114 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    const onPopState = () => {
+      setRoute(window.location.pathname.startsWith('/workbench') ? 'workbench' : 'landing');
+      window.requestAnimationFrame(() => {
+        refreshScroll();
+        window.dispatchEvent(new Event('resize'));
+      });
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [refreshScroll]);
+
+  useEffect(() => {
     const id = window.requestAnimationFrame(() => refreshScroll());
     return () => window.cancelAnimationFrame(id);
-  }, [workspaceTab, inspectorTab, benchmark, showMolden, systemMode, calcError, calculation?.molecule, refreshScroll]);
+  }, [route, workspaceTab, inspectorTab, benchmark, showMolden, systemMode, calcError, calculation?.molecule, refreshScroll]);
+
+  const navigateTo = (nextRoute: AppRoute, targetTab?: WorkspaceTab) => {
+    if (targetTab) setWorkspaceTab(targetTab);
+    if (typeof window !== 'undefined') {
+      const targetPath = nextRoute === 'workbench' ? '/workbench' : '/';
+      if (window.location.pathname !== targetPath) {
+        window.history.pushState({}, '', targetPath);
+      }
+    }
+    setRoute(nextRoute);
+    scrollTo(0, { immediate: true });
+    window.requestAnimationFrame(() => {
+      refreshScroll();
+      window.dispatchEvent(new Event('resize'));
+    });
+  };
+
+  const scrollToLandingSection = (id: string) => {
+    const el = document.getElementById(id);
+    if (el) {
+      scrollTo(el, { offset: -64 });
+    }
+  };
+
+  const runQuickPlaygroundMolecule = async (preset: 'water' | 'benzene' | 'glycine' | 'Au') => {
+    if (preset === 'water') {
+      setSystemMode('presets');
+      setMolecule('water');
+      setCharge(0);
+      setSpinMode('auto');
+      setMethod('HF');
+      setBasis('sto-3g');
+      await runCalculation({ molecule: 'water', xyz: undefined, charge: 0, spin: undefined, method: 'HF', basis: 'sto-3g' });
+      return;
+    }
+    if (preset === 'benzene') {
+      const m: SolverMethodId = availableMethods.includes('B3LYP') ? 'B3LYP' : 'HF';
+      const b: SolverBasisId = availableBases.includes('6-31g*') ? '6-31g*' : 'sto-3g';
+      setSystemMode('presets');
+      setMolecule('benzene');
+      setCharge(0);
+      setSpinMode('auto');
+      setMethod(m);
+      setBasis(b);
+      await runCalculation({ molecule: 'benzene', xyz: undefined, charge: 0, spin: undefined, method: m, basis: b });
+      return;
+    }
+    if (preset === 'Au') {
+      const m: SolverMethodId = availableMethods.includes('B3LYP') ? 'B3LYP' : 'HF';
+      const b: SolverBasisId = availableBases.includes('def2-svp') ? 'def2-svp' : 'sto-3g';
+      setSystemMode('elements');
+      setElementQuery('Au');
+      setMolecule('Au');
+      setCharge(0);
+      setSpinMode('auto');
+      setMethod(m);
+      setBasis(b);
+      await runCalculation({ molecule: 'Au', xyz: undefined, charge: 0, spin: undefined, method: m, basis: b });
+      return;
+    }
+    // Glycine via PubChem 3D
+    setPubchemQuery('glycine');
+    setPubchemLoading(true);
+    setCalcError(null);
+    try {
+      const resp = await fetch('/api/resolve-molecule?name=glycine');
+      const parsed = await readApiPayload(resp);
+      if (!resp.ok || !parsed.data?.xyz) {
+        setCalcError(parsed.data?.detail || parsed.data?.error || 'Could not resolve glycine from PubChem');
+        return;
+      }
+      const m: SolverMethodId = availableMethods.includes('B3LYP') ? 'B3LYP' : 'HF';
+      const b: SolverBasisId = availableBases.includes('6-31g*') ? '6-31g*' : 'sto-3g';
+      setSystemMode('xyz');
+      setXyzName(parsed.data.name || 'glycine');
+      setXyzText(parsed.data.xyz);
+      setCharge(parsed.data.charge ?? 0);
+      setSpinMode('auto');
+      setMethod(m);
+      setBasis(b);
+      setPubchemNote(`PubChem CID ${parsed.data.cid} · ${parsed.data.formula} (${parsed.data.atom_count} atoms)`);
+      await runCalculation({
+        molecule: parsed.data.name || 'glycine',
+        xyz: parsed.data.xyz,
+        charge: parsed.data.charge ?? 0,
+        spin: undefined,
+        method: m,
+        basis: b,
+      });
+    } finally {
+      setPubchemLoading(false);
+    }
+  };
 
   const switchWorkspaceTab = (tab: WorkspaceTab) => {
     setWorkspaceTab(tab);
@@ -535,14 +661,44 @@ export default function App() {
       <CursorTrailCanvas />
       <div
         ref={pageRef}
-        className="relative z-10 min-h-screen lg:h-screen lg:overflow-hidden ide-chrome flex flex-col"
+        className={
+          isWorkbench
+            ? 'relative z-10 min-h-screen lg:h-screen lg:overflow-hidden ide-chrome flex flex-col'
+            : 'relative z-10 min-h-screen flex flex-col'
+        }
       >
-        {/* Frosted Rainbow VS Code Title Bar & Command Center */}
+        {isLanding && (
+          <>
+            <LandingNavbar
+              darkMode={darkMode}
+              engineLabel={calculation?.engine_mode === 'pyscf' ? 'PySCF 2.9.0 Live' : 'Builtin-TS · Live'}
+              onToggleTheme={toggleTheme}
+              onOpenWorkbench={() => navigateTo('workbench', 'workbench')}
+              onScrollToSection={scrollToLandingSection}
+            />
+            <LandingHero
+              onTryLive={() => scrollToLandingSection('playground')}
+              onOpenWorkbench={() => navigateTo('workbench', 'workbench')}
+            />
+          </>
+        )}
+
+        {/* Frosted Rainbow VS Code Title Bar & Command Center (Workbench Route) */}
+        {isWorkbench && (
         <header className="rainbow-glass-header h-10 px-2.5 flex items-center justify-between gap-3 shrink-0 z-30">
-          <div className="flex items-center gap-2 min-w-0">
+          <div className="flex items-center gap-1.5 min-w-0">
             <Magnetic strength={0.14} maxOffset={4}>
-              <BrandMark onClick={() => switchWorkspaceTab('workbench')} />
+              <BrandMark onClick={() => navigateTo('landing')} />
             </Magnetic>
+            <button
+              type="button"
+              onClick={() => navigateTo('landing')}
+              title="Back to story & beginner playground"
+              className="hidden sm:inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-mono text-[#5c6370] dark:text-[#cbd5e1] hover:text-[#0f172a] dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.08] transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <Home className="w-3 h-3" aria-hidden="true" />
+              Home
+            </button>
           </div>
 
           {/* Center Frosted Command Palette Trigger */}
@@ -563,6 +719,18 @@ export default function App() {
 
           {/* Right IDE Panel Controls & Magnetic Actions */}
           <div className="flex items-center gap-1 shrink-0">
+            <a
+              href={GITHUB_REPO_URL}
+              target="_blank"
+              rel="noreferrer"
+              title="View source code on GitHub"
+              aria-label="View source code on GitHub"
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-mono text-[#475569] dark:text-[#cbd5e1] hover:text-[#0f172a] dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.08] transition-colors whitespace-nowrap"
+            >
+              <Code2 className="w-3.5 h-3.5 text-[#4285F4]" aria-hidden="true" />
+              <span className="hidden xl:inline">GitHub</span>
+              <ArrowUpRight className="w-3 h-3 opacity-60 hidden xl:inline" aria-hidden="true" />
+            </a>
             <button
               type="button"
               onClick={() => setLeftSidebarOpen((v) => !v)}
@@ -607,16 +775,58 @@ export default function App() {
             </button>
           </div>
         </header>
+        )}
 
-        {/* Main Frosted Glass VS Code Workbench Body */}
-        <div
-          ref={workspaceRowRef}
-          className="flex-1 min-h-0 flex flex-col lg:flex-row lg:overflow-hidden"
+        {/* Shared Persistent Workspace Shell: 2-col Beginner Playground on / and Full VS Code IDE on /workbench */}
+        <section
+          id="playground"
+          aria-label={isLanding ? 'Interactive quantum chemistry playground' : 'Quantum chemistry workbench'}
+          className={
+            isLanding
+              ? 'max-w-[1320px] w-full mx-auto px-4 sm:px-6 pb-20 scroll-mt-20'
+              : 'flex-1 min-h-0 flex flex-col'
+          }
         >
-          {/* Far-Left Activity Bar (Frosted Glass) */}
+          {isLanding && (
+            <div className="flex flex-wrap items-end justify-between gap-3 mb-3.5 px-0.5">
+              <div>
+                <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-[#4285F4]">
+                  <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+                  Try It First — Interactive Playground
+                </div>
+                <p className="text-sm text-[#475569] dark:text-[#cbd5e1] mt-0.5">
+                  Ask the Copilot on the right to solve any molecule — watch the 3D WebGL orbital structure on the left update live.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => navigateTo('workbench', 'workbench')}
+                className="qb-interactive inline-flex items-center gap-1.5 text-xs font-mono text-[#005fb8] dark:text-[#7dd3fc] hover:underline cursor-pointer"
+              >
+                <span>Need full controls? Open Workbench</span>
+                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+            </div>
+          )}
+
+        {/* Main Frosted Glass Body (NEVER remounts AgentRuntimePanel or MoleculeViewer across routes!) */}
+        <div
+          key="shared-workspace-row"
+          ref={workspaceRowRef}
+          className={
+            isLanding
+              ? 'rounded-2xl border border-black/[0.11] dark:border-white/[0.14] shadow-[0_24px_70px_-22px_rgba(15,23,42,0.35)] overflow-hidden flex flex-col lg:flex-row lg:h-[640px] bg-white/35 dark:bg-[#0d111d]/45 backdrop-blur-xl'
+              : 'flex-1 min-h-0 flex flex-col lg:flex-row lg:overflow-hidden'
+          }
+        >
+          {/* Far-Left Activity Bar (Workbench only) */}
           <nav
             aria-label="Activity bar"
-            className="ide-glass-pane hidden lg:flex w-12 shrink-0 flex-col items-center justify-between py-1.5 border-r border-black/[0.08] dark:border-white/[0.09]"
+            className={
+              isWorkbench
+                ? 'ide-glass-pane hidden lg:flex w-12 shrink-0 flex-col items-center justify-between py-1.5 border-r border-black/[0.08] dark:border-white/[0.09]'
+                : 'hidden'
+            }
           >
             <div className="flex flex-col items-center w-full">
               {(
@@ -709,7 +919,7 @@ export default function App() {
             aria-label="Quantum systems explorer"
             style={{ '--pane-w': `${leftPanelWidth}px` } as React.CSSProperties}
             className={
-              workspaceTab === 'workbench' && leftSidebarOpen
+              isWorkbench && workspaceTab === 'workbench' && leftSidebarOpen
                 ? 'ide-glass-pane ide-resizable-col w-full shrink-0 border-b lg:border-b-0 border-black/[0.08] dark:border-white/[0.09] flex flex-col min-h-0'
                 : 'hidden'
             }
@@ -1172,7 +1382,7 @@ export default function App() {
           </aside>
 
           {/* Resizable Splitter: Left Explorer <-> Middle Workspace */}
-          {workspaceTab === 'workbench' && leftSidebarOpen && (
+          {isWorkbench && workspaceTab === 'workbench' && leftSidebarOpen && (
             <div
               role="separator"
               aria-orientation="vertical"
@@ -1196,8 +1406,76 @@ export default function App() {
 
           {/* Center Frosted Glass Editor Workspace */}
           <main className="ide-glass-editor flex-1 min-w-0 min-h-0 flex flex-col">
-            {/* Frosted Editor Tab Strip */}
-            <div className="h-9 flex items-center justify-between gap-2 border-b border-black/[0.08] dark:border-white/[0.09] bg-black/[0.025] dark:bg-black/[0.18] shrink-0 min-w-0">
+            {/* Beginner Playground Header (Landing only) */}
+            {isLanding && (
+              <div className="px-4 py-2.5 border-b border-black/[0.08] dark:border-white/[0.09] bg-white/40 dark:bg-black/[0.2] flex flex-wrap items-center justify-between gap-2 shrink-0">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[10.5px] font-mono text-[#5c6370] dark:text-[#94a3b8] mr-1">
+                    Quick try:
+                  </span>
+                  {(
+                    [
+                      { id: 'water', label: 'Water' },
+                      { id: 'benzene', label: 'Benzene' },
+                      { id: 'glycine', label: 'Glycine' },
+                      { id: 'Au', label: 'Au' },
+                    ] as const
+                  ).map((item) => {
+                    const active = activeMoleculeForViewer.toLowerCase() === item.id.toLowerCase();
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        disabled={calcLoading || pubchemLoading}
+                        onClick={() => void runQuickPlaygroundMolecule(item.id)}
+                        className={`qb-interactive px-2.5 py-1 rounded-md border text-[11px] font-mono cursor-pointer transition-colors disabled:opacity-50 ${
+                          active
+                            ? 'border-[#0078d4] bg-[#e4eef9] dark:bg-[#04395e] text-[#005fb8] dark:text-[#7dd3fc] font-semibold'
+                            : 'border-black/[0.09] dark:border-white/[0.12] bg-white/60 dark:bg-white/[0.05] text-[#334155] dark:text-[#cbd5e1] hover:border-[#4285F4]/60'
+                        }`}
+                      >
+                        {item.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {calcLoading || pubchemLoading ? (
+                  <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-sky-500/15 text-[10.5px] font-mono text-sky-700 dark:text-sky-300">
+                    <span className="w-1.5 h-1.5 rounded-full bg-sky-500 animate-pulse" aria-hidden="true" />
+                    {pubchemLoading ? 'Resolving PubChem 3D…' : `Solving ${activeMoleculeForViewer}…`}
+                  </div>
+                ) : calculation && (
+                  <div className="flex flex-wrap items-center gap-3 text-[11px] font-mono tabular-nums text-[#334155] dark:text-[#cbd5e1]">
+                    <span>
+                      <strong className="text-[#0f172a] dark:text-white">{calculation.energy_hartree.toFixed(4)}</strong> Ha
+                    </span>
+                    <span className="text-[#005fb8] dark:text-[#4fc1ff] font-semibold">
+                      ΔE {calculation.gap_ev.toFixed(2)} eV
+                    </span>
+                    <span>μ {calculation.dipole_debye.toFixed(2)} D</span>
+                    <span
+                      className={`px-1.5 py-0.5 rounded-full text-[9.5px] ${
+                        calculation.engine_mode === 'pyscf'
+                          ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                          : 'bg-sky-500/15 text-sky-700 dark:text-sky-300'
+                      }`}
+                    >
+                      {calculation.engine_mode === 'pyscf' ? 'PySCF' : 'Builtin-TS'}
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Frosted Editor Tab Strip (Workbench only) */}
+            <div
+              className={
+                isWorkbench
+                  ? 'h-9 flex items-center justify-between gap-2 border-b border-black/[0.08] dark:border-white/[0.09] bg-black/[0.025] dark:bg-black/[0.18] shrink-0 min-w-0'
+                  : 'hidden'
+              }
+            >
               <div
                 role="tablist"
                 aria-label="Workspace editor tabs"
@@ -1334,13 +1612,19 @@ export default function App() {
               )}
             </div>
 
-            {/* Active Workbench View (always mounted inside DOM cleanly) */}
+            {/* Active Workbench View (always mounted inside DOM cleanly across / and /workbench) */}
             <section
-              aria-hidden={workspaceTab !== 'workbench'}
-              className={workspaceTab === 'workbench' ? 'flex-1 min-h-0 flex flex-col' : 'hidden'}
+              aria-hidden={isWorkbench && workspaceTab !== 'workbench'}
+              className={isLanding || workspaceTab === 'workbench' ? 'flex-1 min-h-0 flex flex-col' : 'hidden'}
             >
-              {/* Breadcrumb + Live Telemetry Strip */}
-              <div className="px-4 py-2 border-b border-black/[0.07] dark:border-white/[0.08] flex flex-wrap items-center justify-between gap-3 shrink-0">
+              {/* Breadcrumb + Live Telemetry Strip (Workbench only) */}
+              <div
+                className={
+                  isWorkbench
+                    ? 'px-4 py-2 border-b border-black/[0.07] dark:border-white/[0.08] flex flex-wrap items-center justify-between gap-3 shrink-0'
+                    : 'hidden'
+                }
+              >
                 <div className="text-[11px] font-mono text-[#616670] dark:text-[#969696] truncate">
                   <span>suksma</span>
                   <span className="mx-1.5 opacity-60">›</span>
@@ -1414,22 +1698,27 @@ export default function App() {
                 {/* Middle Panel 1: Edge-to-Edge Docked 3D Molecular Viewport */}
                 <div
                   data-testid="viewport-window"
-                  className="px-4 py-3 flex-1 min-h-[160px] flex flex-col overflow-hidden"
+                  className={
+                    isLanding
+                      ? 'px-3.5 py-3 flex-1 min-h-[360px] lg:min-h-[160px] flex flex-col overflow-hidden'
+                      : 'px-4 py-3 flex-1 min-h-[160px] flex flex-col overflow-hidden'
+                  }
                 >
                   <MoleculeViewer
+                    key="shared-molecule-viewer"
                     molecule={activeMoleculeForViewer}
                     xyz={systemMode === 'xyz' ? xyzText : undefined}
                     charge={charge}
                     spin={parsedSpin}
                     calculation={calculation}
-                    visible={workspaceTab === 'workbench'}
+                    visible={isLanding || workspaceTab === 'workbench'}
                     fillHeight
                     captureSnapshotRef={captureSnapshotRef}
                   />
                 </div>
 
-                {/* Flush 1px VS Code Horizontal Sash Splitter */}
-                {bottomPanelOpen && (
+                {/* Flush 1px VS Code Horizontal Sash Splitter (Workbench only) */}
+                {isWorkbench && bottomPanelOpen && (
                   <div
                     role="separator"
                     aria-orientation="horizontal"
@@ -1459,15 +1748,19 @@ export default function App() {
                       ? ({ '--pane-h': `${(bottomPanelRatio * 100).toFixed(2)}%` } as React.CSSProperties)
                       : undefined
                   }
-                  className={`shrink-0 flex flex-col overflow-hidden bg-white/30 dark:bg-black/[0.16] ${
-                    bottomPanelOpen
-                      ? 'ide-resizable-bottom border-t lg:border-t-0 border-black/[0.08] dark:border-white/[0.09]'
-                      : 'border-t border-black/[0.08] dark:border-white/[0.09]'
-                  } ${
-                    activeSplitter === 'bottom'
-                      ? ''
-                      : 'transition-[height] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)]'
-                  }`}
+                  className={
+                    isLanding
+                      ? 'hidden'
+                      : `shrink-0 flex flex-col overflow-hidden bg-white/30 dark:bg-black/[0.16] ${
+                          bottomPanelOpen
+                            ? 'ide-resizable-bottom border-t lg:border-t-0 border-black/[0.08] dark:border-white/[0.09]'
+                            : 'border-t border-black/[0.08] dark:border-white/[0.09]'
+                        } ${
+                          activeSplitter === 'bottom'
+                            ? ''
+                            : 'transition-[height] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)]'
+                        }`
+                  }
                 >
                   <div
                     className={`h-8 px-4 shrink-0 flex items-center justify-between bg-black/[0.025] dark:bg-black/[0.18] ${
@@ -1699,8 +1992,8 @@ export default function App() {
               </div>
             </section>
 
-            {/* Benchmarks | Pipeline | Protocol Views */}
-            {workspaceTab === 'benchmarks' && (
+            {/* Benchmarks | Pipeline | Protocol Views (Workbench only) */}
+            {isWorkbench && workspaceTab === 'benchmarks' && (
               <motion.div
                 key="tab-benchmarks"
                 data-lenis-prevent
@@ -1719,7 +2012,7 @@ export default function App() {
               </motion.div>
             )}
 
-            {workspaceTab === 'pipeline' && (
+            {isWorkbench && workspaceTab === 'pipeline' && (
               <motion.div
                 key="tab-pipeline"
                 data-lenis-prevent
@@ -1732,7 +2025,7 @@ export default function App() {
               </motion.div>
             )}
 
-            {workspaceTab === 'protocol' && (
+            {isWorkbench && workspaceTab === 'protocol' && (
               <motion.div
                 key="tab-protocol"
                 data-lenis-prevent
@@ -1746,8 +2039,8 @@ export default function App() {
             )}
           </main>
 
-          {/* Resizable Splitter: Middle Workspace <-> Right Copilot */}
-          {rightSidebarOpen && (
+          {/* Resizable Splitter: Middle Workspace <-> Right Copilot (Workbench only) */}
+          {isWorkbench && rightSidebarOpen && (
             <div
               role="separator"
               aria-orientation="vertical"
@@ -1769,14 +2062,16 @@ export default function App() {
             />
           )}
 
-          {/* Right Secondary Side Bar (Resizable Frosted Glass Agentic Copilot) */}
+          {/* Right Secondary Side Bar (Shared Agentic Copilot on / and /workbench) */}
           <aside
             aria-label="Secondary agent sidebar"
-            style={{ '--pane-w': `${rightPanelWidth}px` } as React.CSSProperties}
+            style={isWorkbench ? ({ '--pane-w': `${rightPanelWidth}px` } as React.CSSProperties) : undefined}
             className={
-              rightSidebarOpen
-                ? 'ide-glass-pane ide-resizable-col w-full shrink-0 border-t lg:border-t-0 border-black/[0.08] dark:border-white/[0.09] flex flex-col min-h-0'
-                : 'hidden'
+              isLanding
+                ? 'ide-glass-pane w-full lg:w-[400px] xl:w-[430px] h-auto lg:h-full shrink-0 border-t lg:border-t-0 lg:border-l border-black/[0.08] dark:border-white/[0.09] flex flex-col min-h-0'
+                : rightSidebarOpen
+                  ? 'ide-glass-pane ide-resizable-col w-full shrink-0 border-t lg:border-t-0 border-black/[0.08] dark:border-white/[0.09] flex flex-col min-h-0'
+                  : 'hidden'
             }
           >
             <AgentRuntimePanel
@@ -1797,13 +2092,38 @@ export default function App() {
               }}
               onBenchmarkResult={(bench) => {
                 setBenchmark(bench);
-                setWorkspaceTab('benchmarks');
+                navigateTo('workbench', 'benchmarks');
               }}
             />
           </aside>
         </div>
 
-        {/* Frosted Prismatic Bottom Status Bar */}
+          {isLanding && (
+            <div className="mt-4 rounded-xl border border-black/[0.08] dark:border-white/[0.1] bg-white/50 dark:bg-white/[0.03] backdrop-blur-lg px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+              <p className="text-xs sm:text-[13px] text-[#334155] dark:text-[#cbd5e1]">
+                Want <strong className="text-[#0f172a] dark:text-white">custom XYZ editing</strong>, the <strong className="text-[#0f172a] dark:text-white">118-element periodic table</strong>, resizable <strong className="text-[#0f172a] dark:text-white">MO / SCF / DOS / Charges</strong> charts, multi-molecule benchmarks, and Protocol inspection?
+              </p>
+              <button
+                type="button"
+                onClick={() => navigateTo('workbench', 'workbench')}
+                className="qb-interactive rainbow-cta-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium whitespace-nowrap cursor-pointer"
+              >
+                <span>Open Full Workbench</span>
+                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+            </div>
+          )}
+        </section>
+
+        {isLanding && (
+          <LandingStoryBelow
+            onOpenWorkbench={(tab) => navigateTo('workbench', tab ?? 'workbench')}
+            onScrollToPlayground={() => scrollToLandingSection('playground')}
+          />
+        )}
+
+        {/* Frosted Prismatic Bottom Status Bar (Workbench only) */}
+        {isWorkbench && (
         <footer className="relative h-6 border-t border-black/[0.08] dark:border-white/[0.09] ide-glass-pane text-[#1f2328] dark:text-[#d4d7e0] flex items-center justify-between text-[11px] font-mono shrink-0">
           <div className="flex items-center h-full min-w-0">
             <span className="h-full px-2.5 rainbow-cta-btn rounded-none text-white inline-flex items-center gap-1.5 font-medium shrink-0">
@@ -1860,8 +2180,17 @@ export default function App() {
             >
               manifest.json
             </a>
+            <a
+              href={GITHUB_REPO_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="hidden md:inline hover:underline"
+            >
+              GitHub ↗
+            </a>
           </div>
         </footer>
+        )}
 
         <AnimatePresence>
           {pdfNotice && (

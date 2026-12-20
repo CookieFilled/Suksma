@@ -1,0 +1,658 @@
+import React from 'react';
+import { motion, useScroll, useSpring } from 'motion/react';
+import {
+  ArrowDown,
+  ArrowRight,
+  ArrowUpRight,
+  Atom,
+  BarChart3,
+  Bot,
+  CheckCircle2,
+  Code2,
+  Cpu,
+  FileText,
+  FlaskConical,
+  GitBranch,
+  Globe,
+  Layers,
+  Moon,
+  ShieldCheck,
+  Sparkles,
+  Sun,
+} from 'lucide-react';
+import { BrandMark } from './BrandMark';
+import { Magnetic } from './Magnetic';
+import { MaskedText } from './MaskedText';
+
+export const GITHUB_REPO_URL = 'https://github.com/CookieFilled/Suksma';
+
+const REVEAL_EASE = [0.16, 1, 0.3, 1] as const;
+
+interface LandingNavbarProps {
+  darkMode: boolean;
+  engineLabel: string;
+  onToggleTheme: () => void;
+  onOpenWorkbench: () => void;
+  onScrollToSection: (id: string) => void;
+}
+
+export const LandingNavbar: React.FC<LandingNavbarProps> = ({
+  darkMode,
+  engineLabel,
+  onToggleTheme,
+  onOpenWorkbench,
+  onScrollToSection,
+}) => {
+  const { scrollYProgress } = useScroll();
+  const scaleX = useSpring(scrollYProgress, { stiffness: 220, damping: 32, restDelta: 0.001 });
+
+  return (
+    <header className="sticky top-0 z-40 rainbow-glass-header backdrop-blur-xl">
+      <div className="max-w-[1360px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <Magnetic strength={0.14} maxOffset={3}>
+            <BrandMark onClick={() => onScrollToSection('hero')} />
+          </Magnetic>
+          <span className="hidden xl:inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 text-[10px] font-mono text-emerald-700 dark:text-emerald-300 whitespace-nowrap">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" aria-hidden="true" />
+            {engineLabel}
+          </span>
+        </div>
+
+        <nav aria-label="Landing navigation" className="hidden md:flex items-center gap-1">
+          {[
+            { id: 'playground', label: 'Try Live' },
+            { id: 'agents-story', label: 'Agents' },
+            { id: 'physics-story', label: 'Physics' },
+            { id: 'reports-story', label: 'Reports' },
+            { id: 'protocol-story', label: 'Protocol' },
+          ].map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => onScrollToSection(item.id)}
+              className="px-2.5 py-1.5 rounded-md text-xs font-medium text-[#475569] dark:text-[#cbd5e1] hover:text-[#0f172a] dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.07] transition-colors cursor-pointer whitespace-nowrap"
+            >
+              {item.label}
+            </button>
+          ))}
+        </nav>
+
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <a
+            href={GITHUB_REPO_URL}
+            target="_blank"
+            rel="noreferrer"
+            title="View source code on GitHub"
+            className="qb-interactive ide-btn-secondary inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-mono whitespace-nowrap"
+          >
+            <Code2 className="w-3.5 h-3.5 text-[#4285F4]" aria-hidden="true" />
+            <span className="hidden sm:inline">GitHub</span>
+            <ArrowUpRight className="w-3 h-3 opacity-70" aria-hidden="true" />
+          </a>
+
+          <button
+            type="button"
+            onClick={onToggleTheme}
+            aria-label={darkMode ? 'Switch to light theme' : 'Switch to dark theme'}
+            title={darkMode ? 'Switch to light theme' : 'Switch to dark theme'}
+            className="p-1.5 rounded-md border border-black/[0.09] dark:border-white/[0.14] bg-white/60 dark:bg-white/[0.05] hover:bg-black/[0.06] dark:hover:bg-white/[0.1] transition-colors cursor-pointer"
+          >
+            {darkMode ? (
+              <Sun className="w-4 h-4 text-[#FBBC05]" aria-hidden="true" />
+            ) : (
+              <Moon className="w-4 h-4 text-[#4285F4]" aria-hidden="true" />
+            )}
+          </button>
+
+          <Magnetic strength={0.14} maxOffset={3}>
+            <button
+              type="button"
+              onClick={onOpenWorkbench}
+              className="qb-interactive rainbow-cta-btn inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium whitespace-nowrap cursor-pointer"
+            >
+              <span>Workbench</span>
+              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          </Magnetic>
+        </div>
+      </div>
+
+      {/* Subtle prism scroll progress rail */}
+      <motion.div
+        aria-hidden="true"
+        style={{
+          scaleX,
+          transformOrigin: '0% 50%',
+          backgroundImage: 'linear-gradient(90deg, #4285F4 0%, #EA4335 35%, #FBBC05 68%, #34A853 100%)',
+        }}
+        className="h-[2px] w-full"
+      />
+    </header>
+  );
+};
+
+interface LandingHeroProps {
+  onTryLive: () => void;
+  onOpenWorkbench: () => void;
+}
+
+export const LandingHero: React.FC<LandingHeroProps> = ({ onTryLive, onOpenWorkbench }) => {
+  return (
+    <section
+      id="hero"
+      className="relative max-w-[1360px] w-full mx-auto px-4 sm:px-6 pt-10 pb-8 sm:pt-14 sm:pb-10"
+    >
+      <div className="max-w-4xl mx-auto text-center space-y-5">
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.45, ease: REVEAL_EASE }}
+          className="inline-flex flex-wrap items-center justify-center gap-2 px-3 py-1 rounded-full rainbow-glass-track text-[11px] font-mono text-[#334155] dark:text-[#e2e8f0]"
+        >
+          <Sparkles className="w-3.5 h-3.5 text-[#4285F4]" aria-hidden="true" />
+          <span>Open Agentic Web Challenge</span>
+          <span className="opacity-40">·</span>
+          <span className="text-emerald-700 dark:text-emerald-300">PySCF 2.9.0 + qc-iodata</span>
+          <span className="opacity-40">·</span>
+          <span>Z = 1..118</span>
+        </motion.div>
+
+        <div className="space-y-2.5">
+          <h1 className="text-4xl sm:text-6xl font-display font-bold tracking-[-0.03em] leading-[1.08] text-[#0f172a] dark:text-[#f8fafc]">
+            <span lang="hi" className="font-devanagari brand-suksma-gradient bg-clip-text text-transparent">
+              सूक्ष्म
+            </span>{' '}
+            <span className="text-[#94a3b8] dark:text-[#64748b] font-light">·</span>{' '}
+            <span className="brand-suksma-gradient bg-clip-text text-transparent">Sūkṣma</span>
+          </h1>
+          <MaskedText
+            as="p"
+            text="Quantum chemistry you can talk to — backed by real ab-initio physics."
+            immediate
+            delay={0.08}
+            className="text-lg sm:text-2xl font-display font-medium tracking-[-0.015em] text-[#1e293b] dark:text-[#e2e8f0]"
+          />
+          <motion.p
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, delay: 0.14, ease: REVEAL_EASE }}
+            className="max-w-2xl mx-auto text-sm sm:text-[15px] text-[#475569] dark:text-[#94a3b8] leading-relaxed"
+          >
+            Ask for any molecule, PubChem 3D compound, or periodic element in plain English. A 4-agent team solves real HF/DFT wavefunctions, validates them with <code className="font-mono text-[12px] text-[#005fb8] dark:text-[#7dd3fc]">qc-iodata</code>, renders the 3D orbital structure live, and builds publication-ready vector PDF reports.
+          </motion.p>
+        </div>
+
+        <motion.div
+          initial={{ opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5, delay: 0.2, ease: REVEAL_EASE }}
+          className="flex flex-wrap items-center justify-center gap-3 pt-1"
+        >
+          <Magnetic strength={0.14} maxOffset={4}>
+            <button
+              type="button"
+              onClick={onTryLive}
+              className="qb-interactive rainbow-cta-btn inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium cursor-pointer"
+            >
+              <span>Try It Live</span>
+              <ArrowDown className="w-4 h-4" aria-hidden="true" />
+            </button>
+          </Magnetic>
+
+          <Magnetic strength={0.14} maxOffset={4}>
+            <button
+              type="button"
+              onClick={onOpenWorkbench}
+              className="qb-interactive ide-btn-secondary inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium cursor-pointer"
+            >
+              <Layers className="w-4 h-4 text-[#4285F4]" aria-hidden="true" />
+              <span>Open Full Workbench</span>
+              <ArrowRight className="w-4 h-4" aria-hidden="true" />
+            </button>
+          </Magnetic>
+
+          <a
+            href={GITHUB_REPO_URL}
+            target="_blank"
+            rel="noreferrer"
+            className="qb-interactive inline-flex items-center gap-1.5 px-4 py-2.5 rounded-md border border-black/[0.09] dark:border-white/[0.12] bg-white/45 dark:bg-white/[0.03] text-sm font-mono text-[#334155] dark:text-[#cbd5e1] hover:border-[#4285F4]/60 hover:text-[#0f172a] dark:hover:text-white transition-colors"
+          >
+            <Code2 className="w-4 h-4 text-[#4285F4]" aria-hidden="true" />
+            <span>Source Code</span>
+            <ArrowUpRight className="w-3.5 h-3.5 opacity-70" aria-hidden="true" />
+          </a>
+        </motion.div>
+
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5, delay: 0.28, ease: REVEAL_EASE }}
+          className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-4 max-w-3xl mx-auto"
+        >
+          {[
+            { value: '118', label: 'Elements (H → Og)' },
+            { value: '4 Agents', label: '3 Local + 1 External Peer' },
+            { value: 'PubChem 3D', label: 'Auto-Resolved ≤25 Atoms' },
+            { value: '2-Tier PDF', label: 'Matplotlib + Vector Backup' },
+          ].map((stat) => (
+            <div
+              key={stat.label}
+              className="rounded-xl border border-black/[0.08] dark:border-white/[0.1] bg-white/55 dark:bg-white/[0.035] backdrop-blur-md px-3 py-2.5 text-center"
+            >
+              <div className="text-sm sm:text-base font-display font-bold text-[#0f172a] dark:text-[#f8fafc] tabular-nums">
+                {stat.value}
+              </div>
+              <div className="text-[10.5px] font-mono text-[#5c6370] dark:text-[#94a3b8] mt-0.5">
+                {stat.label}
+              </div>
+            </div>
+          ))}
+        </motion.div>
+      </div>
+    </section>
+  );
+};
+
+interface LandingStoryBelowProps {
+  onOpenWorkbench: (tab?: 'workbench' | 'benchmarks' | 'pipeline' | 'protocol') => void;
+  onScrollToPlayground: () => void;
+}
+
+const AGENT_CARDS = [
+  {
+    name: 'Quantum Coordinator',
+    tag: 'Front Agent',
+    color: '#4285F4',
+    detail:
+      'Interprets user requests, enforces strict grounding rules, refuses unsupported post-HF methods (MP2/CCSD(T)) fail-closed, and synthesizes final numbers verbatim.',
+  },
+  {
+    name: 'Calculation Specialist',
+    tag: 'Local Specialist',
+    color: '#10b981',
+    detail:
+      'Resolves PubChem 3D coordinates, dispatches HF/B3LYP/PBE/PBE0 jobs with ECP coverage (Z=37..86), verifies qc-iodata round-trips, and triggers Report PDF downloads.',
+  },
+  {
+    name: 'Benchmark Specialist',
+    tag: 'Local Specialist',
+    color: '#f59e0b',
+    detail:
+      'Runs gated multi-molecule, multi-method matrices (requiring explicit browser confirmation) and summarizes energy, gap, and dipole trends with CSV/JSON exports.',
+  },
+  {
+    name: 'CiteGuard Desk',
+    tag: 'External Peer',
+    color: '#8b5cf6',
+    detail:
+      'Cross-origin Open Agentic Web partner at citeguard-desk.netlify.app for DOI retraction checks, citation contamination audits, and Open Access lookup behind visitor consent.',
+  },
+];
+
+const DISCOVERY_LINKS = [
+  { label: 'agent-manifest.json', href: '/agent-manifest.json', note: 'Public OAW site manifest & router policy' },
+  { label: 'quantum_chem.network.json', href: '/quantum_chem.network.json', note: 'Compiled 3-agent + peer network spec' },
+  { label: 'agent-mcp.json', href: '/agent-mcp.json', note: 'MCP tool discovery document (/api/mcp)' },
+  { label: 'links.json', href: '/links.json', note: 'Outgoing peer graph declarations' },
+];
+
+export const LandingStoryBelow: React.FC<LandingStoryBelowProps> = ({
+  onOpenWorkbench,
+  onScrollToPlayground,
+}) => {
+  return (
+    <div className="max-w-[1320px] w-full mx-auto px-4 sm:px-6 pb-20 space-y-24">
+      {/* Beat 1: Multi-Agent Story */}
+      <motion.section
+        id="agents-story"
+        initial={{ opacity: 0, y: 24 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, amount: 0.16 }}
+        transition={{ duration: 0.55, ease: REVEAL_EASE }}
+        className="space-y-8 scroll-mt-20"
+      >
+        <div className="max-w-2xl space-y-2">
+          <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-[#4285F4]">
+            <Bot className="w-3.5 h-3.5" aria-hidden="true" />
+            01 · Visible Multi-Agent Orchestration
+          </div>
+          <h2 className="text-2xl sm:text-4xl font-display font-bold tracking-[-0.025em] text-[#0f172a] dark:text-[#f8fafc]">
+            Four specialists working in the open — every handoff traced live.
+          </h2>
+          <p className="text-sm sm:text-[15px] text-[#475569] dark:text-[#94a3b8] leading-relaxed">
+            Switch to the <strong className="text-[#0f172a] dark:text-white">Agents</strong> tab right inside the Copilot to watch real <code className="font-mono text-[12px]">TraceBus</code> spans, parent-child tool calls, timings, and consent gates as they happen — never fabricated chain-of-thought.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          {AGENT_CARDS.map((card, idx) => (
+            <motion.article
+              key={card.name}
+              initial={{ opacity: 0, y: 18 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.2 }}
+              transition={{ duration: 0.45, delay: idx * 0.06, ease: REVEAL_EASE }}
+              className="rounded-xl border border-black/[0.09] dark:border-white/[0.11] bg-white/60 dark:bg-white/[0.035] backdrop-blur-lg p-4 flex flex-col gap-2.5"
+              style={{ borderTopWidth: '3px', borderTopColor: card.color }}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-mono uppercase tracking-wide text-[#64748b] dark:text-[#94a3b8]">
+                  {card.tag}
+                </span>
+                <span
+                  aria-hidden="true"
+                  className="w-2 h-2 rounded-full"
+                  style={{ backgroundColor: card.color }}
+                />
+              </div>
+              <h3 className="text-[15px] font-display font-semibold text-[#0f172a] dark:text-[#f8fafc]">
+                {card.name}
+              </h3>
+              <p className="text-xs text-[#475569] dark:text-[#cbd5e1] leading-relaxed">
+                {card.detail}
+              </p>
+            </motion.article>
+          ))}
+        </div>
+      </motion.section>
+
+      {/* Beat 2: Grounded Physics */}
+      <motion.section
+        id="physics-story"
+        initial={{ opacity: 0, y: 24 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, amount: 0.16 }}
+        transition={{ duration: 0.55, ease: REVEAL_EASE }}
+        className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch scroll-mt-20"
+      >
+        <div className="lg:col-span-5 flex flex-col justify-center space-y-4">
+          <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+            <FlaskConical className="w-3.5 h-3.5" aria-hidden="true" />
+            02 · Deterministic Electronic Structure
+          </div>
+          <h2 className="text-2xl sm:text-4xl font-display font-bold tracking-[-0.025em] text-[#0f172a] dark:text-[#f8fafc]">
+            Zero hallucinated energies. Real SCF/DFT &amp; wavefunction audits.
+          </h2>
+          <p className="text-sm sm:text-[15px] text-[#475569] dark:text-[#94a3b8] leading-relaxed">
+            The LLM never guesses quantum observables. Every total energy, HOMO/LUMO eigenvalue, dipole moment, and spin expectation comes from deterministic compute — cross-checked through a Molden round-trip audit powered by <code className="font-mono text-[12px]">qc-iodata</code>.
+          </p>
+          <div className="flex flex-wrap gap-2.5 pt-1">
+            <button
+              type="button"
+              onClick={() => onOpenWorkbench('pipeline')}
+              className="qb-interactive ide-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-mono cursor-pointer"
+            >
+              <GitBranch className="w-3.5 h-3.5 text-[#FBBC05]" aria-hidden="true" />
+              Inspect Solver Pipeline
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenWorkbench('benchmarks')}
+              className="qb-interactive ide-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-mono cursor-pointer"
+            >
+              <BarChart3 className="w-3.5 h-3.5 text-[#EA4335]" aria-hidden="true" />
+              Open Benchmarks
+            </button>
+          </div>
+        </div>
+
+        <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          {[
+            {
+              icon: Cpu,
+              accent: '#4285F4',
+              title: 'PySCF 2.9.0 Primary Engine',
+              body: 'RHF/UHF, B3LYP, PBE, and PBE0 with sto-3g, 3-21g, 6-31g*, def2-svp, def2-tzvp, and cc-pvdz — including Stuttgart-Dresden ECPs for Z=37..86 (Ag, Au, Pt).',
+            },
+            {
+              icon: ShieldCheck,
+              accent: '#34A853',
+              title: 'qc-iodata 1.0.1 Wavefunction Audit',
+              body: 'Every PySCF run exports full Molden data and verifies AO overlap normalization (threshold 1e-2) and orbital energy consistency (max |ΔE| ≤ 1e-4 Ha).',
+            },
+            {
+              icon: Atom,
+              accent: '#FBBC05',
+              title: 'All 118 Elements + PubChem 3D',
+              body: 'Query water, methane, benzene, any element from H to Og, named compounds like glycine or aspirin (PubChem CID cited), or paste custom XYZ geometries.',
+            },
+            {
+              icon: CheckCircle2,
+              accent: '#EA4335',
+              title: 'Fail-Closed Scientific Boundaries',
+              body: 'Built-in TypeScript solver covers HF/B3LYP offline, while unsupported theories (MP2, CCSD(T), geometry optimization, >25 atoms) refuse clearly instead of guessing.',
+            },
+          ].map((item) => {
+            const Icon = item.icon;
+            return (
+              <div
+                key={item.title}
+                className="rounded-xl border border-black/[0.08] dark:border-white/[0.1] bg-white/60 dark:bg-white/[0.035] backdrop-blur-lg p-4 space-y-2"
+              >
+                <div
+                  className="w-8 h-8 rounded-lg flex items-center justify-center border border-black/[0.06] dark:border-white/[0.1]"
+                  style={{ backgroundColor: `${item.accent}18` }}
+                >
+                  <Icon className="w-4 h-4" style={{ color: item.accent }} aria-hidden="true" />
+                </div>
+                <h3 className="text-sm font-display font-semibold text-[#0f172a] dark:text-[#f8fafc]">
+                  {item.title}
+                </h3>
+                <p className="text-xs text-[#475569] dark:text-[#cbd5e1] leading-relaxed">
+                  {item.body}
+                </p>
+              </div>
+            );
+          })}
+        </div>
+      </motion.section>
+
+      {/* Beat 3: Two-Tier Publication PDF Reports */}
+      <motion.section
+        id="reports-story"
+        initial={{ opacity: 0, y: 24 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, amount: 0.16 }}
+        transition={{ duration: 0.55, ease: REVEAL_EASE }}
+        className="rounded-2xl border border-black/[0.09] dark:border-white/[0.12] bg-white/55 dark:bg-white/[0.03] backdrop-blur-xl p-6 sm:p-8 space-y-6 scroll-mt-20"
+      >
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div className="max-w-2xl space-y-2">
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-[#EA4335] dark:text-[#f28b82]">
+              <FileText className="w-3.5 h-3.5" aria-hidden="true" />
+              03 · Two-Tier Scientific Report PDFs
+            </div>
+            <h2 className="text-2xl sm:text-3xl font-display font-bold tracking-[-0.025em] text-[#0f172a] dark:text-[#f8fafc]">
+              Ask for the PDF right in chat — get Matplotlib figures and real 2D orbital contours.
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={onScrollToPlayground}
+            className="qb-interactive ide-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-mono cursor-pointer"
+          >
+            Try Asking for a PDF ↑
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/[0.05] p-5 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-display font-semibold text-[#0f172a] dark:text-white">
+                Primary · PySCF Matplotlib PdfPages
+              </span>
+              <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+                Server Vector PDF
+              </span>
+            </div>
+            <ul className="space-y-1.5 text-xs text-[#334155] dark:text-[#cbd5e1]">
+              <li>• Page 1: KPI grid, WebGL 3D molecule snapshot card (white-bg), and geometry/charge table.</li>
+              <li>• Page 2: 2×2 scientific grid — Frontier MO ladder, dual-axis SCF curve, DOS, and Mulliken charges.</li>
+              <li>• Page 3: Real 2D HOMO &amp; LUMO contour slices evaluated directly from PySCF atomic orbitals.</li>
+            </ul>
+          </div>
+
+          <div className="rounded-xl border border-sky-500/25 bg-sky-500/[0.05] p-5 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-display font-semibold text-[#0f172a] dark:text-white">
+                Automatic Backup · Client Vector PDF
+              </span>
+              <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-700 dark:text-sky-300">
+                100% Offline Ready
+              </span>
+            </div>
+            <ul className="space-y-1.5 text-xs text-[#334155] dark:text-[#cbd5e1]">
+              <li>• Pure client-side PDF 1.4 writer triggers automatically whenever Hugging Face Spaces is unreachable.</li>
+              <li>• Page 1 embeds a clean projected vector molecule diagram alongside full KPIs and Molden audit metrics.</li>
+              <li>• Page 2 renders vector MO, SCF, DOS, and Mulliken charge plots with zero server dependency.</li>
+            </ul>
+          </div>
+        </div>
+      </motion.section>
+
+      {/* Beat 4: Open Agentic Web Protocol & Source Code */}
+      <motion.section
+        id="protocol-story"
+        initial={{ opacity: 0, y: 24 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, amount: 0.16 }}
+        transition={{ duration: 0.55, ease: REVEAL_EASE }}
+        className="space-y-6 scroll-mt-20"
+      >
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div className="max-w-2xl space-y-2">
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-violet-600 dark:text-violet-400">
+              <Globe className="w-3.5 h-3.5" aria-hidden="true" />
+              04 · Open Agentic Web Infrastructure
+            </div>
+            <h2 className="text-2xl sm:text-4xl font-display font-bold tracking-[-0.025em] text-[#0f172a] dark:text-[#f8fafc]">
+              Discoverable, strict-CSP, MCP-enabled, and open source.
+            </h2>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => onOpenWorkbench('protocol')}
+              className="qb-interactive ide-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-mono cursor-pointer"
+            >
+              <ShieldCheck className="w-3.5 h-3.5 text-[#34A853]" aria-hidden="true" />
+              Protocol Inspector
+            </button>
+            <a
+              href={GITHUB_REPO_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="qb-interactive ide-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-mono"
+            >
+              <Code2 className="w-3.5 h-3.5 text-[#4285F4]" aria-hidden="true" />
+              CookieFilled/Suksma
+              <ArrowUpRight className="w-3 h-3 opacity-70" aria-hidden="true" />
+            </a>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          {DISCOVERY_LINKS.map((item) => (
+            <a
+              key={item.label}
+              href={item.href}
+              target="_blank"
+              rel="noreferrer"
+              className="qb-interactive group rounded-xl border border-black/[0.08] dark:border-white/[0.1] bg-white/55 dark:bg-white/[0.03] p-4 flex flex-col justify-between gap-2 hover:border-[#4285F4]/60"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-mono font-semibold text-[#005fb8] dark:text-[#7dd3fc] truncate">
+                  {item.label}
+                </span>
+                <ArrowUpRight className="w-3.5 h-3.5 shrink-0 opacity-60 group-hover:opacity-100" aria-hidden="true" />
+              </div>
+              <p className="text-[11px] text-[#5c6370] dark:text-[#94a3b8] leading-snug">
+                {item.note}
+              </p>
+            </a>
+          ))}
+        </div>
+      </motion.section>
+
+      {/* Closing CTA Banner */}
+      <motion.section
+        initial={{ opacity: 0, y: 20 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, amount: 0.2 }}
+        transition={{ duration: 0.5, ease: REVEAL_EASE }}
+        className="rounded-2xl border border-[#4285F4]/25 bg-gradient-to-br from-[#4285F4]/[0.09] via-white/40 to-[#34A853]/[0.09] dark:from-[#4285F4]/[0.14] dark:via-white/[0.03] dark:to-[#34A853]/[0.12] backdrop-blur-xl p-8 text-center space-y-4"
+      >
+        <h2 className="text-2xl sm:text-3xl font-display font-bold tracking-[-0.02em] text-[#0f172a] dark:text-[#f8fafc]">
+          Ready for the full scientific IDE?
+        </h2>
+        <p className="max-w-xl mx-auto text-sm text-[#475569] dark:text-[#cbd5e1]">
+          Jump into <code className="font-mono text-xs">/workbench</code> with your current conversation and 3D molecule still loaded — unlock all 118 elements, custom XYZ editing, resizable MO/SCF/DOS/Charges docks, multi-molecule benchmarks, and Molden inspection.
+        </p>
+        <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+          <Magnetic strength={0.14} maxOffset={4}>
+            <button
+              type="button"
+              onClick={() => onOpenWorkbench('workbench')}
+              className="qb-interactive rainbow-cta-btn inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium cursor-pointer"
+            >
+              <span>Launch Full Workbench</span>
+              <ArrowRight className="w-4 h-4" aria-hidden="true" />
+            </button>
+          </Magnetic>
+          <a
+            href={GITHUB_REPO_URL}
+            target="_blank"
+            rel="noreferrer"
+            className="qb-interactive ide-btn-secondary inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-mono"
+          >
+            <Code2 className="w-4 h-4 text-[#4285F4]" aria-hidden="true" />
+            <span>Star on GitHub</span>
+            <ArrowUpRight className="w-3.5 h-3.5 opacity-70" aria-hidden="true" />
+          </a>
+        </div>
+      </motion.section>
+
+      {/* Clean Footer */}
+      <footer className="border-t border-black/[0.08] dark:border-white/[0.1] pt-6 flex flex-wrap items-center justify-between gap-4 text-xs font-mono text-[#5c6370] dark:text-[#94a3b8]">
+        <div className="flex items-center gap-2">
+          <span className="font-devanagari font-semibold text-[#0f172a] dark:text-white">सूक्ष्म</span>
+          <span>· Sūkṣma · Open Agentic Quantum Chemistry</span>
+        </div>
+        <div className="flex flex-wrap items-center gap-4">
+          <button
+            type="button"
+            onClick={() => onOpenWorkbench('workbench')}
+            className="hover:text-[#0f172a] dark:hover:text-white cursor-pointer"
+          >
+            /workbench
+          </button>
+          <a
+            href="https://citeguard-desk.netlify.app/"
+            target="_blank"
+            rel="noreferrer"
+            className="hover:text-[#0f172a] dark:hover:text-white"
+          >
+            CiteGuard Desk ↗
+          </a>
+          <a
+            href="/agent-manifest.json"
+            target="_blank"
+            rel="noreferrer"
+            className="hover:text-[#0f172a] dark:hover:text-white"
+          >
+            manifest.json
+          </a>
+          <a
+            href={GITHUB_REPO_URL}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1 hover:text-[#0f172a] dark:hover:text-white"
+          >
+            GitHub ↗
+          </a>
+        </div>
+      </footer>
+    </div>
+  );
+};
