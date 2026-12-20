@@ -1,5 +1,16 @@
 import type { CalculationOutput } from '../types/quantum';
 import { formatBenchmarkCsv } from '../quantum/benchmark';
+import { computeChargeScale, computeDosSpectrum } from './chartMath';
+
+const PRESET_MOLECULE_IDS = new Set([
+  'water',
+  'methane',
+  'ethylene',
+  'formaldehyde',
+  'benzene',
+  'ammonia',
+  'co2',
+]);
 
 const FORMULA_LIKE_RE = /^[=+\-@\t\r]/;
 const PLAIN_NUMBER_RE = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/;
@@ -402,8 +413,291 @@ function buildReportLines(calc: CalculationOutput): PdfLine[] {
   return lines;
 }
 
+function pdfText(
+  x: number,
+  y: number,
+  text: string,
+  font: 'F1' | 'F2' | 'F3' = 'F1',
+  size = 8,
+  color = '0.06 0.09 0.16'
+): string {
+  return `q ${color} rg BT /${font} ${size} Tf ${x.toFixed(1)} ${y.toFixed(1)} Td (${escapePdfString(text)}) Tj ET Q`;
+}
+
+function pdfLine(
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  stroke = '0.80 0.84 0.88',
+  width = 0.7,
+  dash = ''
+): string {
+  const dashOp = dash ? `[${dash}] 0 d ` : '';
+  return `q ${dashOp}${width} w ${stroke} RG ${x1.toFixed(1)} ${y1.toFixed(1)} m ${x2.toFixed(1)} ${y2.toFixed(1)} l S Q`;
+}
+
+function pdfRect(
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  fill?: string,
+  stroke?: string,
+  width = 0.6
+): string {
+  const parts = ['q'];
+  if (fill) parts.push(`${fill} rg`);
+  if (stroke) parts.push(`${width} w ${stroke} RG`);
+  parts.push(`${x.toFixed(1)} ${y.toFixed(1)} ${w.toFixed(1)} ${h.toFixed(1)} re`);
+  if (fill && stroke) parts.push('B');
+  else if (fill) parts.push('f');
+  else parts.push('S');
+  parts.push('Q');
+  return parts.join(' ');
+}
+
+function buildVectorChartsPageStream(calc: CalculationOutput, pageNum: number): string {
+  const cmds: string[] = [];
+  const label = `${calc.name || calc.molecule} (${calc.formula})`;
+  const theory = `${calc.spin_treatment || calc.method}/${calc.basis}`;
+
+  // Accent header strip
+  cmds.push(pdfRect(0, 768, 612, 24, '0.06 0.09 0.16'));
+  cmds.push(pdfRect(0, 765, 153, 3, '0.26 0.52 0.96'));
+  cmds.push(pdfRect(153, 765, 153, 3, '0.92 0.26 0.21'));
+  cmds.push(pdfRect(306, 765, 153, 3, '0.98 0.74 0.02'));
+  cmds.push(pdfRect(459, 765, 153, 3, '0.20 0.66 0.33'));
+  cmds.push(pdfText(42, 777, 'Suksma Scientific Charts  |  Vector PDF Report', 'F2', 9.5, '1 1 1'));
+  cmds.push(pdfText(412, 777, `${theory}`, 'F3', 8.5, '0.58 0.88 0.76'));
+  cmds.push(pdfText(42, 738, `${label}  -  Electronic Structure Diagnostics`, 'F2', 13, '0.06 0.09 0.16'));
+  cmds.push(pdfText(42, 722, `Point Group: ${calc.point_group}  |  E_tot = ${calc.energy_hartree.toFixed(6)} Ha  |  Gap = ${calc.gap_ev.toFixed(3)} eV  |  Dipole = ${calc.dipole_debye.toFixed(3)} D`, 'F1', 8.2, '0.35 0.40 0.48'));
+
+  // Helper to draw a framed panel
+  const drawPanelFrame = (x: number, y: number, w: number, h: number, title: string, subtitle: string) => {
+    cmds.push(pdfRect(x, y, w, h, '0.99 0.995 1', '0.84 0.87 0.91', 0.7));
+    cmds.push(pdfText(x + 10, y + h - 16, title, 'F2', 9.2, '0.06 0.09 0.16'));
+    cmds.push(pdfText(x + 10, y + h - 27, subtitle, 'F3', 6.7, '0.40 0.45 0.53'));
+  };
+
+  // --- Panel 1 (Top-Left): Frontier MO Energy Ladder ---
+  const p1 = { x: 42, y: 420, w: 256, h: 274 };
+  drawPanelFrame(p1.x, p1.y, p1.w, p1.h, '1. Frontier Molecular Orbitals', `Gap = ${calc.gap_ev.toFixed(3)} eV  (${calc.mo_energies_beta_ev?.length ? 'Alpha channel' : 'Restricted'})`);
+  const nOcc = calc.n_alpha;
+  const energies = calc.mo_energies_ev;
+  const occs = calc.mo_occupations;
+  const startMo = Math.max(0, nOcc - 3);
+  const endMo = Math.min(energies.length, Math.max(nOcc + 3, 2));
+  const mos = energies.slice(startMo, endMo).map((e, off) => {
+    const idx = startMo + off;
+    const isHomo = nOcc > 0 && idx === nOcc - 1;
+    const isLumo = idx === nOcc;
+    const lbl = isHomo ? 'HOMO' : isLumo ? 'LUMO' : idx === nOcc - 2 ? 'HOMO-1' : idx === nOcc + 1 ? 'LUMO+1' : `MO ${idx + 1}`;
+    return { idx, e, occ: occs[idx] ?? 0, isHomo, isLumo, lbl };
+  });
+  const moMin = Math.min(...mos.map((m) => m.e), -15);
+  const moMax = Math.max(...mos.map((m) => m.e), 10);
+  const moSpan = Math.max(moMax - moMin, 1);
+  const moY0 = p1.y + 32;
+  const moY1 = p1.y + p1.h - 48;
+  const mapMoY = (e: number) => moY0 + ((e - moMin) / moSpan) * (moY1 - moY0);
+
+  for (let i = 0; i <= 4; i++) {
+    const frac = i / 4;
+    const ev = moMin + frac * moSpan;
+    const gy = mapMoY(ev);
+    cmds.push(pdfLine(p1.x + 36, gy, p1.x + 152, gy, '0.90 0.92 0.95', 0.5, i === 0 || i === 4 ? '' : '2 2'));
+    cmds.push(pdfText(p1.x + 10, gy - 2.2, `${ev.toFixed(0)}`, 'F3', 6.5, '0.45 0.50 0.57'));
+  }
+  cmds.push(pdfLine(p1.x + 36, moY0, p1.x + 36, moY1, '0.60 0.65 0.72', 0.7));
+
+  const homoItem = mos.find((m) => m.isHomo);
+  const lumoItem = mos.find((m) => m.isLumo);
+  if (homoItem && lumoItem && lumoItem.e > homoItem.e) {
+    const hy = mapMoY(homoItem.e);
+    const ly = mapMoY(lumoItem.e);
+    cmds.push(pdfRect(p1.x + 50, hy, 88, Math.max(1, ly - hy), '0.91 0.95 1.00'));
+  }
+
+  // Stagger labels vertically in PDF coordinates (bottom -> top)
+  const placedMos = mos
+    .map((m) => ({ ...m, y: mapMoY(m.e), ly: mapMoY(m.e) }))
+    .sort((a, b) => a.y - b.y);
+  for (let i = 1; i < placedMos.length; i++) {
+    if (placedMos[i].ly - placedMos[i - 1].ly < 11) {
+      placedMos[i].ly = placedMos[i - 1].ly + 11;
+    }
+  }
+  for (let i = placedMos.length - 1; i >= 0; i--) {
+    const cap = i === placedMos.length - 1 ? moY1 + 2 : placedMos[i + 1].ly - 11;
+    if (placedMos[i].ly > cap) placedMos[i].ly = Math.max(moY0, cap);
+  }
+  for (const m of placedMos) {
+    const col = m.isHomo ? '0.00 0.44 0.89' : m.isLumo ? '0.85 0.47 0.02' : m.occ > 0 ? '0.12 0.16 0.23' : '0.58 0.64 0.72';
+    cmds.push(pdfLine(p1.x + 50, m.y, p1.x + 138, m.y, col, m.isHomo || m.isLumo ? 1.8 : 1.1, m.occ > 0 ? '' : '3 2'));
+    if (Math.abs(m.ly - m.y) > 1.2) {
+      cmds.push(pdfLine(p1.x + 138, m.y, p1.x + 148, m.ly, col, 0.5));
+    }
+    if (m.occ > 0) {
+      cmds.push(pdfText(p1.x + 86, m.y + 2.5, `${calc.mo_energies_beta_ev?.length ? 'a' : 'occ'} ${m.occ}`, 'F3', 5.8, col));
+    }
+    cmds.push(pdfText(p1.x + 151, m.ly - 2.3, `${m.lbl} ${m.e.toFixed(2)}`, 'F3', 6.0, col));
+  }
+  cmds.push(pdfText(p1.x + 10, p1.y + 12, 'Energy (eV)  |  Solid = occupied, dashed = virtual', 'F1', 6.3, '0.45 0.50 0.57'));
+
+  // --- Panel 2 (Top-Right): SCF Convergence ---
+  const p2 = { x: 314, y: 420, w: 256, h: 274 };
+  drawPanelFrame(p2.x, p2.y, p2.w, p2.h, '2. SCF Convergence', `${calc.iterations} cycles  |  ${calc.time_seconds.toFixed(3)} s  |  log10 |dE (Ha)|`);
+  const hist = calc.scf_history;
+  const scfX0 = p2.x + 40;
+  const scfX1 = p2.x + p2.w - 16;
+  const scfY0 = p2.y + 38;
+  const scfY1 = p2.y + p2.h - 46;
+  const logs = hist.map((h) => Math.log10(Math.max(Math.abs(h.delta_e), 1e-10)));
+  const minLog = Math.min(...logs, -8);
+  const maxLog = Math.max(...logs, 2);
+  const logSpan = Math.max(maxLog - minLog, 1);
+  const scfX = (idx: number) => scfX0 + (idx / Math.max(hist.length - 1, 1)) * (scfX1 - scfX0);
+  const scfY = (ld: number) => scfY0 + ((ld - minLog) / logSpan) * (scfY1 - scfY0);
+
+  for (let exp = Math.ceil(minLog); exp <= Math.floor(maxLog); exp += 2) {
+    const gy = scfY(exp);
+    cmds.push(pdfLine(scfX0, gy, scfX1, gy, '0.90 0.92 0.95', 0.5, '2 2'));
+    cmds.push(pdfText(p2.x + 8, gy - 2.2, `1e${exp}`, 'F3', 6.1, '0.45 0.50 0.57'));
+  }
+  if (-7 >= minLog && -7 <= maxLog) {
+    const ty = scfY(-7);
+    cmds.push(pdfLine(scfX0, ty, scfX1, ty, '0.02 0.59 0.41', 0.8, '3 2'));
+    cmds.push(pdfText(scfX0 + 3, ty + 3, 'conv 1e-7 Ha', 'F3', 5.8, '0.02 0.50 0.35'));
+  }
+  cmds.push(pdfLine(scfX0, scfY0, scfX0, scfY1, '0.60 0.65 0.72', 0.7));
+  cmds.push(pdfLine(scfX0, scfY0, scfX1, scfY0, '0.60 0.65 0.72', 0.7));
+
+  if (hist.length > 1) {
+    const polyPts = hist.map((h, i) => `${scfX(i).toFixed(1)} ${scfY(Math.log10(Math.max(Math.abs(h.delta_e), 1e-10))).toFixed(1)}`);
+    cmds.push(
+      `q 0.88 0.94 1.00 rg ${scfX0.toFixed(1)} ${scfY0.toFixed(1)} m ${polyPts.map((pt) => `${pt} l`).join(' ')} ${scfX(hist.length - 1).toFixed(1)} ${scfY0.toFixed(1)} l h f Q`
+    );
+    cmds.push(
+      `q 1.5 w 0.00 0.44 0.89 RG ${polyPts.map((pt, i) => `${pt} ${i === 0 ? 'm' : 'l'}`).join(' ')} S Q`
+    );
+  }
+  for (let i = 0; i < hist.length; i++) {
+    const cx = scfX(i);
+    const cy = scfY(Math.log10(Math.max(Math.abs(hist[i].delta_e), 1e-10)));
+    cmds.push(pdfRect(cx - 2, cy - 2, 4, 4, '0.00 0.44 0.89'));
+  }
+  cmds.push(pdfText(scfX0, p2.y + 24, '1', 'F3', 6.2, '0.45 0.50 0.57'));
+  cmds.push(pdfText(scfX1 - 8, p2.y + 24, `${Math.max(hist.length, 1)}`, 'F3', 6.2, '0.45 0.50 0.57'));
+  cmds.push(pdfText(p2.x + 84, p2.y + 12, 'SCF Iteration (Pulay DIIS)', 'F1', 6.3, '0.45 0.50 0.57'));
+
+  // --- Panel 3 (Bottom-Left): Gaussian-Broadened DOS ---
+  const p3 = { x: 42, y: 108, w: 256, h: 274 };
+  const isOpen = Boolean(calc.mo_energies_beta_ev?.length);
+  const dos = computeDosSpectrum(calc.mo_energies_ev, calc.mo_occupations, {
+    sigmaEv: 0.8,
+    numPoints: 100,
+    virtualWeight: isOpen ? 1 : 2,
+    homoEv: calc.homo_ev,
+    lumoEv: calc.lumo_ev,
+    rangeMode: 'frontier',
+  });
+  drawPanelFrame(p3.x, p3.y, p3.w, p3.h, '3. Electronic Density of States', `Gaussian sigma = 0.8 eV  |  Frontier window`);
+  const dX0 = p3.x + 34;
+  const dX1 = p3.x + p3.w - 14;
+  const dY0 = p3.y + 38;
+  const dY1 = p3.y + p3.h - 46;
+  const mapDosX = (e: number) => dX0 + ((e - dos.minE) / Math.max(dos.maxE - dos.minE, 1e-6)) * (dX1 - dX0);
+  const mapDosY = (d: number) => dY0 + (d / dos.maxDos) * (dY1 - dY0);
+
+  for (let i = 1; i <= 4; i++) {
+    const gy = dY0 + (i / 4) * (dY1 - dY0);
+    cmds.push(pdfLine(dX0, gy, dX1, gy, '0.90 0.92 0.95', 0.5, '2 2'));
+  }
+  if (calc.homo_ev >= dos.minE && calc.lumo_ev <= dos.maxE && calc.lumo_ev > calc.homo_ev) {
+    const hx = mapDosX(calc.homo_ev);
+    const lx = mapDosX(calc.lumo_ev);
+    cmds.push(pdfRect(hx, dY0, Math.max(1, lx - hx), dY1 - dY0, '0.92 0.98 0.95'));
+  }
+  if (dos.points.length > 1) {
+    const occPts = dos.points.map((pt) => `${mapDosX(pt.energy).toFixed(1)} ${mapDosY(pt.occupied).toFixed(1)}`);
+    const virtPts = dos.points.map((pt) => `${mapDosX(pt.energy).toFixed(1)} ${mapDosY(pt.virtual).toFixed(1)}`);
+    cmds.push(
+      `q 0.82 0.91 1.00 rg ${dX0.toFixed(1)} ${dY0.toFixed(1)} m ${occPts.map((pt) => `${pt} l`).join(' ')} ${dX1.toFixed(1)} ${dY0.toFixed(1)} l h f Q`
+    );
+    cmds.push(
+      `q 1.2 w 0.00 0.44 0.89 RG ${occPts.map((pt, i) => `${pt} ${i === 0 ? 'm' : 'l'}`).join(' ')} S Q`
+    );
+    cmds.push(
+      `q [3 2] 0 d 1.1 w 0.85 0.47 0.02 RG ${virtPts.map((pt, i) => `${pt} ${i === 0 ? 'm' : 'l'}`).join(' ')} S Q`
+    );
+  }
+  for (let m = 0; m < calc.mo_energies_ev.length; m++) {
+    const ev = calc.mo_energies_ev[m];
+    if (ev < dos.minE || ev > dos.maxE) continue;
+    const tx = mapDosX(ev);
+    const isOcc = (calc.mo_occupations[m] ?? 0) > 0;
+    cmds.push(pdfLine(tx, dY0, tx, dY0 + (isOcc ? 9 : 6), isOcc ? '0.00 0.44 0.89' : '0.85 0.47 0.02', 0.7));
+  }
+  cmds.push(pdfLine(dX0, dY0, dX0, dY1, '0.60 0.65 0.72', 0.7));
+  cmds.push(pdfLine(dX0, dY0, dX1, dY0, '0.60 0.65 0.72', 0.7));
+  cmds.push(pdfText(p3.x + 8, dY1 - 4, dos.maxDos.toFixed(1), 'F3', 6.1, '0.45 0.50 0.57'));
+  cmds.push(pdfText(p3.x + 18, dY0 - 1, '0', 'F3', 6.1, '0.45 0.50 0.57'));
+  for (let i = 0; i <= 4; i++) {
+    const frac = i / 4;
+    const ev = dos.minE + frac * (dos.maxE - dos.minE);
+    cmds.push(pdfText(dX0 + frac * (dX1 - dX0) - 8, p3.y + 24, `${ev.toFixed(0)}`, 'F3', 6.0, '0.45 0.50 0.57'));
+  }
+  cmds.push(pdfText(p3.x + 48, p3.y + 12, 'Energy (eV)  |  Blue = occupied, amber = virtual', 'F1', 6.2, '0.45 0.50 0.57'));
+
+  // --- Panel 4 (Bottom-Right): Mulliken Partial Charges ---
+  const p4 = { x: 314, y: 108, w: 256, h: 274 };
+  drawPanelFrame(p4.x, p4.y, p4.w, p4.h, '4. Mulliken Partial Charges', `Dipole mu = ${calc.dipole_debye.toFixed(3)} D  |  ${calc.atoms.length} atoms`);
+  const charges = calc.mulliken_charges;
+  const qScale = computeChargeScale(charges);
+  const qX0 = p4.x + 38;
+  const qX1 = p4.x + p4.w - 14;
+  const qY0 = p4.y + 38;
+  const qY1 = p4.y + p4.h - 46;
+  const qMidY = (qY0 + qY1) / 2;
+  const qHalfH = (qY1 - qY0) / 2;
+
+  for (const frac of [-1, -0.5, 0, 0.5, 1]) {
+    const gy = qMidY + frac * qHalfH;
+    cmds.push(pdfLine(qX0, gy, qX1, gy, frac === 0 ? '0.35 0.40 0.48' : '0.90 0.92 0.95', frac === 0 ? 0.9 : 0.5, frac === 0 ? '' : '2 2'));
+    const qv = frac * qScale;
+    cmds.push(pdfText(p4.x + 8, gy - 2.2, `${qv > 0 ? '+' : ''}${qv.toFixed(2)}`, 'F3', 6.0, '0.45 0.50 0.57'));
+  }
+  const shownCharges = charges.slice(0, 18);
+  const slotW = (qX1 - qX0) / Math.max(shownCharges.length, 1);
+  const barW = Math.min(20, Math.max(5, slotW * 0.62));
+  for (let i = 0; i < shownCharges.length; i++) {
+    const c = shownCharges[i];
+    const cx = qX0 + i * slotW + slotW / 2;
+    const bh = Math.max(1.2, (Math.abs(c.charge) / qScale) * qHalfH);
+    const isPos = c.charge >= 0;
+    const by = isPos ? qMidY : qMidY - bh;
+    cmds.push(pdfRect(cx - barW / 2, by, barW, bh, isPos ? '0.00 0.44 0.89' : '0.86 0.21 0.18'));
+    if (shownCharges.length <= 12) {
+      cmds.push(pdfText(cx - 7, isPos ? by + bh + 3 : by - 7.5, `${c.charge >= 0 ? '+' : ''}${c.charge.toFixed(2)}`, 'F3', 5.2, isPos ? '0.00 0.40 0.80' : '0.72 0.13 0.11'));
+    }
+    cmds.push(pdfText(cx - 4.5, p4.y + 24, `${c.element}${shownCharges.length <= 12 ? c.atomIndex + 1 : ''}`, 'F3', 5.6, '0.20 0.24 0.31'));
+  }
+  if (charges.length > 18) {
+    cmds.push(pdfText(p4.x + 12, p4.y + 12, `Showing first 18 of ${charges.length} atoms (full table on Page 1)`, 'F1', 6.1, '0.45 0.50 0.57'));
+  } else {
+    cmds.push(pdfText(p4.x + 56, p4.y + 12, 'Blue = +d (electron-poor), coral = -d (electron-rich)', 'F1', 6.1, '0.45 0.50 0.57'));
+  }
+
+  // Page footer
+  cmds.push(pdfText(42, 42, `Generated locally as pure PDF 1.4 vector backup (${calc.engine || 'Built-in TS Solver'}). For PySCF 2D orbital contours, run with HF PySCF online.`, 'F1', 6.8, '0.45 0.50 0.57'));
+  cmds.push(pdfText(535, 42, `Page ${pageNum}`, 'F1', 7.2, '0.45 0.50 0.57'));
+  return cmds.join('\n');
+}
+
 /**
- * Generates a valid binary PDF 1.4 byte array for a single calculation report.
+ * Generates a valid binary PDF 1.4 byte array for a single calculation report,
+ * including a vector scientific charts page (MO ladder, SCF curve, DOS, Mulliken charges).
  */
 export function buildMoleculePdfBytes(calc: CalculationOutput): Uint8Array {
   const reportLines = buildReportLines(calc);
@@ -440,6 +734,9 @@ export function buildMoleculePdfBytes(calc: CalculationOutput): Uint8Array {
   if (pagesCmds.length === 0) {
     pagesCmds.push('BT /F1 11 Tf 48 740 Td (Empty Report) Tj ET');
   }
+
+  // Append vector scientific charts page so backup PDFs include rich plots offline.
+  pagesCmds.push(buildVectorChartsPageStream(calc, pagesCmds.length + 1));
 
   // Assemble PDF objects:
   // 1: Catalog
@@ -544,6 +841,68 @@ export function downloadMoleculePdf(calc: CalculationOutput): void {
   const blob = new Blob([pdfCopy.buffer], { type: 'application/pdf' });
   const filename = `${sanitizeFilename(calc.molecule)}_${calc.method.toLowerCase()}_${sanitizeFilename(calc.basis)}_report.pdf`;
   triggerBlobDownload(blob, filename);
+}
+
+/**
+ * Downloads the PySCF Matplotlib scientific figures PDF (with real 2D orbital contours)
+ * when the Hugging Face PySCF backend is active and reachable, automatically falling
+ * back to the client-side pure-vector PDF report if HF is unavailable or builtin-ts ran.
+ */
+export async function downloadMoleculePdfSmart(
+  calc: CalculationOutput
+): Promise<'pyscf-matplotlib' | 'client-vector'> {
+  if (calc.engine_mode === 'pyscf') {
+    try {
+      const lowerId = calc.molecule.toLowerCase();
+      const payload: Record<string, unknown> = {
+        method: calc.method,
+        basis: calc.basis,
+        charge: calc.charge,
+        spin: calc.spin,
+      };
+      if (PRESET_MOLECULE_IDS.has(lowerId)) {
+        payload.molecule = lowerId;
+      } else if (calc.atoms.length === 1) {
+        payload.element = calc.atoms[0].element;
+      } else if (calc.atoms.length > 1) {
+        payload.name = calc.name || calc.molecule;
+        payload.xyz = calc.atoms
+          .map((a) => `${a.element} ${a.coordsAng[0]} ${a.coordsAng[1]} ${a.coordsAng[2]}`)
+          .join('\n');
+      } else {
+        payload.molecule = calc.molecule;
+      }
+
+      const resp = await fetch('/api/figures/pdf', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(25_000),
+      });
+
+      if (resp.ok && (resp.headers.get('content-type') || '').includes('application/pdf')) {
+        const bytes = new Uint8Array(await resp.arrayBuffer());
+        const isPdf =
+          bytes.length >= 5 &&
+          bytes[0] === 0x25 && // %
+          bytes[1] === 0x50 && // P
+          bytes[2] === 0x44 && // D
+          bytes[3] === 0x46 && // F
+          bytes[4] === 0x2d; // -
+        if (isPdf) {
+          const blob = new Blob([bytes], { type: 'application/pdf' });
+          const filename = `${sanitizeFilename(calc.molecule)}_${calc.method.toLowerCase()}_${sanitizeFilename(calc.basis)}_figures.pdf`;
+          triggerBlobDownload(blob, filename);
+          return 'pyscf-matplotlib';
+        }
+      }
+    } catch {
+      /* fall through cleanly to client-side vector backup PDF */
+    }
+  }
+
+  downloadMoleculePdf(calc);
+  return 'client-vector';
 }
 
 /**

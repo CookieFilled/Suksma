@@ -3134,6 +3134,56 @@ async function requestPyscfCalculation(payload, config = readPyscfConfig(), fetc
     };
   }
 }
+async function requestPyscfFiguresPdf(payload, config = readPyscfConfig(), fetchImpl = fetch) {
+  if (!config.baseUrl) {
+    return {
+      ok: false,
+      status: 503,
+      error: "PySCF service not configured",
+      detail: "PYSCF_SERVICE_URL is not set."
+    };
+  }
+  try {
+    const resp = await fetchImpl(`${config.baseUrl}/figures/pdf`, {
+      method: "POST",
+      headers: buildHeaders(config.token, true),
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(Math.min(config.timeoutMs, 35e3))
+    });
+    if (resp.ok) {
+      const contentType = resp.headers.get("content-type") || "";
+      const arrBuf = await resp.arrayBuffer();
+      const buf = Buffer.from(arrBuf);
+      const isPdf = contentType.includes("application/pdf") && buf.length >= 5 && buf.subarray(0, 5).toString("ascii") === "%PDF-";
+      if (!isPdf) {
+        return {
+          ok: false,
+          status: 502,
+          error: "Invalid PDF response",
+          detail: "PySCF service did not return a valid PDF binary."
+        };
+      }
+      const disp = resp.headers.get("content-disposition") || "";
+      const match = disp.match(/filename="([a-zA-Z0-9._-]+)"/);
+      const safeName = match?.[1] || `${payload.molecule.replace(/[^a-zA-Z0-9_-]+/g, "_").toLowerCase() || "molecule"}_figures.pdf`;
+      return { ok: true, pdfBuffer: buf, filename: safeName };
+    }
+    const detail = await parseErrorDetail(resp);
+    return {
+      ok: false,
+      status: resp.status === 401 || resp.status === 403 ? 502 : resp.status,
+      error: resp.status === 503 ? "Matplotlib unavailable" : "PySCF figures PDF error",
+      detail
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      status: 502,
+      error: "PySCF service unreachable",
+      detail: err instanceof Error ? err.message : "Unable to reach PySCF service."
+    };
+  }
+}
 async function requestPyscfBenchmark(items, config = readPyscfConfig(), fetchImpl = fetch) {
   if (!config.baseUrl) {
     return {
@@ -3238,6 +3288,7 @@ async function probePyscfHealth(config = readPyscfConfig(), fetchImpl = fetch, b
       reachable: true,
       version: typeof data.version === "string" ? data.version : null,
       iodata_version: typeof data.iodata_version === "string" ? data.iodata_version : null,
+      matplotlib_version: typeof data.matplotlib_version === "string" ? data.matplotlib_version : null,
       service_host: hostInfo.service_host,
       hosting_provider: hostInfo.hosting_provider,
       methods: Array.isArray(data.methods) ? data.methods.filter((v) => typeof v === "string") : [...PYSCF_SUPPORTED_METHODS],
@@ -4591,6 +4642,75 @@ function createApiApp() {
     "/api/calculate",
     calculateRateLimit,
     (req, res) => handleCalculate(req.body ?? {}, res)
+  );
+  app.post(
+    "/api/figures/pdf",
+    rateLimit(20, 10 * 60 * 1e3, "PDF figure rate limit reached. Please wait a moment."),
+    async (req, res) => {
+      const rawInput = req.body ?? {};
+      const readStr = (val) => typeof val === "string" ? val : "";
+      const molecule = readStr(rawInput.molecule).trim();
+      const element = readStr(rawInput.element).trim();
+      const name = readStr(rawInput.name).trim();
+      const xyz = typeof rawInput.xyz === "string" ? rawInput.xyz : void 0;
+      const parsedCharge = parseStrictIntParam(rawInput.charge);
+      const parsedSpin = parseStrictIntParam(rawInput.spin);
+      if (!parsedCharge.ok) {
+        res.status(422).json({ error: "Invalid charge", detail: "Charge must be an integer between -6 and +6." });
+        return;
+      }
+      if (!parsedSpin.ok || parsedSpin.value !== void 0 && parsedSpin.value < 0) {
+        res.status(422).json({ error: "Invalid spin", detail: "Spin (2S) must be an integer between 0 and 12." });
+        return;
+      }
+      const method = (readStr(rawInput.method) || "B3LYP").toUpperCase().trim();
+      const basis = (readStr(rawInput.basis) || "6-31g*").toLowerCase().trim();
+      if (!PYSCF_METHODS_SET.has(method) || !PYSCF_BASES_SET.has(basis)) {
+        res.status(422).json({ error: "Unsupported method or basis", detail: "Provide a supported PySCF method and basis." });
+        return;
+      }
+      if (xyz && xyz.length > MAX_XYZ_LENGTH) {
+        res.status(422).json({ error: "XYZ input too large", detail: `XYZ geometry must be ${MAX_XYZ_LENGTH} characters or fewer.` });
+        return;
+      }
+      const pyscfConfig = readPyscfConfig();
+      if (!pyscfConfig.baseUrl) {
+        res.status(503).json({
+          error: "PySCF service not configured",
+          detail: "Client vector PDF fallback should be used when PYSCF_SERVICE_URL is unset."
+        });
+        return;
+      }
+      let resolvedSpec;
+      try {
+        resolvedSpec = resolveSystemSpec({
+          molecule: molecule || void 0,
+          element: element || void 0,
+          name: name || void 0,
+          xyz,
+          charge: parsedCharge.value,
+          spin: parsedSpin.value
+        });
+      } catch (err) {
+        res.status(422).json({
+          error: "Unsupported or invalid chemical system",
+          detail: err instanceof Error ? err.message : String(err)
+        });
+        return;
+      }
+      const pdfRes = await requestPyscfFiguresPdf(
+        toPyscfPayload(resolvedSpec, method, basis),
+        pyscfConfig
+      );
+      if (!pdfRes.ok) {
+        res.status(pdfRes.status).json({ error: pdfRes.error, detail: pdfRes.detail });
+        return;
+      }
+      res.setHeader("Content-Type", "application/pdf");
+      res.setHeader("Content-Disposition", `attachment; filename="${pdfRes.filename}"`);
+      res.setHeader("X-Suksma-Pdf-Engine", "matplotlib");
+      res.status(200).send(pdfRes.pdfBuffer);
+    }
   );
   app.post(
     "/api/benchmark",

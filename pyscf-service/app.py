@@ -24,6 +24,9 @@ import threading
 import time
 from typing import Any, Optional
 
+# Ensure Matplotlib uses a writable config cache directory on read-only containers.
+os.environ.setdefault("MPLCONFIGDIR", os.path.join(tempfile.gettempdir(), "matplotlib"))
+
 # Disable Gradio Node SSR before importing gradio so its SSR server does not claim port 7860 ahead of Uvicorn.
 os.environ["GRADIO_SSR_MODE"] = "false"
 
@@ -44,12 +47,14 @@ def _zero_gpu_startup_hook() -> None:
     return None
 
 from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
 HA_TO_EV = 27.211386245988
 ANG_TO_BOHR = 1.8897261246257702
 MAX_ATOMS = 25
 MAX_CACHE_ENTRIES = int(os.environ.get("PYSCF_CACHE_SIZE", "256"))
+MAX_PDF_CACHE_ENTRIES = int(os.environ.get("PYSCF_PDF_CACHE_SIZE", "24"))
 MAX_MEMORY_MB = int(os.environ.get("PYSCF_MAX_MEMORY", "1500"))
 MAX_CONCURRENCY = max(1, int(os.environ.get("PYSCF_MAX_CONCURRENCY", "2")))
 SERVICE_TOKEN = os.environ.get("PYSCF_SERVICE_TOKEN", "").strip()
@@ -180,6 +185,7 @@ app = FastAPI(title="Sūkṣma PySCF Engine", version="1.0.0", docs_url=None, re
 
 _cache_lock = threading.Lock()
 _result_cache: OrderedDict[str, dict[str, Any]] = OrderedDict()
+_pdf_cache: OrderedDict[str, bytes] = OrderedDict()
 _compute_sem = threading.Semaphore(MAX_CONCURRENCY)
 
 
@@ -331,6 +337,456 @@ def resolve_atoms(payload: CalculatePayload) -> tuple[list[tuple[str, tuple[floa
     if not meta["name"]:
         meta["name"] = meta["formula"]
     return atoms, meta
+
+
+def _get_matplotlib_version() -> Optional[str]:
+    try:
+        import matplotlib  # type: ignore[import-not-found]
+        return str(getattr(matplotlib, "__version__", "installed"))
+    except Exception:
+        return None
+
+
+def _sanitize_pdf_filename(label: str) -> str:
+    cleaned = re.sub(r"[^a-zA-Z0-9_-]+", "_", label).strip("_").lower()
+    return cleaned or "molecule"
+
+
+def _compute_plane_basis(atoms: list[tuple[str, tuple[float, float, float]]]) -> tuple[Any, Any, Any, Any]:
+    import numpy as np
+
+    coords = np.array([c for _, c in atoms], dtype=float)
+    center = coords.mean(axis=0)
+    if len(atoms) < 3:
+        return (
+            center,
+            np.array([1.0, 0.0, 0.0]),
+            np.array([0.0, 1.0, 0.0]),
+            np.array([0.0, 0.0, 1.0]),
+        )
+    centered = coords - center
+    _, svals, vt = np.linalg.svd(centered, full_matrices=True)
+    if len(svals) < 2 or svals[1] < 1e-3:
+        # Linear molecule: orient along bond axis (u) with arbitrary perpendicular axes (v, n).
+        u = vt[0] / max(np.linalg.norm(vt[0]), 1e-12)
+        ref = np.array([0.0, 0.0, 1.0]) if abs(u[2]) < 0.9 else np.array([0.0, 1.0, 0.0])
+        v = np.cross(ref, u)
+        v = v / max(np.linalg.norm(v), 1e-12)
+        n = np.cross(u, v)
+        return center, u, v, n
+    u = vt[0]
+    v = vt[1]
+    n = np.cross(u, v)
+    n = n / max(np.linalg.norm(n), 1e-12)
+    return center, u, v, n
+
+
+def _eval_orbital_grid(
+    mol: Any,
+    mo_coeff_col: Any,
+    atoms: list[tuple[str, tuple[float, float, float]]],
+    grid_n: int = 64,
+) -> tuple[Any, Any, Any, list[tuple[str, float, float]], float]:
+    import numpy as np
+    from pyscf import dft
+
+    center, u, v, n = _compute_plane_basis(atoms)
+    coords = np.array([c for _, c in atoms], dtype=float)
+    rel = coords - center
+    proj_u = rel @ u
+    proj_v = rel @ v
+    span_u = max(2.8, float(np.max(np.abs(proj_u))) + 2.1)
+    span_v = max(2.8, float(np.max(np.abs(proj_v))) + 2.1)
+    half_span = min(7.5, max(span_u, span_v))
+
+    xs = np.linspace(-half_span, half_span, grid_n)
+    ys = np.linspace(-half_span, half_span, grid_n)
+    xx, yy = np.meshgrid(xs, ys)
+    base_pts = (
+        center[None, :]
+        + xx.ravel()[:, None] * u[None, :]
+        + yy.ravel()[:, None] * v[None, :]
+    )
+
+    # Probe in-plane (0.0 A) vs out-of-plane (+0.55 A) so pi orbitals (e.g. benzene/ethylene) show lobes.
+    best_offset = 0.0
+    best_grid = None
+    best_peak = -1.0
+    for offset in (0.0, 0.55):
+        pts_bohr = (base_pts + offset * n[None, :]) * ANG_TO_BOHR
+        ao_vals = dft.numint.eval_ao(mol, pts_bohr)
+        psi = (ao_vals @ mo_coeff_col).reshape(grid_n, grid_n)
+        peak = float(np.max(np.abs(psi)))
+        if offset == 0.0:
+            best_grid = psi
+            best_peak = peak
+            best_offset = 0.0
+        elif peak > max(best_peak * 1.6, 1e-4):
+            best_grid = psi
+            best_peak = peak
+            best_offset = offset
+
+    atom_2d = [(sym, float(pu), float(pv)) for (sym, _), pu, pv in zip(atoms, proj_u, proj_v)]
+    return xx, yy, best_grid, atom_2d, best_offset
+
+
+def _ascii_safe(text: str) -> str:
+    return (
+        str(text)
+        .replace("₂", "2")
+        .replace("₃", "3")
+        .replace("₄", "4")
+        .replace("₆", "6")
+        .replace("₀", "0")
+        .replace("₁", "1")
+        .replace("₅", "5")
+        .replace("₇", "7")
+        .replace("₈", "8")
+        .replace("₉", "9")
+        .replace("ū", "u")
+        .replace("ṣ", "s")
+        .replace("Δ", "Delta ")
+        .replace("μ", "mu")
+        .replace("·", "-")
+        .replace("Å", "A")
+        .replace("⟨", "<")
+        .replace("⟩", ">")
+        .replace("−", "-")
+        .encode("ascii", "replace")
+        .decode("ascii")
+    )
+
+
+def _render_figures_pdf_bytes(
+    result: dict[str, Any],
+    mol: Any = None,
+    mf: Any = None,
+    atoms: Optional[list[tuple[str, tuple[float, float, float]]]] = None,
+    is_open: bool = False,
+) -> bytes:
+    import textwrap
+    import numpy as np
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from matplotlib.backends.backend_pdf import PdfPages
+
+    buf = io.BytesIO()
+    rc = {
+        "font.family": "DejaVu Sans",
+        "axes.edgecolor": "#cbd5e1",
+        "axes.linewidth": 0.9,
+        "xtick.color": "#475569",
+        "ytick.color": "#475569",
+        "text.color": "#0f172a",
+        "figure.facecolor": "#ffffff",
+        "axes.facecolor": "#ffffff",
+        "savefig.facecolor": "#ffffff",
+    }
+
+    raw_name = str(result.get("name") or result.get("molecule") or "Molecule")
+    raw_formula = str(result.get("formula") or "")
+    label_raw = raw_name if (not raw_formula or _ascii_safe(raw_formula) in _ascii_safe(raw_name)) else f"{raw_name} ({raw_formula})"
+    label = _ascii_safe(label_raw)
+    theory = _ascii_safe(f"{result.get('spin_treatment') or result.get('method')} / {result.get('basis')}")
+    engine = _ascii_safe(result.get("engine") or "PySCF")
+    auditor = _ascii_safe(result.get("iodata_auditor") or "molden-roundtrip")
+    status = str(result.get("validation", {}).get("status", "pass")).upper()
+
+    with plt.rc_context(rc):
+        with PdfPages(buf) as pdf:
+            # --- Page 1: Executive Summary & Geometry / Mulliken Table ---
+            fig1 = plt.figure(figsize=(8.27, 11.69))
+            try:
+                fig1.subplots_adjust(left=0.07, right=0.93, top=0.95, bottom=0.05)
+                ax = fig1.add_axes([0, 0, 1, 1])
+                ax.axis("off")
+                ax.set_xlim(0, 1)
+                ax.set_ylim(0, 1)
+
+                # Accent top bar
+                ax.add_patch(plt.Rectangle((0, 0.968), 1, 0.032, color="#0f172a", lw=0))
+                ax.add_patch(plt.Rectangle((0, 0.964), 0.25, 0.004, color="#4285F4", lw=0))
+                ax.add_patch(plt.Rectangle((0.25, 0.964), 0.25, 0.004, color="#EA4335", lw=0))
+                ax.add_patch(plt.Rectangle((0.50, 0.964), 0.25, 0.004, color="#FBBC05", lw=0))
+                ax.add_patch(plt.Rectangle((0.75, 0.964), 0.25, 0.004, color="#34A853", lw=0))
+                ax.text(0.06, 0.980, "Suksma Scientific Report  |  Matplotlib Figures & Audit", color="#ffffff", fontsize=10.5, fontweight="bold", va="center")
+                ax.text(0.94, 0.980, f"STATUS: {status}", color="#34d399" if status == "PASS" else ("#fbbf24" if status == "WARN" else "#f87171"), fontsize=9, fontweight="bold", ha="right", va="center")
+
+                ax.text(0.06, 0.922, label, fontsize=20, fontweight="bold", color="#0f172a")
+                ax.text(0.06, 0.896, f"Level of Theory: {theory}   |   Point Group: {_ascii_safe(result.get('point_group', ''))}   |   Engine: {engine}   |   Audit: {auditor}", fontsize=8.8, color="#475569")
+                ax.plot([0.06, 0.94], [0.880, 0.880], color="#e2e8f0", lw=1.0)
+
+                # Summary KPI Cards (2x4 grid)
+                kpis = [
+                    ("Total SCF Energy", f"{result['energy_hartree']:.8f} Ha"),
+                    ("Nuclear Repulsion", f"{result['nuclear_repulsion_hartree']:.6f} Ha"),
+                    ("HOMO / LUMO", f"{result['homo_ev']:.3f} / {result['lumo_ev']:.3f} eV"),
+                    ("HOMO-LUMO Gap", f"{result['gap_ev']:.3f} eV"),
+                    ("Dipole Moment", f"{result['dipole_debye']:.4f} D"),
+                    ("Charge / Mult (2S+1)", f"{result['charge']:+d} / {result['multiplicity']}"),
+                    ("Basis / Active e-", f"{result['n_basis']} AOs / {result['n_electrons']} e-"),
+                    ("SCF Cycles / Time", f"{result['iterations']} cyc / {result['time_seconds']:.3f} s"),
+                ]
+                card_w, card_h = 0.205, 0.068
+                for idx, (k_lbl, k_val) in enumerate(kpis):
+                    row, col = divmod(idx, 4)
+                    cx = 0.06 + col * 0.225
+                    cy = 0.790 - row * 0.082
+                    ax.add_patch(plt.Rectangle((cx, cy), card_w, card_h, facecolor="#f8fafc", edgecolor="#e2e8f0", lw=0.8))
+                    ax.text(cx + 0.012, cy + 0.047, k_lbl, fontsize=7.2, color="#64748b", fontweight="bold")
+                    ax.text(cx + 0.012, cy + 0.018, k_val, fontsize=8.6, color="#0f172a", fontweight="bold", family="DejaVu Sans Mono")
+
+                y_cur = 0.680
+                if result.get("s2_expectation") is not None:
+                    ax.text(
+                        0.06, y_cur,
+                        f"Open-Shell Spin Diagnostics: <S^2> = {result['s2_expectation']:.4f}  (pure S(S+1) = {result.get('s2_exact', 0):.4f})",
+                        fontsize=8.3, color="#0369a1", family="DejaVu Sans Mono",
+                    )
+                    y_cur -= 0.024
+
+                # Validation notes block
+                notes = result.get("validation", {}).get("notes", [])
+                ax.text(0.06, y_cur, "Validation & Audit Notes", fontsize=10.5, fontweight="bold", color="#0f172a")
+                y_cur -= 0.020
+                for note in notes[:6]:
+                    for wrapped in textwrap.wrap(_ascii_safe(f"- {note}"), width=102)[:2]:
+                        ax.text(0.065, y_cur, wrapped, fontsize=7.6, color="#334155")
+                        y_cur -= 0.016
+
+                y_cur -= 0.014
+                ax.text(0.06, y_cur, "Cartesian Geometry & Mulliken Partial Charges (Angstrom / e)", fontsize=10.5, fontweight="bold", color="#0f172a")
+                y_cur -= 0.016
+
+                atom_list = result.get("atoms", [])
+                charge_list = result.get("mulliken_charges", [])
+                table_rows = []
+                for i, atom in enumerate(atom_list):
+                    q = charge_list[i]["charge"] if i < len(charge_list) else 0.0
+                    table_rows.append([
+                        str(i + 1),
+                        atom["element"],
+                        str(atom["atomicNumber"]),
+                        f"{atom['coordsAng'][0]:.4f}",
+                        f"{atom['coordsAng'][1]:.4f}",
+                        f"{atom['coordsAng'][2]:.4f}",
+                        f"{q:+.4f}",
+                    ])
+
+                if table_rows:
+                    row_h = min(0.024, max(0.0135, (y_cur - 0.075) / max(len(table_rows) + 1, 2)))
+                    table_h = row_h * (len(table_rows) + 1)
+                    tbl = ax.table(
+                        cellText=table_rows,
+                        colLabels=["#", "Sym", "Z", "X (A)", "Y (A)", "Z (A)", "Mulliken q (e)"],
+                        colWidths=[0.07, 0.09, 0.07, 0.19, 0.19, 0.19, 0.20],
+                        cellLoc="center",
+                        bbox=[0.06, max(0.065, y_cur - table_h), 0.88, table_h],
+                    )
+                    tbl.auto_set_font_size(False)
+                    tbl.set_fontsize(7.6 if len(table_rows) <= 15 else 6.4)
+                    for (r_i, _c_i), cell in tbl.get_celld().items():
+                        cell.set_edgecolor("#e2e8f0")
+                        cell.set_linewidth(0.5)
+                        if r_i == 0:
+                            cell.set_facecolor("#0f172a")
+                            cell.set_text_props(color="#ffffff", fontweight="bold")
+                        else:
+                            cell.set_facecolor("#f8fafc" if r_i % 2 == 0 else "#ffffff")
+
+                ax.text(0.06, 0.028, f"Generated by Suksma ({engine}, {auditor})  |  Basis model: {_ascii_safe(result.get('basis_model', ''))}", fontsize=7.2, color="#64748b")
+                ax.text(0.94, 0.028, "Page 1", fontsize=7.2, color="#64748b", ha="right")
+                pdf.savefig(fig1)
+            finally:
+                plt.close(fig1)
+
+            # --- Page 2: 2x2 Matplotlib Scientific Figures Grid ---
+            fig2, axes = plt.subplots(2, 2, figsize=(11.69, 8.27))
+            try:
+                fig2.suptitle(f"{label}  -  {theory} Electronic Structure Analysis", fontsize=14, fontweight="bold", y=0.965, color="#0f172a")
+                fig2.subplots_adjust(left=0.07, right=0.93, top=0.89, bottom=0.10, wspace=0.28, hspace=0.36)
+
+                # Panel A: Frontier MO Energy Ladder
+                ax_mo = axes[0, 0]
+                energies_a = list(result.get("mo_energies_ev", []))
+                occs_a = list(result.get("mo_occupations", []))
+                n_alpha = int(result.get("n_alpha", 0))
+                energies_b = list(result.get("mo_energies_beta_ev") or [])
+                occs_b = list(result.get("mo_occupations_beta") or [])
+                n_beta = int(result.get("n_beta", 0))
+
+                def draw_mo_col(ax_obj: Any, e_list: list[float], o_list: list[float], n_occ: int, x0: float, x1: float, tag: str) -> None:
+                    s_i = max(0, n_occ - 3)
+                    e_i = min(len(e_list), max(n_occ + 3, 2))
+                    if n_occ > 0 and n_occ < len(e_list):
+                        ax_obj.fill_between([x0, x1], e_list[n_occ - 1], e_list[n_occ], color="#0071e3", alpha=0.09)
+                    prev_ly = None
+                    for idx in range(s_i, e_i):
+                        ev = e_list[idx]
+                        occ = o_list[idx] if idx < len(o_list) else 0.0
+                        is_h = n_occ > 0 and idx == n_occ - 1
+                        is_l = idx == n_occ
+                        col = "#0071e3" if is_h else ("#d97706" if is_l else ("#1e293b" if occ > 0 else "#94a3b8"))
+                        ls = "-" if occ > 0 else "--"
+                        lw = 2.6 if (is_h or is_l) else 1.5
+                        ax_obj.plot([x0, x1], [ev, ev], color=col, ls=ls, lw=lw)
+                        lbl_name = "HOMO" if is_h else ("LUMO" if is_l else (f"MO {idx+1}"))
+                        if tag:
+                            lbl_name = f"{tag} {lbl_name}"
+                        ly = ev
+                        if prev_ly is not None and abs(ly - prev_ly) < 1.8:
+                            ly = prev_ly + 1.8
+                        prev_ly = ly
+                        ax_obj.text(x1 + 0.05, ly, f"{lbl_name} ({ev:.2f})", fontsize=6.4, color=col, va="center", family="DejaVu Sans Mono")
+
+                if energies_b:
+                    draw_mo_col(ax_mo, energies_a, occs_a, n_alpha, 0.1, 0.85, "a")
+                    draw_mo_col(ax_mo, energies_b, occs_b, n_beta, 1.45, 2.2, "b")
+                    ax_mo.set_xlim(0, 3.05)
+                else:
+                    draw_mo_col(ax_mo, energies_a, occs_a, n_alpha, 0.1, 1.0, "")
+                    ax_mo.set_xlim(0, 1.85)
+                ax_mo.set_xticks([])
+                ax_mo.set_ylabel("Energy (eV)", fontsize=9)
+                ax_mo.set_title(f"Frontier Orbitals  (Gap = {result['gap_ev']:.3f} eV)", fontsize=10, fontweight="bold")
+                ax_mo.grid(axis="y", linestyle=":", alpha=0.55)
+
+                # Panel B: Dual-axis SCF Convergence
+                ax_scf = axes[0, 1]
+                hist = result.get("scf_history", [])
+                iters = [h["iteration"] for h in hist]
+                abs_de = [max(abs(h["delta_e"]), 1e-12) for h in hist]
+                e_vals = [h["energy_hartree"] for h in hist]
+                if iters:
+                    ax_scf.semilogy(iters, abs_de, "-o", color="#0071e3", lw=2.0, markersize=4.5, label="|Delta E| (Ha)")
+                    ax_scf.axhline(1e-7, color="#059669", ls="--", lw=1.1, label="1e-7 Ha target")
+                    ax_scf2 = ax_scf.twinx()
+                    ax_scf2.plot(iters, e_vals, "--s", color="#d97706", lw=1.4, markersize=3.5, alpha=0.85, label="E_tot (Ha)")
+                    ax_scf2.set_ylabel("Total Energy (Ha)", fontsize=8.5, color="#b45309")
+                    ax_scf2.tick_params(axis="y", labelcolor="#b45309", labelsize=7.5)
+                    ax_scf2.spines["top"].set_visible(False)
+                    ax_scf2.yaxis.get_major_formatter().set_useOffset(False)
+                    lines1, labels1 = ax_scf.get_legend_handles_labels()
+                    lines2, labels2 = ax_scf2.get_legend_handles_labels()
+                    ax_scf.legend(lines1 + lines2, labels1 + labels2, fontsize=6.8, loc="upper right", frameon=True)
+                ax_scf.set_xlabel("SCF Iteration", fontsize=9)
+                ax_scf.set_ylabel("|Delta E| (Ha, log scale)", fontsize=8.5, color="#0071e3")
+                ax_scf.tick_params(axis="y", labelcolor="#0071e3", labelsize=7.5)
+                ax_scf.set_title(f"SCF Convergence ({result['iterations']} cycles, {result['time_seconds']:.3f} s)", fontsize=10, fontweight="bold")
+                ax_scf.grid(True, which="major", linestyle=":", alpha=0.55)
+
+                # Panel C: Gaussian-Broadened DOS
+                ax_dos = axes[1, 0]
+                if energies_a:
+                    sigma = 0.8
+                    homo_ev = float(result["homo_ev"])
+                    lumo_ev = float(result["lumo_ev"])
+                    min_e = max(min(energies_a) - 3.5 * sigma, min(homo_ev - 26.0, lumo_ev - 30.0))
+                    max_e = min(max(energies_a) + 3.5 * sigma, max(lumo_ev + 20.0, homo_ev + 24.0))
+                    grid_e = np.linspace(min_e, max_e, 240)
+                    inv_norm = 1.0 / (sigma * math.sqrt(2.0 * math.pi))
+                    occ_dos = np.zeros_like(grid_e)
+                    virt_dos = np.zeros_like(grid_e)
+                    vw = 1.0 if energies_b else 2.0
+                    for ev, occ in zip(energies_a, occs_a):
+                        g = inv_norm * np.exp(-0.5 * ((grid_e - ev) / sigma) ** 2)
+                        if occ > 0:
+                            occ_dos += occ * g
+                        else:
+                            virt_dos += vw * g
+                    if lumo_ev > homo_ev:
+                        ax_dos.axvspan(homo_ev, lumo_ev, color="#059669", alpha=0.09, label="HOMO-LUMO gap")
+                    ax_dos.fill_between(grid_e, 0, occ_dos, color="#0071e3", alpha=0.28)
+                    ax_dos.plot(grid_e, occ_dos, color="#0071e3", lw=1.8, label="Occupied DOS")
+                    ax_dos.fill_between(grid_e, 0, virt_dos, color="#d97706", alpha=0.20)
+                    ax_dos.plot(grid_e, virt_dos, color="#d97706", ls="--", lw=1.6, label="Virtual DOS")
+                    # Discrete MO stick ticks along bottom
+                    for ev, occ in zip(energies_a, occs_a):
+                        if min_e <= ev <= max_e:
+                            ax_dos.plot([ev, ev], [0, 0.08 * max(float(np.max(occ_dos + virt_dos)), 0.1)], color="#0071e3" if occ > 0 else "#d97706", lw=1.0, alpha=0.7)
+                    ax_dos.legend(fontsize=6.8, loc="upper left", frameon=True)
+                ax_dos.set_xlabel("Orbital Energy (eV)  [sigma = 0.8 eV]", fontsize=9)
+                ax_dos.set_ylabel("DOS (states / eV)", fontsize=9)
+                ax_dos.set_title("Electronic Density of States (Frontier Window)", fontsize=10, fontweight="bold")
+                ax_dos.grid(True, linestyle=":", alpha=0.55)
+
+                # Panel D: Mulliken Partial Charges
+                ax_q = axes[1, 1]
+                charges = result.get("mulliken_charges", [])
+                if charges:
+                    x_idx = np.arange(len(charges))
+                    vals = [c["charge"] for c in charges]
+                    lbls = [f"{c['element']}{c['atomIndex']+1}" for c in charges]
+                    colors = ["#0071e3" if v >= 0 else "#dc2626" for v in vals]
+                    bars = ax_q.bar(x_idx, vals, color=colors, width=0.62, edgecolor="none", alpha=0.92)
+                    ax_q.axhline(0, color="#334155", lw=1.0)
+                    ymax = max(0.18, max(abs(v) for v in vals)) * 1.28
+                    ax_q.set_ylim(-ymax, ymax)
+                    ax_q.set_xticks(x_idx)
+                    ax_q.set_xticklabels(lbls, fontsize=7.5 if len(lbls) <= 12 else 6.0, rotation=0 if len(lbls) <= 10 else 40)
+                    for bar, v in zip(bars, vals):
+                        ax_q.text(
+                            bar.get_x() + bar.get_width() / 2.0,
+                            v + (0.025 * ymax if v >= 0 else -0.025 * ymax),
+                            f"{v:+.2f}",
+                            ha="center",
+                            va="bottom" if v >= 0 else "top",
+                            fontsize=6.5 if len(lbls) <= 10 else 5.4,
+                            color="#0f172a",
+                            family="DejaVu Sans Mono",
+                        )
+                ax_q.set_ylabel("Charge (e)", fontsize=9)
+                ax_q.set_title(f"Mulliken Partial Charges  (Dipole mu = {result['dipole_debye']:.3f} D)", fontsize=10, fontweight="bold")
+                ax_q.grid(axis="y", linestyle=":", alpha=0.55)
+
+                fig2.text(0.93, 0.028, "Page 2  |  Generated with Matplotlib", fontsize=7.5, color="#64748b", ha="right")
+                pdf.savefig(fig2)
+            finally:
+                plt.close(fig2)
+
+            # --- Page 3: Real 2D HOMO & LUMO Orbital Contour Slices (PySCF only) ---
+            if mol is not None and mf is not None and atoms:
+                coeff_mat = mf.mo_coeff[0] if is_open else mf.mo_coeff
+                n_alpha = int(result.get("n_alpha", 0))
+                nmo = int(coeff_mat.shape[1])
+                panels: list[tuple[str, int, float]] = []
+                if 0 < n_alpha <= nmo:
+                    panels.append(("HOMO", n_alpha - 1, float(result["homo_ev"])))
+                if 0 <= n_alpha < nmo:
+                    panels.append(("LUMO", n_alpha, float(result["lumo_ev"])))
+
+                if panels:
+                    fig3, c_axes = plt.subplots(1, len(panels), figsize=(11.69, 5.8))
+                    try:
+                        if len(panels) == 1:
+                            c_axes = [c_axes]
+                        fig3.suptitle(f"{label}  -  2D Frontier Orbital Contour Slices ({theory})", fontsize=13.5, fontweight="bold", y=0.95)
+                        fig3.subplots_adjust(left=0.07, right=0.94, top=0.83, bottom=0.14, wspace=0.28)
+                        for ax_c, (orb_name, orb_idx, orb_ev) in zip(c_axes, panels):
+                            xx, yy, psi, atom_2d, offset_a = _eval_orbital_grid(mol, coeff_mat[:, orb_idx], atoms, grid_n=64)
+                            vmax = max(float(np.max(np.abs(psi))), 1e-4)
+                            levels = np.linspace(-vmax, vmax, 21)
+                            cf = ax_c.contourf(xx, yy, psi, levels=levels, cmap="RdBu_r", vmin=-vmax, vmax=vmax)
+                            ax_c.contour(xx, yy, psi, levels=np.linspace(-vmax, vmax, 11), colors="#0f172a", linewidths=0.35, alpha=0.45)
+                            for sym, px, py in atom_2d:
+                                ax_c.scatter([px], [py], s=42, color="#ffffff", edgecolor="#0f172a", linewidth=0.9, zorder=5)
+                                ax_c.text(px, py + 0.14, sym, fontsize=7.0, ha="center", va="bottom", fontweight="bold", color="#0f172a", zorder=6)
+                            cbar = fig3.colorbar(cf, ax=ax_c, shrink=0.88, pad=0.03)
+                            cbar.set_label("psi (a.u.)", fontsize=7.8)
+                            cbar.ax.tick_params(labelsize=7)
+                            plane_note = "in-plane (0.00 A)" if offset_a == 0.0 else f"offset +{offset_a:.2f} A"
+                            ax_c.set_aspect("equal", adjustable="box")
+                            ax_c.set_xlabel("Plane u (A)", fontsize=8.8)
+                            ax_c.set_ylabel("Plane v (A)", fontsize=8.8)
+                            ax_c.set_title(f"{orb_name}  ({orb_ev:.3f} eV)  |  {plane_note}", fontsize=10, fontweight="bold")
+                        fig3.text(0.94, 0.035, "Page 3  |  Evaluated via PySCF dft.numint.eval_ao (64x64 grid)", fontsize=7.5, color="#64748b", ha="right")
+                        pdf.savefig(fig3)
+                    finally:
+                        plt.close(fig3)
+
+    return buf.getvalue()
 
 
 def _get_iodata_module() -> tuple[Any, Optional[str]]:
@@ -668,6 +1124,24 @@ def build_cache_key(
 
 
 def run_pyscf_sync(payload: CalculatePayload) -> dict[str, Any]:
+    return _execute_pyscf_job(payload, return_pdf=False)[0]
+
+
+def generate_figures_pdf_sync(payload: CalculatePayload) -> tuple[bytes, str]:
+    if _get_matplotlib_version() is None:
+        raise HTTPException(
+            status_code=503,
+            detail="Matplotlib is not installed on this PySCF service.",
+        )
+    result, pdf_bytes = _execute_pyscf_job(payload, return_pdf=True)
+    assert pdf_bytes is not None
+    filename = f"{_sanitize_pdf_filename(result['molecule'])}_{result['method'].lower()}_{_sanitize_pdf_filename(result['basis'])}_figures.pdf"
+    return pdf_bytes, filename
+
+
+def _execute_pyscf_job(
+    payload: CalculatePayload, return_pdf: bool = False
+) -> tuple[dict[str, Any], Optional[bytes]]:
     import numpy as np
     import pyscf
     from pyscf import dft, gto, scf
@@ -702,9 +1176,12 @@ def run_pyscf_sync(payload: CalculatePayload) -> dict[str, Any]:
     cache_key = build_cache_key(atoms, payload.charge, spin, method, basis, meta)
     with _cache_lock:
         cached = _result_cache.get(cache_key)
-        if cached is not None:
+        cached_pdf = _pdf_cache.get(cache_key) if return_pdf else None
+        if cached is not None and (not return_pdf or cached_pdf is not None):
             _result_cache.move_to_end(cache_key)
-            return cached
+            if return_pdf and cached_pdf is not None:
+                _pdf_cache.move_to_end(cache_key)
+            return cached, cached_pdf
 
     ecp_map: dict[str, str] = {}
     if basis in ECP_BASES:
@@ -940,13 +1417,29 @@ def run_pyscf_sync(payload: CalculatePayload) -> dict[str, Any]:
         result["s2_expectation"] = s2_expectation
         result["s2_exact"] = s2_exact
 
+    pdf_bytes: Optional[bytes] = None
+    if return_pdf:
+        with _compute_sem:
+            pdf_bytes = _render_figures_pdf_bytes(
+                result,
+                mol=mol,
+                mf=mf,
+                atoms=atoms,
+                is_open=is_open,
+            )
+
     with _cache_lock:
         _result_cache[cache_key] = result
         _result_cache.move_to_end(cache_key)
         while len(_result_cache) > MAX_CACHE_ENTRIES:
             _result_cache.popitem(last=False)
+        if pdf_bytes is not None:
+            _pdf_cache[cache_key] = pdf_bytes
+            _pdf_cache.move_to_end(cache_key)
+            while len(_pdf_cache) > MAX_PDF_CACHE_ENTRIES:
+                _pdf_cache.popitem(last=False)
 
-    return result
+    return result, pdf_bytes
 
 
 @app.get("/health")
@@ -959,6 +1452,7 @@ def health() -> dict[str, Any]:
         "engine": "pyscf",
         "version": str(pyscf.__version__),
         "iodata_version": iodata_ver,
+        "matplotlib_version": _get_matplotlib_version(),
         "methods": list(ALLOWED_METHODS),
         "bases": list(ALLOWED_BASES),
         "ecp_bases": sorted(ECP_BASES),
@@ -974,6 +1468,24 @@ async def calculate(payload: CalculatePayload) -> dict[str, Any]:
         raise
     except Exception as exc:
         raise HTTPException(status_code=500, detail="Internal PySCF solver error.") from exc
+
+
+@app.post("/figures/pdf", dependencies=[Depends(verify_token)])
+async def figures_pdf(payload: CalculatePayload) -> Response:
+    try:
+        pdf_bytes, filename = await asyncio.to_thread(generate_figures_pdf_sync, payload)
+        return Response(
+            content=pdf_bytes,
+            media_type="application/pdf",
+            headers={
+                "Content-Disposition": f'attachment; filename="{filename}"',
+                "X-Suksma-Pdf-Engine": "matplotlib",
+            },
+        )
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail="Failed to render scientific figures PDF.") from exc
 
 
 @app.post("/benchmark", dependencies=[Depends(verify_token)])

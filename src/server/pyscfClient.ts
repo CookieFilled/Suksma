@@ -24,6 +24,7 @@ export interface PyscfHealthStatus {
   reachable: boolean;
   version: string | null;
   iodata_version?: string | null;
+  matplotlib_version?: string | null;
   service_host: string | null;
   hosting_provider: string | null;
   methods: string[];
@@ -195,6 +196,73 @@ export async function requestPyscfCalculation(
   }
 }
 
+export type PyscfPdfResult =
+  | { ok: true; pdfBuffer: Buffer; filename: string }
+  | { ok: false; status: number; error: string; detail: string };
+
+export async function requestPyscfFiguresPdf(
+  payload: PyscfCalculatePayload,
+  config: PyscfClientConfig = readPyscfConfig(),
+  fetchImpl: FetchLike = fetch
+): Promise<PyscfPdfResult> {
+  if (!config.baseUrl) {
+    return {
+      ok: false,
+      status: 503,
+      error: 'PySCF service not configured',
+      detail: 'PYSCF_SERVICE_URL is not set.',
+    };
+  }
+
+  try {
+    const resp = await fetchImpl(`${config.baseUrl}/figures/pdf`, {
+      method: 'POST',
+      headers: buildHeaders(config.token, true),
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(Math.min(config.timeoutMs, 35_000)),
+    });
+
+    if (resp.ok) {
+      const contentType = resp.headers.get('content-type') || '';
+      const arrBuf = await resp.arrayBuffer();
+      const buf = Buffer.from(arrBuf);
+      const isPdf =
+        contentType.includes('application/pdf') &&
+        buf.length >= 5 &&
+        buf.subarray(0, 5).toString('ascii') === '%PDF-';
+      if (!isPdf) {
+        return {
+          ok: false,
+          status: 502,
+          error: 'Invalid PDF response',
+          detail: 'PySCF service did not return a valid PDF binary.',
+        };
+      }
+      const disp = resp.headers.get('content-disposition') || '';
+      const match = disp.match(/filename="([a-zA-Z0-9._-]+)"/);
+      const safeName =
+        match?.[1] ||
+        `${payload.molecule.replace(/[^a-zA-Z0-9_-]+/g, '_').toLowerCase() || 'molecule'}_figures.pdf`;
+      return { ok: true, pdfBuffer: buf, filename: safeName };
+    }
+
+    const detail = await parseErrorDetail(resp);
+    return {
+      ok: false,
+      status: resp.status === 401 || resp.status === 403 ? 502 : resp.status,
+      error: resp.status === 503 ? 'Matplotlib unavailable' : 'PySCF figures PDF error',
+      detail,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      status: 502,
+      error: 'PySCF service unreachable',
+      detail: err instanceof Error ? err.message : 'Unable to reach PySCF service.',
+    };
+  }
+}
+
 export async function requestPyscfBenchmark(
   items: PyscfCalculatePayload[],
   config: PyscfClientConfig = readPyscfConfig(),
@@ -319,6 +387,7 @@ export async function probePyscfHealth(
     const data = (await resp.json()) as {
       version?: unknown;
       iodata_version?: unknown;
+      matplotlib_version?: unknown;
       methods?: unknown;
       bases?: unknown;
       ecp_bases?: unknown;
@@ -328,6 +397,7 @@ export async function probePyscfHealth(
       reachable: true,
       version: typeof data.version === 'string' ? data.version : null,
       iodata_version: typeof data.iodata_version === 'string' ? data.iodata_version : null,
+      matplotlib_version: typeof data.matplotlib_version === 'string' ? data.matplotlib_version : null,
       service_host: hostInfo.service_host,
       hosting_provider: hostInfo.hosting_provider,
       methods: Array.isArray(data.methods) ? data.methods.filter((v): v is string => typeof v === 'string') : [...PYSCF_SUPPORTED_METHODS],

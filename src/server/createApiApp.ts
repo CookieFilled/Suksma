@@ -26,6 +26,7 @@ import {
   readPyscfConfig,
   requestPyscfBenchmark,
   requestPyscfCalculation,
+  requestPyscfFiguresPdf,
   tagBuiltinFallback,
   type PyscfCalculatePayload,
 } from './pyscfClient';
@@ -611,6 +612,80 @@ export function createApiApp(): express.Express {
 
   app.post('/api/calculate', calculateRateLimit, (req, res) =>
     handleCalculate((req.body ?? {}) as Record<string, unknown>, res)
+  );
+
+  app.post(
+    '/api/figures/pdf',
+    rateLimit(20, 10 * 60 * 1000, 'PDF figure rate limit reached. Please wait a moment.'),
+    async (req, res) => {
+      const rawInput = (req.body ?? {}) as Record<string, unknown>;
+      const readStr = (val: unknown) => (typeof val === 'string' ? val : '');
+      const molecule = readStr(rawInput.molecule).trim();
+      const element = readStr(rawInput.element).trim();
+      const name = readStr(rawInput.name).trim();
+      const xyz = typeof rawInput.xyz === 'string' ? rawInput.xyz : undefined;
+      const parsedCharge = parseStrictIntParam(rawInput.charge);
+      const parsedSpin = parseStrictIntParam(rawInput.spin);
+      if (!parsedCharge.ok) {
+        res.status(422).json({ error: 'Invalid charge', detail: 'Charge must be an integer between -6 and +6.' });
+        return;
+      }
+      if (!parsedSpin.ok || (parsedSpin.value !== undefined && parsedSpin.value < 0)) {
+        res.status(422).json({ error: 'Invalid spin', detail: 'Spin (2S) must be an integer between 0 and 12.' });
+        return;
+      }
+      const method = (readStr(rawInput.method) || 'B3LYP').toUpperCase().trim();
+      const basis = (readStr(rawInput.basis) || '6-31g*').toLowerCase().trim();
+      if (!PYSCF_METHODS_SET.has(method) || !PYSCF_BASES_SET.has(basis)) {
+        res.status(422).json({ error: 'Unsupported method or basis', detail: 'Provide a supported PySCF method and basis.' });
+        return;
+      }
+      if (xyz && xyz.length > MAX_XYZ_LENGTH) {
+        res.status(422).json({ error: 'XYZ input too large', detail: `XYZ geometry must be ${MAX_XYZ_LENGTH} characters or fewer.` });
+        return;
+      }
+
+      const pyscfConfig = readPyscfConfig();
+      if (!pyscfConfig.baseUrl) {
+        res.status(503).json({
+          error: 'PySCF service not configured',
+          detail: 'Client vector PDF fallback should be used when PYSCF_SERVICE_URL is unset.',
+        });
+        return;
+      }
+
+      let resolvedSpec: ReturnType<typeof resolveSystemSpec>;
+      try {
+        resolvedSpec = resolveSystemSpec({
+          molecule: molecule || undefined,
+          element: element || undefined,
+          name: name || undefined,
+          xyz,
+          charge: parsedCharge.value,
+          spin: parsedSpin.value,
+        });
+      } catch (err) {
+        res.status(422).json({
+          error: 'Unsupported or invalid chemical system',
+          detail: err instanceof Error ? err.message : String(err),
+        });
+        return;
+      }
+
+      const pdfRes = await requestPyscfFiguresPdf(
+        toPyscfPayload(resolvedSpec, method, basis),
+        pyscfConfig
+      );
+      if (!pdfRes.ok) {
+        res.status(pdfRes.status).json({ error: pdfRes.error, detail: pdfRes.detail });
+        return;
+      }
+
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `attachment; filename="${pdfRes.filename}"`);
+      res.setHeader('X-Suksma-Pdf-Engine', 'matplotlib');
+      res.status(200).send(pdfRes.pdfBuffer);
+    }
   );
 
   app.post(

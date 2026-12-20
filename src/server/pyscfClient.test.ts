@@ -5,6 +5,7 @@ import {
   probePyscfHealth,
   readPyscfConfig,
   requestPyscfCalculation,
+  requestPyscfFiguresPdf,
   type PyscfCalculatePayload,
 } from './pyscfClient.ts';
 
@@ -139,4 +140,50 @@ test('probePyscfHealth reads version, methods, and bases cleanly', async () => {
   assert.equal(health.service_host, 'ripiece-suksma-pyscf.hf.space');
   assert.equal(health.hosting_provider, 'Hugging Face Spaces');
   assert.deepEqual(health.bases, ['sto-3g', '6-31g*', 'def2-svp']);
+});
+
+test('requestPyscfFiguresPdf injects Bearer auth, validates %PDF- bytes, and handles unconfigured', async () => {
+  const unconf = await requestPyscfFiguresPdf(
+    SAMPLE_PAYLOAD,
+    { baseUrl: null, token: '', timeoutMs: 5000, allowFallback: true }
+  );
+  assert.equal(unconf.ok, false);
+  if (!unconf.ok) assert.equal(unconf.status, 503);
+
+  let seenAuth: string | undefined;
+  let seenUrl = '';
+  const fakePdfFetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    seenUrl = String(input);
+    seenAuth = (init?.headers as Record<string, string>)?.Authorization;
+    return new Response(new TextEncoder().encode('%PDF-1.4\n%fake\n%%EOF\n'), {
+      status: 200,
+      headers: {
+        'Content-Type': 'application/pdf',
+        'Content-Disposition': 'attachment; filename="water_hf_sto-3g_figures.pdf"',
+      },
+    });
+  }) as typeof fetch;
+
+  const res = await requestPyscfFiguresPdf(
+    SAMPLE_PAYLOAD,
+    { baseUrl: 'https://ripiece-suksma-pyscf.hf.space', token: 'tok99', timeoutMs: 5000, allowFallback: true },
+    fakePdfFetch
+  );
+  assert.equal(seenUrl, 'https://ripiece-suksma-pyscf.hf.space/figures/pdf');
+  assert.equal(seenAuth, 'Bearer tok99');
+  assert.equal(res.ok, true);
+  if (res.ok) {
+    assert.equal(res.filename, 'water_hf_sto-3g_figures.pdf');
+    assert.ok(res.pdfBuffer.subarray(0, 5).toString('ascii') === '%PDF-');
+  }
+
+  const badMimeFetch = (async () =>
+    new Response('not a pdf', { status: 200, headers: { 'Content-Type': 'text/plain' } })) as typeof fetch;
+  const badRes = await requestPyscfFiguresPdf(
+    SAMPLE_PAYLOAD,
+    { baseUrl: 'https://ripiece-suksma-pyscf.hf.space', token: '', timeoutMs: 5000, allowFallback: true },
+    badMimeFetch
+  );
+  assert.equal(badRes.ok, false);
+  if (!badRes.ok) assert.equal(badRes.status, 502);
 });

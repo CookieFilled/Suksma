@@ -43,7 +43,7 @@ import { BrandMark } from './components/BrandMark';
 import { Magnetic } from './components/Magnetic';
 import { PipelineShowcase } from './components/PipelineShowcase';
 import { useMotionEngine } from './motion/SmoothScrollProvider';
-import { downloadMoleculeCsv, downloadMoleculePdf } from './utils/reportExport';
+import { downloadMoleculeCsv, downloadMoleculePdfSmart } from './utils/reportExport';
 import type {
   BenchmarkResponse,
   CalculationOutput,
@@ -143,6 +143,8 @@ export default function App() {
 
   const [calculation, setCalculation] = useState<CalculationOutput | null>(null);
   const [calcLoading, setCalcLoading] = useState(false);
+  const [pdfLoading, setPdfLoading] = useState(false);
+  const [pdfNotice, setPdfNotice] = useState<string | null>(null);
   const [calcError, setCalcError] = useState<string | null>(null);
 
   const [benchmark, setBenchmark] = useState<BenchmarkResponse | null>(null);
@@ -1227,17 +1229,48 @@ export default function App() {
                       CSV
                     </button>
                   </Magnetic>
-                  <Magnetic strength={0.14} maxOffset={3} disabled={!calculation || calcLoading}>
+                  <Magnetic strength={0.14} maxOffset={3} disabled={!calculation || calcLoading || pdfLoading}>
                     <button
                       type="button"
-                      disabled={!calculation || calcLoading}
-                      onClick={() => calculation && downloadMoleculePdf(calculation)}
+                      disabled={!calculation || calcLoading || pdfLoading}
+                      title={
+                        pdfNotice ||
+                        (calculation?.engine_mode === 'pyscf'
+                          ? 'Downloads PySCF Matplotlib figures PDF (auto-falls back to client vector PDF)'
+                          : 'Downloads client-side vector PDF report with embedded charts')
+                      }
+                      onClick={() => {
+                        if (!calculation || pdfLoading) return;
+                        setPdfLoading(true);
+                        setPdfNotice(null);
+                        void downloadMoleculePdfSmart(calculation)
+                          .then((source) => {
+                            const msg =
+                              source === 'pyscf-matplotlib'
+                                ? 'PySCF Matplotlib Figures PDF downloaded'
+                                : 'Vector backup PDF downloaded';
+                            setPdfNotice(msg);
+                            window.setTimeout(() => {
+                              setPdfNotice((cur) => (cur === msg ? null : cur));
+                            }, 4500);
+                          })
+                          .finally(() => setPdfLoading(false));
+                      }}
                       className="qb-interactive ide-btn-secondary inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-mono disabled:opacity-40 cursor-pointer"
                     >
                       <FileText className="w-3 h-3 text-[#4285F4]" aria-hidden="true" />
-                      PDF
+                      {pdfLoading ? 'PDF...' : 'PDF'}
                     </button>
                   </Magnetic>
+                  {pdfNotice && (
+                    <span
+                      role="status"
+                      aria-live="polite"
+                      className="hidden xl:inline text-[10px] font-mono text-emerald-700 dark:text-[#4ec9b0] whitespace-nowrap"
+                    >
+                      {pdfNotice}
+                    </span>
+                  )}
                 </div>
               )}
             </div>
