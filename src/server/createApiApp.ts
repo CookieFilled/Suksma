@@ -672,8 +672,18 @@ export function createApiApp(): express.Express {
         return;
       }
 
+      const rawPng =
+        typeof rawInput.structure_png_b64 === 'string' &&
+        rawInput.structure_png_b64.length <= 220_000 &&
+        rawInput.structure_png_b64.startsWith('data:image/png;base64,')
+          ? rawInput.structure_png_b64
+          : undefined;
+
       const pdfRes = await requestPyscfFiguresPdf(
-        toPyscfPayload(resolvedSpec, method, basis),
+        {
+          ...toPyscfPayload(resolvedSpec, method, basis),
+          ...(rawPng ? { structure_png_b64: rawPng } : {}),
+        },
         pyscfConfig
       );
       if (!pdfRes.ok) {

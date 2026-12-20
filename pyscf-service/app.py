@@ -12,13 +12,16 @@ Python host, and set PYSCF_SERVICE_URL (plus optional PYSCF_SERVICE_TOKEN).
 from __future__ import annotations
 
 import asyncio
+import base64
 from collections import OrderedDict
+import hashlib
 import hmac
 import inspect
 import io
 import math
 import os
 import re
+import struct
 import tempfile
 import threading
 import time
@@ -220,6 +223,10 @@ class CalculatePayload(BaseModel):
     basis: str = Field(default="6-31g*", max_length=24)
 
 
+class FiguresPdfPayload(CalculatePayload):
+    structure_png_b64: Optional[str] = Field(default=None, max_length=260_000)
+
+
 class BenchmarkPayload(BaseModel):
     items: list[CalculatePayload] = Field(min_length=1, max_length=28)
 
@@ -352,6 +359,103 @@ def _sanitize_pdf_filename(label: str) -> str:
     return cleaned or "molecule"
 
 
+_PNG_SIG = b"\x89PNG\r\n\x1a\n"
+_CPK_COLORS: dict[str, str] = {
+    "H": "#e2e8f0",
+    "C": "#475569",
+    "N": "#2563eb",
+    "O": "#dc2626",
+    "F": "#16a34a",
+    "Cl": "#15803d",
+    "Br": "#991b1b",
+    "I": "#6b21a8",
+    "S": "#ca8a04",
+    "P": "#ea580c",
+    "B": "#f97316",
+    "Si": "#b45309",
+    "Fe": "#c2410c",
+    "Cu": "#b45309",
+    "Ag": "#94a3b8",
+    "Au": "#d97706",
+}
+
+
+def _decode_structure_png(b64_raw: Optional[str]) -> Optional[bytes]:
+    if not b64_raw or not isinstance(b64_raw, str):
+        return None
+    stripped = b64_raw.strip()
+    if stripped.startswith("data:image/png;base64,"):
+        stripped = stripped.split(",", 1)[1]
+    if not stripped or len(stripped) > 260_000:
+        return None
+    try:
+        raw = base64.b64decode(stripped, validate=True)
+    except Exception:
+        return None
+    if len(raw) < 24 or raw[:8] != _PNG_SIG or raw[12:16] != b"IHDR":
+        return None
+    width, height = struct.unpack(">II", raw[16:24])
+    if width < 1 or height < 1 or width > 1600 or height > 1200:
+        return None
+    return raw
+
+
+def _draw_fallback_structure_2d(ax_obj: Any, result: dict[str, Any]) -> None:
+    import numpy as np
+
+    atom_list = result.get("atoms", [])
+    if not atom_list:
+        ax_obj.axis("off")
+        return
+
+    coords = np.array([a["coordsAng"] for a in atom_list], dtype=float)
+    center = coords.mean(axis=0)
+    rel = coords - center
+
+    # Three-quarter yaw/pitch rotation matching the workbench viewer framing.
+    yaw, pitch = 0.58, 0.34
+    cy, sy = math.cos(yaw), math.sin(yaw)
+    cp, sp = math.cos(pitch), math.sin(pitch)
+    rot_y = np.array([[cy, 0.0, sy], [0.0, 1.0, 0.0], [-sy, 0.0, cy]])
+    rot_x = np.array([[1.0, 0.0, 0.0], [0.0, cp, -sp], [0.0, sp, cp]])
+    proj = (rot_x @ (rot_y @ rel.T)).T
+
+    # Distance-based bond inference
+    bonds: list[tuple[int, int, float]] = []
+    for i in range(len(atom_list)):
+        for j in range(i + 1, len(atom_list)):
+            dist = float(np.linalg.norm(coords[i] - coords[j]))
+            el_i, el_j = atom_list[i]["element"], atom_list[j]["element"]
+            max_bond = 1.35 if (el_i == "H" or el_j == "H") else 2.15
+            if 0.4 < dist <= max_bond:
+                bonds.append((i, j, 0.5 * (proj[i, 2] + proj[j, 2])))
+
+    span = max(float(np.max(np.abs(proj[:, :2]))) * 1.45, 1.35)
+    ax_obj.set_xlim(-span, span)
+    ax_obj.set_ylim(-span * 0.78, span * 0.78)
+    ax_obj.set_aspect("equal", adjustable="box")
+    ax_obj.axis("off")
+
+    for i, j, _z in sorted(bonds, key=lambda b: b[2]):
+        ax_obj.plot(
+            [proj[i, 0], proj[j, 0]],
+            [proj[i, 1], proj[j, 1]],
+            color="#64748b",
+            lw=3.2,
+            solid_capstyle="round",
+            zorder=1,
+        )
+
+    for idx in sorted(range(len(atom_list)), key=lambda k: proj[k, 2]):
+        sym = atom_list[idx]["element"]
+        col = _CPK_COLORS.get(sym, "#64748b")
+        sz = 190 if sym == "H" else (540 if atom_list[idx].get("atomicNumber", 6) > 20 else 390)
+        px, py = float(proj[idx, 0]), float(proj[idx, 1])
+        ax_obj.scatter([px], [py], s=sz, color=col, edgecolor="#0f172a", linewidth=0.9, zorder=3 + idx * 0.01)
+        ink = "#0f172a" if sym in ("H", "Ag", "S") else "#ffffff"
+        ax_obj.text(px, py, sym, ha="center", va="center", fontsize=6.6 if sym == "H" else 7.6, fontweight="bold", color=ink, zorder=4 + idx * 0.01)
+
+
 def _compute_plane_basis(atoms: list[tuple[str, tuple[float, float, float]]]) -> tuple[Any, Any, Any, Any]:
     import numpy as np
 
@@ -463,6 +567,7 @@ def _render_figures_pdf_bytes(
     mf: Any = None,
     atoms: Optional[list[tuple[str, tuple[float, float, float]]]] = None,
     is_open: bool = False,
+    structure_png_bytes: Optional[bytes] = None,
 ) -> bytes:
     import textwrap
     import numpy as np
@@ -518,27 +623,43 @@ def _render_figures_pdf_bytes(
                 ax.text(0.06, 0.896, f"Level of Theory: {theory}   |   Point Group: {_ascii_safe(result.get('point_group', ''))}   |   Engine: {engine}   |   Audit: {auditor}", fontsize=8.8, color="#475569")
                 ax.plot([0.06, 0.94], [0.880, 0.880], color="#e2e8f0", lw=1.0)
 
-                # Summary KPI Cards (2x4 grid)
+                # Left column: 4x2 KPI Grid | Right column: 3D Molecular Structure Card
                 kpis = [
-                    ("Total SCF Energy", f"{result['energy_hartree']:.8f} Ha"),
-                    ("Nuclear Repulsion", f"{result['nuclear_repulsion_hartree']:.6f} Ha"),
-                    ("HOMO / LUMO", f"{result['homo_ev']:.3f} / {result['lumo_ev']:.3f} eV"),
+                    ("Total SCF Energy", f"{result['energy_hartree']:.7f} Ha"),
+                    ("Nuclear Repulsion", f"{result['nuclear_repulsion_hartree']:.5f} Ha"),
+                    ("HOMO / LUMO", f"{result['homo_ev']:.2f} / {result['lumo_ev']:.2f} eV"),
                     ("HOMO-LUMO Gap", f"{result['gap_ev']:.3f} eV"),
                     ("Dipole Moment", f"{result['dipole_debye']:.4f} D"),
-                    ("Charge / Mult (2S+1)", f"{result['charge']:+d} / {result['multiplicity']}"),
+                    ("Charge / Mult", f"{result['charge']:+d} / {result['multiplicity']}"),
                     ("Basis / Active e-", f"{result['n_basis']} AOs / {result['n_electrons']} e-"),
                     ("SCF Cycles / Time", f"{result['iterations']} cyc / {result['time_seconds']:.3f} s"),
                 ]
-                card_w, card_h = 0.205, 0.068
+                card_w, card_h = 0.215, 0.056
                 for idx, (k_lbl, k_val) in enumerate(kpis):
-                    row, col = divmod(idx, 4)
-                    cx = 0.06 + col * 0.225
-                    cy = 0.790 - row * 0.082
+                    row, col = divmod(idx, 2)
+                    cx = 0.06 + col * 0.228
+                    cy = 0.806 - row * 0.064
                     ax.add_patch(plt.Rectangle((cx, cy), card_w, card_h, facecolor="#f8fafc", edgecolor="#e2e8f0", lw=0.8))
-                    ax.text(cx + 0.012, cy + 0.047, k_lbl, fontsize=7.2, color="#64748b", fontweight="bold")
-                    ax.text(cx + 0.012, cy + 0.018, k_val, fontsize=8.6, color="#0f172a", fontweight="bold", family="DejaVu Sans Mono")
+                    ax.text(cx + 0.011, cy + 0.039, k_lbl, fontsize=6.7, color="#64748b", fontweight="bold")
+                    ax.text(cx + 0.011, cy + 0.014, k_val, fontsize=7.8, color="#0f172a", fontweight="bold", family="DejaVu Sans Mono")
 
-                y_cur = 0.680
+                # Molecular Structure Card (WebGL PNG snapshot or Matplotlib 3D ball-and-stick fallback)
+                ax.add_patch(plt.Rectangle((0.525, 0.614), 0.415, 0.248, facecolor="#ffffff", edgecolor="#cbd5e1", lw=0.9))
+                ax.text(0.538, 0.844, "Molecular Structure", fontsize=7.4, fontweight="bold", color="#0f172a")
+                struct_ax = fig1.add_axes([0.533, 0.632, 0.399, 0.204])
+                if structure_png_bytes is not None:
+                    import matplotlib.image as mpimg
+
+                    img = mpimg.imread(io.BytesIO(structure_png_bytes), format="png")
+                    struct_ax.imshow(img, aspect="equal")
+                    struct_ax.axis("off")
+                    ax.text(0.928, 0.844, "WebGL 3D", fontsize=6.3, color="#059669", fontweight="bold", ha="right", family="DejaVu Sans Mono")
+                else:
+                    _draw_fallback_structure_2d(struct_ax, result)
+                    ax.text(0.928, 0.844, "3D Projection", fontsize=6.3, color="#64748b", ha="right", family="DejaVu Sans Mono")
+                ax.text(0.7325, 0.620, f"{len(result.get('atoms', []))} atoms  |  mu = {result['dipole_debye']:.3f} D", fontsize=6.3, color="#64748b", ha="center", family="DejaVu Sans Mono")
+
+                y_cur = 0.588
                 if result.get("s2_expectation") is not None:
                     ax.text(
                         0.06, y_cur,
@@ -1127,20 +1248,23 @@ def run_pyscf_sync(payload: CalculatePayload) -> dict[str, Any]:
     return _execute_pyscf_job(payload, return_pdf=False)[0]
 
 
-def generate_figures_pdf_sync(payload: CalculatePayload) -> tuple[bytes, str]:
+def generate_figures_pdf_sync(payload: FiguresPdfPayload) -> tuple[bytes, str]:
     if _get_matplotlib_version() is None:
         raise HTTPException(
             status_code=503,
             detail="Matplotlib is not installed on this PySCF service.",
         )
-    result, pdf_bytes = _execute_pyscf_job(payload, return_pdf=True)
+    structure_png = _decode_structure_png(payload.structure_png_b64)
+    result, pdf_bytes = _execute_pyscf_job(payload, return_pdf=True, structure_png_bytes=structure_png)
     assert pdf_bytes is not None
     filename = f"{_sanitize_pdf_filename(result['molecule'])}_{result['method'].lower()}_{_sanitize_pdf_filename(result['basis'])}_figures.pdf"
     return pdf_bytes, filename
 
 
 def _execute_pyscf_job(
-    payload: CalculatePayload, return_pdf: bool = False
+    payload: CalculatePayload,
+    return_pdf: bool = False,
+    structure_png_bytes: Optional[bytes] = None,
 ) -> tuple[dict[str, Any], Optional[bytes]]:
     import numpy as np
     import pyscf
@@ -1174,13 +1298,15 @@ def _execute_pyscf_job(
         )
 
     cache_key = build_cache_key(atoms, payload.charge, spin, method, basis, meta)
+    png_hash = hashlib.sha256(structure_png_bytes).hexdigest()[:16] if structure_png_bytes else "fallback"
+    pdf_cache_key = f"{cache_key}|png={png_hash}"
     with _cache_lock:
         cached = _result_cache.get(cache_key)
-        cached_pdf = _pdf_cache.get(cache_key) if return_pdf else None
+        cached_pdf = _pdf_cache.get(pdf_cache_key) if return_pdf else None
         if cached is not None and (not return_pdf or cached_pdf is not None):
             _result_cache.move_to_end(cache_key)
             if return_pdf and cached_pdf is not None:
-                _pdf_cache.move_to_end(cache_key)
+                _pdf_cache.move_to_end(pdf_cache_key)
             return cached, cached_pdf
 
     ecp_map: dict[str, str] = {}
@@ -1426,6 +1552,7 @@ def _execute_pyscf_job(
                 mf=mf,
                 atoms=atoms,
                 is_open=is_open,
+                structure_png_bytes=structure_png_bytes,
             )
 
     with _cache_lock:
@@ -1434,8 +1561,8 @@ def _execute_pyscf_job(
         while len(_result_cache) > MAX_CACHE_ENTRIES:
             _result_cache.popitem(last=False)
         if pdf_bytes is not None:
-            _pdf_cache[cache_key] = pdf_bytes
-            _pdf_cache.move_to_end(cache_key)
+            _pdf_cache[pdf_cache_key] = pdf_bytes
+            _pdf_cache.move_to_end(pdf_cache_key)
             while len(_pdf_cache) > MAX_PDF_CACHE_ENTRIES:
                 _pdf_cache.popitem(last=False)
 
@@ -1471,7 +1598,7 @@ async def calculate(payload: CalculatePayload) -> dict[str, Any]:
 
 
 @app.post("/figures/pdf", dependencies=[Depends(verify_token)])
-async def figures_pdf(payload: CalculatePayload) -> Response:
+async def figures_pdf(payload: FiguresPdfPayload) -> Response:
     try:
         pdf_bytes, filename = await asyncio.to_thread(generate_figures_pdf_sync, payload)
         return Response(

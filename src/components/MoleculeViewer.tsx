@@ -29,6 +29,7 @@ interface MoleculeViewerProps {
   calculation: CalculationOutput | null;
   visible?: boolean;
   fillHeight?: boolean;
+  captureSnapshotRef?: React.MutableRefObject<(() => { pngDataUrl: string | null; renderMode: MoleculeRenderMode }) | null>;
 }
 
 export const MoleculeViewer: React.FC<MoleculeViewerProps> = ({
@@ -39,6 +40,7 @@ export const MoleculeViewer: React.FC<MoleculeViewerProps> = ({
   calculation,
   visible = true,
   fillHeight = false,
+  captureSnapshotRef,
 }) => {
   const { reducedMotion } = useMotionEngine();
   const [renderMode, setRenderMode] = useState<MoleculeRenderMode>('ball-stick');
@@ -61,6 +63,25 @@ export const MoleculeViewer: React.FC<MoleculeViewerProps> = ({
   showLabelsRef.current = showLabels;
   const renderModeRef = useRef<MoleculeRenderMode>(renderMode);
   renderModeRef.current = renderMode;
+  const viewEngineRef = useRef<'3d' | 'svg'>(viewEngine);
+  viewEngineRef.current = viewEngine;
+  const webglFailedRef = useRef<boolean>(webglFailed);
+  webglFailedRef.current = webglFailed;
+
+  useEffect(() => {
+    if (!captureSnapshotRef) return;
+    captureSnapshotRef.current = () => {
+      const canCapture3d = viewEngineRef.current === '3d' && !webglFailedRef.current;
+      const pngDataUrl =
+        canCapture3d && controllerRef.current
+          ? controllerRef.current.captureSnapshotDataUrl()
+          : null;
+      return { pngDataUrl, renderMode: renderModeRef.current };
+    };
+    return () => {
+      captureSnapshotRef.current = null;
+    };
+  }, [captureSnapshotRef]);
 
   const previewSpec = useMemo(() => {
     try {

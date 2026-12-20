@@ -21,6 +21,7 @@ test('Molecule report generator builds structured CSV and valid PDF 1.4 binary',
   const pdfText = new TextDecoder().decode(pdfBytes);
   assert.ok(pdfText.startsWith('%PDF-1.4\n'), 'PDF should start with %PDF-1.4 header');
   assert.ok(pdfText.includes('Suksma Electronic Structure Report'));
+  assert.ok(pdfText.includes('Molecular Structure Diagram \\(Vector 3D Projection\\)'));
   assert.ok(pdfText.includes('1. Frontier Molecular Orbitals'));
   assert.ok(pdfText.includes('2. SCF Convergence'));
   assert.ok(pdfText.includes('3. Electronic Density of States'));

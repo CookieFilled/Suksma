@@ -1288,6 +1288,71 @@ export class MoleculeSceneController {
     return this.currentGeometry?.bonds.length ?? 0;
   }
 
+  /**
+   * Captures the current WebGL view as a compact light-background PNG data URL
+   * suitable for embedding in PDF reports, without enabling preserveDrawingBuffer.
+   */
+  public captureSnapshotDataUrl(maxWidth = 760, maxDataUrlChars = 190_000): string | null {
+    if (this.disposed) return null;
+    const prevBg = this.scene.background;
+    const prevFog = this.scene.fog;
+    const prevShadowOpacity = this.shadowPlane.material.opacity;
+    const prevInnerColor = this.innerRing.material.color.getHex();
+    const prevInnerOpacity = this.innerRing.material.opacity;
+    const prevOuterColor = this.outerRing.material.color.getHex();
+    const prevOuterOpacity = this.outerRing.material.opacity;
+    const prevEnvIntensity = this.scene.environmentIntensity;
+
+    try {
+      this.scene.background = new THREE.Color(0xffffff);
+      this.scene.fog = new THREE.Fog(0xffffff, 15, 36);
+      this.shadowPlane.material.opacity = 0.16;
+      this.innerRing.material.color.setHex(0x94a3b8);
+      this.innerRing.material.opacity = 0.24;
+      this.outerRing.material.color.setHex(0x94a3b8);
+      this.outerRing.material.opacity = 0.14;
+      this.scene.environmentIntensity = 0.72;
+
+      this.renderer.render(this.scene, this.camera);
+
+      const src = this.renderer.domElement;
+      if (!src.width || !src.height) return null;
+      const scale = Math.min(1, maxWidth / src.width);
+      const outW = Math.max(120, Math.round(src.width * scale));
+      const outH = Math.max(90, Math.round(src.height * scale));
+      const offscreen = document.createElement('canvas');
+      offscreen.width = outW;
+      offscreen.height = outH;
+      const ctx = offscreen.getContext('2d');
+      if (!ctx) return null;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, outW, outH);
+      ctx.drawImage(src, 0, 0, outW, outH);
+
+      const url = offscreen.toDataURL('image/png');
+      if (!url.startsWith('data:image/png;base64,') || url.length > maxDataUrlChars) {
+        return null;
+      }
+      return url;
+    } catch {
+      return null;
+    } finally {
+      this.scene.background = prevBg;
+      this.scene.fog = prevFog;
+      this.shadowPlane.material.opacity = prevShadowOpacity;
+      this.innerRing.material.color.setHex(prevInnerColor);
+      this.innerRing.material.opacity = prevInnerOpacity;
+      this.outerRing.material.color.setHex(prevOuterColor);
+      this.outerRing.material.opacity = prevOuterOpacity;
+      this.scene.environmentIntensity = prevEnvIntensity;
+      try {
+        this.renderer.render(this.scene, this.camera);
+      } catch {
+        /* ignore if context was lost */
+      }
+    }
+  }
+
   public dispose(): void {
     this.disposed = true;
     window.cancelAnimationFrame(this.frameId);

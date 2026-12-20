@@ -196,12 +196,16 @@ export async function requestPyscfCalculation(
   }
 }
 
+export interface PyscfFiguresPdfPayload extends PyscfCalculatePayload {
+  structure_png_b64?: string;
+}
+
 export type PyscfPdfResult =
   | { ok: true; pdfBuffer: Buffer; filename: string }
   | { ok: false; status: number; error: string; detail: string };
 
 export async function requestPyscfFiguresPdf(
-  payload: PyscfCalculatePayload,
+  payload: PyscfFiguresPdfPayload,
   config: PyscfClientConfig = readPyscfConfig(),
   fetchImpl: FetchLike = fetch
 ): Promise<PyscfPdfResult> {

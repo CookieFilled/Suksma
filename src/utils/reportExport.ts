@@ -1,6 +1,8 @@
 import type { CalculationOutput } from '../types/quantum';
 import { formatBenchmarkCsv } from '../quantum/benchmark';
 import { computeChargeScale, computeDosSpectrum } from './chartMath';
+import { buildCenteredMoleculeGeometry, type MoleculeRenderMode } from './molecule3d';
+import { getDefaultSvgAngles, projectSceneToSvg } from './moleculeSvg';
 
 const PRESET_MOLECULE_IDS = new Set([
   'water',
@@ -695,26 +697,179 @@ function buildVectorChartsPageStream(calc: CalculationOutput, pageNum: number): 
   return cmds.join('\n');
 }
 
+function hexToPdfRgb(hex: string, fallback = '0.39 0.45 0.55'): string {
+  const clean = hex.replace('#', '').trim();
+  if (clean.length !== 6) return fallback;
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) return fallback;
+  return `${(r / 255).toFixed(3)} ${(g / 255).toFixed(3)} ${(b / 255).toFixed(3)}`;
+}
+
+function pdfCircle(
+  cx: number,
+  cy: number,
+  r: number,
+  fill?: string,
+  stroke?: string,
+  width = 0.6
+): string {
+  const k = 0.5522847498 * r;
+  const parts = ['q'];
+  if (fill) parts.push(`${fill} rg`);
+  if (stroke) parts.push(`${width} w ${stroke} RG`);
+  parts.push(
+    `${(cx + r).toFixed(2)} ${cy.toFixed(2)} m`,
+    `${(cx + r).toFixed(2)} ${(cy + k).toFixed(2)} ${(cx + k).toFixed(2)} ${(cy + r).toFixed(2)} ${cx.toFixed(2)} ${(cy + r).toFixed(2)} c`,
+    `${(cx - k).toFixed(2)} ${(cy + r).toFixed(2)} ${(cx - r).toFixed(2)} ${(cy + k).toFixed(2)} ${(cx - r).toFixed(2)} ${cy.toFixed(2)} c`,
+    `${(cx - r).toFixed(2)} ${(cy - k).toFixed(2)} ${(cx - k).toFixed(2)} ${(cy - r).toFixed(2)} ${cx.toFixed(2)} ${(cy - r).toFixed(2)} c`,
+    `${(cx + k).toFixed(2)} ${(cy - r).toFixed(2)} ${(cx + r).toFixed(2)} ${(cy - k).toFixed(2)} ${(cx + r).toFixed(2)} ${cy.toFixed(2)} c`
+  );
+  if (fill && stroke) parts.push('B');
+  else if (fill) parts.push('f');
+  else parts.push('S');
+  parts.push('Q');
+  return parts.join(' ');
+}
+
+function buildVectorStructureCardStream(
+  calc: CalculationOutput,
+  renderMode: MoleculeRenderMode = 'ball-stick'
+): string {
+  const card = { x: 48, y: 562, w: 516, h: 138 };
+  const cmds: string[] = [];
+  cmds.push(pdfRect(card.x, card.y, card.w, card.h, '0.985 0.99 1', '0.80 0.84 0.89', 0.8));
+  cmds.push(pdfText(card.x + 12, card.y + card.h - 15, 'Molecular Structure Diagram (Vector 3D Projection)', 'F2', 8.5, '0.06 0.09 0.16'));
+  const modeLabel =
+    renderMode === 'space-fill'
+      ? 'Space-Fill'
+      : renderMode === 'homo'
+        ? 'HOMO View'
+        : renderMode === 'lumo'
+          ? 'LUMO View'
+          : 'Ball & Stick';
+  cmds.push(pdfText(card.x + card.w - 72, card.y + card.h - 15, modeLabel, 'F3', 7.0, '0.35 0.42 0.52'));
+
+  if (!calc.atoms.length) return cmds.join('\n');
+
+  const boxW = 240;
+  const boxH = 104;
+  const boxLeft = card.x + (card.w - boxW) / 2;
+  const boxTop = card.y + card.h - 22;
+  const geom = buildCenteredMoleculeGeometry(calc.atoms, renderMode);
+  const angles = getDefaultSvgAngles(calc.molecule, geom.boundingRadius, calc.atoms.length, renderMode);
+  const frontierOrbital =
+    renderMode === 'homo'
+      ? calc.frontier_orbitals?.homo ?? null
+      : renderMode === 'lumo'
+        ? calc.frontier_orbitals?.lumo ?? null
+        : null;
+  const proj = projectSceneToSvg({
+    atoms: calc.atoms,
+    mode: renderMode,
+    dipoleVector: calc.dipole_vector_debye,
+    dipoleMagnitude: calc.dipole_debye,
+    frontierOrbital,
+    yaw: angles.yaw,
+    pitch: angles.pitch,
+    zoom: 1,
+    width: boxW,
+    height: boxH,
+  });
+
+  // Convert SVG top-left coords into PDF bottom-left coords cleanly inside the card.
+  const sx = (px: number) => boxLeft + px;
+  const sy = (py: number) => boxTop - py;
+
+  for (const item of proj.items) {
+    if (item.kind === 'ring') {
+      // Single-atom orbital guide ring: draw simplified faint circle + beads
+      const cx = boxLeft + boxW / 2;
+      const cy = boxTop - boxH / 2;
+      const r = 24;
+      cmds.push(pdfCircle(cx, cy, r, undefined, '0.62 0.72 0.84', 0.6));
+      for (const bead of item.beads) {
+        cmds.push(pdfCircle(sx(bead.x), sy(bead.y), Math.max(1.8, bead.r * 0.65), '0.01 0.52 0.78'));
+      }
+    } else if (item.kind === 'bond') {
+      const colA = hexToPdfRgb(item.colorA);
+      const colB = hexToPdfRgb(item.colorB);
+      const lw = Math.max(1.0, Math.min(3.2, item.strokeWidth * 0.45));
+      for (const seg of item.segmentsA) {
+        cmds.push(`q 1 J ${seg.dashed ? '[2 2] 0 d ' : ''}${lw.toFixed(2)} w ${colA} RG ${sx(seg.x1).toFixed(1)} ${sy(seg.y1).toFixed(1)} m ${sx(seg.x2).toFixed(1)} ${sy(seg.y2).toFixed(1)} l S Q`);
+      }
+      for (const seg of item.segmentsB) {
+        cmds.push(`q 1 J ${seg.dashed ? '[2 2] 0 d ' : ''}${lw.toFixed(2)} w ${colB} RG ${sx(seg.x1).toFixed(1)} ${sy(seg.y1).toFixed(1)} m ${sx(seg.x2).toFixed(1)} ${sy(seg.y2).toFixed(1)} l S Q`);
+      }
+      if (item.aromaticDash) {
+        const d = item.aromaticDash;
+        cmds.push(`q 1 J [2.5 2] 0 d 0.9 w 0.28 0.34 0.41 RG ${sx(d.x1).toFixed(1)} ${sy(d.y1).toFixed(1)} m ${sx(d.x2).toFixed(1)} ${sy(d.y2).toFixed(1)} l S Q`);
+      }
+    } else if (item.kind === 'lobe') {
+      const fill = item.sign > 0 ? '0.00 0.44 0.89' : '0.86 0.21 0.18';
+      const lx = sx((item.ox + item.tx) * 0.5);
+      const ly = sy((item.oy + item.ty) * 0.5);
+      cmds.push(pdfCircle(lx, ly, Math.max(3, Math.min(13, item.radius * 0.42)), fill));
+    } else if (item.kind === 'atom') {
+      const r = Math.max(4.5, Math.min(18, item.r * 0.62));
+      const ax = sx(item.x);
+      const ay = sy(item.y);
+      cmds.push(pdfCircle(ax, ay, r, hexToPdfRgb(item.cpkColor), '0.18 0.22 0.28', 0.65));
+      if (r >= 6.5) {
+        const fs = Math.max(5.5, Math.min(8.5, r * 0.72));
+        const dx = item.element.length > 1 ? fs * 0.55 : fs * 0.32;
+        cmds.push(pdfText(ax - dx, ay - fs * 0.32, item.element, 'F2', fs, hexToPdfRgb(item.inkColor, '0 0 0')));
+      }
+    }
+  }
+
+  if (proj.dipole && proj.dipole.magnitude >= 0.05) {
+    const x1 = sx(proj.dipole.x1);
+    const y1 = sy(proj.dipole.y1);
+    const x2 = sx(proj.dipole.x2);
+    const y2 = sy(proj.dipole.y2);
+    cmds.push(`q 1 J 1.4 w 0.01 0.52 0.78 RG ${x1.toFixed(1)} ${y1.toFixed(1)} m ${x2.toFixed(1)} ${y2.toFixed(1)} l S Q`);
+    const ang = Math.atan2(y2 - y1, x2 - x1);
+    const ah = 4.6;
+    const lx = x2 - ah * Math.cos(ang - 0.5);
+    const ly = y2 - ah * Math.sin(ang - 0.5);
+    const rx = x2 - ah * Math.cos(ang + 0.5);
+    const ry = y2 - ah * Math.sin(ang + 0.5);
+    cmds.push(`q 0.01 0.52 0.78 rg ${x2.toFixed(1)} ${y2.toFixed(1)} m ${lx.toFixed(1)} ${ly.toFixed(1)} l ${rx.toFixed(1)} ${ry.toFixed(1)} l h f Q`);
+    cmds.push(pdfText(x2 + 4, y2 - 2.5, `mu=${proj.dipole.magnitude.toFixed(2)} D`, 'F3', 6.1, '0.01 0.42 0.68'));
+  }
+
+  cmds.push(pdfText(card.x + 12, card.y + 8, `${calc.atoms.length} atoms  |  ${proj.bondCount} bonds  |  Point Group ${calc.point_group}`, 'F3', 6.5, '0.42 0.47 0.55'));
+  return cmds.join('\n');
+}
+
 /**
  * Generates a valid binary PDF 1.4 byte array for a single calculation report,
- * including a vector scientific charts page (MO ladder, SCF curve, DOS, Mulliken charges).
+ * including a vector molecular structure card on Page 1 and a vector scientific charts page.
  */
-export function buildMoleculePdfBytes(calc: CalculationOutput): Uint8Array {
+export function buildMoleculePdfBytes(
+  calc: CalculationOutput,
+  options: { renderMode?: MoleculeRenderMode } = {}
+): Uint8Array {
   const reportLines = buildReportLines(calc);
   const pagesCmds: string[] = [];
   let cmds: string[] = [];
   let y = 748;
   const minY = 54;
+  let pageIndex = 0;
 
   const flushPage = () => {
     if (cmds.length > 0) {
       pagesCmds.push(cmds.join('\n'));
       cmds = [];
+      pageIndex += 1;
     }
     y = 748;
   };
 
-  for (const item of reportLines) {
+  for (let i = 0; i < reportLines.length; i++) {
+    const item = reportLines[i];
     const gap = (item.spaceBefore || 0) + item.size * 1.42;
     if (y - gap < minY) {
       flushPage();
@@ -726,7 +881,12 @@ export function buildMoleculePdfBytes(calc: CalculationOutput): Uint8Array {
     y -= item.size * 1.42;
     if (item.ruleAfter) {
       cmds.push(`0.75 w 0.65 0.72 0.80 RG 48 ${(y + 4).toFixed(1)} m 564 ${(y + 4).toFixed(1)} l S 0 0 0 RG`);
-      y -= 6;
+      if (pageIndex === 0 && i === 1) {
+        cmds.push(buildVectorStructureCardStream(calc, options.renderMode ?? 'ball-stick'));
+        y = 546;
+      } else {
+        y -= 6;
+      }
     }
   }
   flushPage();
@@ -834,8 +994,11 @@ export function downloadMoleculeCsv(calc: CalculationOutput): void {
   triggerBlobDownload(blob, filename);
 }
 
-export function downloadMoleculePdf(calc: CalculationOutput): void {
-  const bytes = buildMoleculePdfBytes(calc);
+export function downloadMoleculePdf(
+  calc: CalculationOutput,
+  options: { renderMode?: MoleculeRenderMode } = {}
+): void {
+  const bytes = buildMoleculePdfBytes(calc, options);
   const pdfCopy = new Uint8Array(bytes.byteLength);
   pdfCopy.set(bytes);
   const blob = new Blob([pdfCopy.buffer], { type: 'application/pdf' });
@@ -844,12 +1007,13 @@ export function downloadMoleculePdf(calc: CalculationOutput): void {
 }
 
 /**
- * Downloads the PySCF Matplotlib scientific figures PDF (with real 2D orbital contours)
- * when the Hugging Face PySCF backend is active and reachable, automatically falling
- * back to the client-side pure-vector PDF report if HF is unavailable or builtin-ts ran.
+ * Downloads the PySCF Matplotlib scientific figures PDF (with WebGL structure snapshot
+ * and real 2D orbital contours) when the Hugging Face PySCF backend is active and reachable,
+ * automatically falling back to the client-side pure-vector PDF report otherwise.
  */
 export async function downloadMoleculePdfSmart(
-  calc: CalculationOutput
+  calc: CalculationOutput,
+  options: { pngDataUrl?: string | null; renderMode?: MoleculeRenderMode } = {}
 ): Promise<'pyscf-matplotlib' | 'client-vector'> {
   if (calc.engine_mode === 'pyscf') {
     try {
@@ -871,6 +1035,13 @@ export async function downloadMoleculePdfSmart(
           .join('\n');
       } else {
         payload.molecule = calc.molecule;
+      }
+      if (
+        options.pngDataUrl &&
+        options.pngDataUrl.startsWith('data:image/png;base64,') &&
+        options.pngDataUrl.length <= 210_000
+      ) {
+        payload.structure_png_b64 = options.pngDataUrl;
       }
 
       const resp = await fetch('/api/figures/pdf', {
@@ -901,7 +1072,7 @@ export async function downloadMoleculePdfSmart(
     }
   }
 
-  downloadMoleculePdf(calc);
+  downloadMoleculePdf(calc, { renderMode: options.renderMode });
   return 'client-vector';
 }
 

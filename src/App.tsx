@@ -44,6 +44,7 @@ import { Magnetic } from './components/Magnetic';
 import { PipelineShowcase } from './components/PipelineShowcase';
 import { useMotionEngine } from './motion/SmoothScrollProvider';
 import { downloadMoleculeCsv, downloadMoleculePdfSmart } from './utils/reportExport';
+import type { MoleculeRenderMode } from './utils/molecule3d';
 import type {
   BenchmarkResponse,
   CalculationOutput,
@@ -145,6 +146,7 @@ export default function App() {
   const [calcLoading, setCalcLoading] = useState(false);
   const [pdfLoading, setPdfLoading] = useState(false);
   const [pdfNotice, setPdfNotice] = useState<string | null>(null);
+  const captureSnapshotRef = useRef<(() => { pngDataUrl: string | null; renderMode: MoleculeRenderMode }) | null>(null);
   const [calcError, setCalcError] = useState<string | null>(null);
 
   const [benchmark, setBenchmark] = useState<BenchmarkResponse | null>(null);
@@ -1239,7 +1241,11 @@ export default function App() {
                           if (!calculation || pdfLoading) return;
                           setPdfLoading(true);
                           setPdfNotice(null);
-                          void downloadMoleculePdfSmart(calculation)
+                          const snap = captureSnapshotRef.current?.() ?? {
+                            pngDataUrl: null,
+                            renderMode: 'ball-stick' as MoleculeRenderMode,
+                          };
+                          void downloadMoleculePdfSmart(calculation, snap)
                             .then((source) => {
                               const msg =
                                 source === 'pyscf-matplotlib'
@@ -1416,6 +1422,7 @@ export default function App() {
                     calculation={calculation}
                     visible={workspaceTab === 'workbench'}
                     fillHeight
+                    captureSnapshotRef={captureSnapshotRef}
                   />
                 </div>
 
