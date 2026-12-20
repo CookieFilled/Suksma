@@ -21,3 +21,6 @@ venv/
 .DS_Store
 Thumbs.db
 *.log
+
+# Local research notes (do not push)
+hackathon_winners_dataset.md
