@@ -630,10 +630,19 @@ body.is-resizing-row * {
   margin-bottom: 6px;
 }
 
+#agent-network[data-sidebar-tab="chat"] #agent-app.ns-composed-app {
+  display: flex !important;
+  flex-direction: column !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  overflow: hidden;
+}
+
 #agent-app.ns-composed-app [data-ns-slot="chat"] {
   flex: 1 1 auto;
-  min-height: 220px;
-  height: auto;
+  min-height: 0;
+  height: 0;
+  overflow: hidden;
   position: relative;
   display: flex;
   flex-direction: column;
@@ -649,6 +658,10 @@ body.is-resizing-row * {
 }
 
 /* Tabbed sidebar visibility without unmounting nsDeploy DOM nodes */
+#agent-network[data-sidebar-tab="agents"] #agent-app {
+  display: none !important;
+}
+
 #agent-network[data-sidebar-tab="chat"] #agent-app .ns-action-status,
 #agent-network[data-sidebar-tab="chat"] #agent-app .ns-devtoggle,
 #agent-network[data-sidebar-tab="chat"] #agent-app [data-ns-slot="agents"],
