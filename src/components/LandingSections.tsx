@@ -26,7 +26,60 @@ import { MaskedText } from './MaskedText';
 
 export const GITHUB_REPO_URL = 'https://github.com/CookieFilled/Suksma';
 
-const REVEAL_EASE = [0.16, 1, 0.3, 1] as const;
+const REVEAL_EASE = [0.22, 1, 0.36, 1] as const;
+
+const POP_VIEWPORT = {
+  once: true,
+  amount: 0.15,
+  margin: '0px 0px -70px 0px',
+} as const;
+
+const POP_CARD_VIEWPORT = {
+  once: true,
+  amount: 0.18,
+  margin: '0px 0px -40px 0px',
+} as const;
+
+/**
+ * GPU-composited slow rise + soft scale entrance for each landing story section.
+ */
+const PopSection: React.FC<{
+  id?: string;
+  className?: string;
+  delay?: number;
+  children: React.ReactNode;
+}> = ({ id, className = '', delay = 0, children }) => (
+  <motion.section
+    id={id}
+    initial={{ opacity: 0, y: 54, scale: 0.965 }}
+    whileInView={{ opacity: 1, y: 0, scale: 1 }}
+    viewport={POP_VIEWPORT}
+    transition={{ duration: 0.85, delay, ease: REVEAL_EASE }}
+    className={className}
+    style={{ willChange: 'transform, opacity' }}
+  >
+    {children}
+  </motion.section>
+);
+
+const PopCard: React.FC<{
+  delay?: number;
+  className?: string;
+  style?: React.CSSProperties;
+  children: React.ReactNode;
+}> = ({ delay = 0, className = '', style, children }) => (
+  <motion.div
+    initial={{ opacity: 0, y: 42, scale: 0.94 }}
+    whileInView={{ opacity: 1, y: 0, scale: 1 }}
+    whileHover={{ y: -4, scale: 1.012, transition: { duration: 0.25, ease: REVEAL_EASE } }}
+    viewport={POP_CARD_VIEWPORT}
+    transition={{ duration: 0.72, delay, ease: REVEAL_EASE }}
+    className={className}
+    style={{ willChange: 'transform, opacity', ...style }}
+  >
+    {children}
+  </motion.div>
+);
 
 interface LandingNavbarProps {
   darkMode: boolean;
@@ -304,14 +357,7 @@ export const LandingStoryBelow: React.FC<LandingStoryBelowProps> = ({
   return (
     <div className="max-w-[1320px] w-full mx-auto px-4 sm:px-6 pb-20 space-y-24">
       {/* Beat 1: Multi-Agent Story */}
-      <motion.section
-        id="agents-story"
-        initial={{ opacity: 0, y: 24 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true, amount: 0.16 }}
-        transition={{ duration: 0.55, ease: REVEAL_EASE }}
-        className="space-y-8 scroll-mt-20"
-      >
+      <PopSection id="agents-story" className="space-y-8 scroll-mt-20">
         <div className="max-w-2xl space-y-2">
           <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-[#4285F4]">
             <Bot className="w-3.5 h-3.5" aria-hidden="true" />
@@ -327,12 +373,9 @@ export const LandingStoryBelow: React.FC<LandingStoryBelowProps> = ({
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           {AGENT_CARDS.map((card, idx) => (
-            <motion.article
+            <PopCard
               key={card.name}
-              initial={{ opacity: 0, y: 18 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.2 }}
-              transition={{ duration: 0.45, delay: idx * 0.06, ease: REVEAL_EASE }}
+              delay={idx * 0.1}
               className="rounded-xl border border-black/[0.09] dark:border-white/[0.11] bg-white/60 dark:bg-white/[0.035] backdrop-blur-lg p-4 flex flex-col gap-2.5"
               style={{ borderTopWidth: '3px', borderTopColor: card.color }}
             >
@@ -352,18 +395,14 @@ export const LandingStoryBelow: React.FC<LandingStoryBelowProps> = ({
               <p className="text-xs text-[#475569] dark:text-[#cbd5e1] leading-relaxed">
                 {card.detail}
               </p>
-            </motion.article>
+            </PopCard>
           ))}
         </div>
-      </motion.section>
+      </PopSection>
 
       {/* Beat 2: Grounded Physics */}
-      <motion.section
+      <PopSection
         id="physics-story"
-        initial={{ opacity: 0, y: 24 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true, amount: 0.16 }}
-        transition={{ duration: 0.55, ease: REVEAL_EASE }}
         className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch scroll-mt-20"
       >
         <div className="lg:col-span-5 flex flex-col justify-center space-y-4">
@@ -423,11 +462,12 @@ export const LandingStoryBelow: React.FC<LandingStoryBelowProps> = ({
               title: 'Fail-Closed Scientific Boundaries',
               body: 'Built-in TypeScript solver covers HF/B3LYP offline, while unsupported theories (MP2, CCSD(T), geometry optimization, >25 atoms) refuse clearly instead of guessing.',
             },
-          ].map((item) => {
+          ].map((item, idx) => {
             const Icon = item.icon;
             return (
-              <div
+              <PopCard
                 key={item.title}
+                delay={0.08 + idx * 0.1}
                 className="rounded-xl border border-black/[0.08] dark:border-white/[0.1] bg-white/60 dark:bg-white/[0.035] backdrop-blur-lg p-4 space-y-2"
               >
                 <div
@@ -442,19 +482,15 @@ export const LandingStoryBelow: React.FC<LandingStoryBelowProps> = ({
                 <p className="text-xs text-[#475569] dark:text-[#cbd5e1] leading-relaxed">
                   {item.body}
                 </p>
-              </div>
+              </PopCard>
             );
           })}
         </div>
-      </motion.section>
+      </PopSection>
 
       {/* Beat 3: Two-Tier Publication PDF Reports */}
-      <motion.section
+      <PopSection
         id="reports-story"
-        initial={{ opacity: 0, y: 24 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true, amount: 0.16 }}
-        transition={{ duration: 0.55, ease: REVEAL_EASE }}
         className="rounded-2xl border border-black/[0.09] dark:border-white/[0.12] bg-white/55 dark:bg-white/[0.03] backdrop-blur-xl p-6 sm:p-8 space-y-6 scroll-mt-20"
       >
         <div className="flex flex-wrap items-end justify-between gap-4">
@@ -477,7 +513,10 @@ export const LandingStoryBelow: React.FC<LandingStoryBelowProps> = ({
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/[0.05] p-5 space-y-3">
+          <PopCard
+            delay={0.12}
+            className="rounded-xl border border-emerald-500/25 bg-emerald-500/[0.05] p-5 space-y-3"
+          >
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-display font-semibold text-[#0f172a] dark:text-white">
                 Primary · PySCF Matplotlib PdfPages
@@ -491,9 +530,12 @@ export const LandingStoryBelow: React.FC<LandingStoryBelowProps> = ({
               <li>• Page 2: 2×2 scientific grid — Frontier MO ladder, dual-axis SCF curve, DOS, and Mulliken charges.</li>
               <li>• Page 3: Real 2D HOMO &amp; LUMO contour slices evaluated directly from PySCF atomic orbitals.</li>
             </ul>
-          </div>
+          </PopCard>
 
-          <div className="rounded-xl border border-sky-500/25 bg-sky-500/[0.05] p-5 space-y-3">
+          <PopCard
+            delay={0.24}
+            className="rounded-xl border border-sky-500/25 bg-sky-500/[0.05] p-5 space-y-3"
+          >
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-display font-semibold text-[#0f172a] dark:text-white">
                 Automatic Backup · Client Vector PDF
@@ -507,19 +549,12 @@ export const LandingStoryBelow: React.FC<LandingStoryBelowProps> = ({
               <li>• Page 1 embeds a clean projected vector molecule diagram alongside full KPIs and Molden audit metrics.</li>
               <li>• Page 2 renders vector MO, SCF, DOS, and Mulliken charge plots with zero server dependency.</li>
             </ul>
-          </div>
+          </PopCard>
         </div>
-      </motion.section>
+      </PopSection>
 
       {/* Beat 4: Open Agentic Web Protocol & Source Code */}
-      <motion.section
-        id="protocol-story"
-        initial={{ opacity: 0, y: 24 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true, amount: 0.16 }}
-        transition={{ duration: 0.55, ease: REVEAL_EASE }}
-        className="space-y-6 scroll-mt-20"
-      >
+      <PopSection id="protocol-story" className="space-y-6 scroll-mt-20">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="max-w-2xl space-y-2">
             <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-violet-600 dark:text-violet-400">
@@ -553,34 +588,31 @@ export const LandingStoryBelow: React.FC<LandingStoryBelowProps> = ({
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          {DISCOVERY_LINKS.map((item) => (
-            <a
-              key={item.label}
-              href={item.href}
-              target="_blank"
-              rel="noreferrer"
-              className="qb-interactive group rounded-xl border border-black/[0.08] dark:border-white/[0.1] bg-white/55 dark:bg-white/[0.03] p-4 flex flex-col justify-between gap-2 hover:border-[#4285F4]/60"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-mono font-semibold text-[#005fb8] dark:text-[#7dd3fc] truncate">
-                  {item.label}
-                </span>
-                <ArrowUpRight className="w-3.5 h-3.5 shrink-0 opacity-60 group-hover:opacity-100" aria-hidden="true" />
-              </div>
-              <p className="text-[11px] text-[#5c6370] dark:text-[#94a3b8] leading-snug">
-                {item.note}
-              </p>
-            </a>
+          {DISCOVERY_LINKS.map((item, idx) => (
+            <PopCard key={item.label} delay={idx * 0.09}>
+              <a
+                href={item.href}
+                target="_blank"
+                rel="noreferrer"
+                className="qb-interactive group h-full rounded-xl border border-black/[0.08] dark:border-white/[0.1] bg-white/55 dark:bg-white/[0.03] p-4 flex flex-col justify-between gap-2 hover:border-[#4285F4]/60"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-mono font-semibold text-[#005fb8] dark:text-[#7dd3fc] truncate">
+                    {item.label}
+                  </span>
+                  <ArrowUpRight className="w-3.5 h-3.5 shrink-0 opacity-60 group-hover:opacity-100" aria-hidden="true" />
+                </div>
+                <p className="text-[11px] text-[#5c6370] dark:text-[#94a3b8] leading-snug">
+                  {item.note}
+                </p>
+              </a>
+            </PopCard>
           ))}
         </div>
-      </motion.section>
+      </PopSection>
 
       {/* Closing CTA Banner */}
-      <motion.section
-        initial={{ opacity: 0, y: 20 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true, amount: 0.2 }}
-        transition={{ duration: 0.5, ease: REVEAL_EASE }}
+      <PopSection
         className="rounded-2xl border border-[#4285F4]/25 bg-gradient-to-br from-[#4285F4]/[0.09] via-white/40 to-[#34A853]/[0.09] dark:from-[#4285F4]/[0.14] dark:via-white/[0.03] dark:to-[#34A853]/[0.12] backdrop-blur-xl p-8 text-center space-y-4"
       >
         <h2 className="text-2xl sm:text-3xl font-display font-bold tracking-[-0.02em] text-[#0f172a] dark:text-[#f8fafc]">
@@ -611,7 +643,7 @@ export const LandingStoryBelow: React.FC<LandingStoryBelowProps> = ({
             <ArrowUpRight className="w-3.5 h-3.5 opacity-70" aria-hidden="true" />
           </a>
         </div>
-      </motion.section>
+      </PopSection>
 
       {/* Clean Footer */}
       <footer className="border-t border-black/[0.08] dark:border-white/[0.1] pt-6 flex flex-wrap items-center justify-between gap-4 text-xs font-mono text-[#5c6370] dark:text-[#94a3b8]">

@@ -810,9 +810,12 @@ export default function App() {
           )}
 
         {/* Main Frosted Glass Body (NEVER remounts AgentRuntimePanel or MoleculeViewer across routes!) */}
-        <div
+        <motion.div
           key="shared-workspace-row"
           ref={workspaceRowRef}
+          initial={isLanding ? { opacity: 0, y: 36, scale: 0.975 } : false}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ duration: 0.8, delay: isLanding ? 0.2 : 0, ease: [0.22, 1, 0.36, 1] }}
           className={
             isLanding
               ? 'rounded-2xl border border-black/[0.11] dark:border-white/[0.14] shadow-[0_24px_70px_-22px_rgba(15,23,42,0.35)] overflow-hidden flex flex-col lg:flex-row lg:h-[640px] bg-white/35 dark:bg-[#0d111d]/45 backdrop-blur-xl'
@@ -2096,7 +2099,7 @@ export default function App() {
               }}
             />
           </aside>
-        </div>
+        </motion.div>
 
           {isLanding && (
             <div className="mt-4 rounded-xl border border-black/[0.08] dark:border-white/[0.1] bg-white/50 dark:bg-white/[0.03] backdrop-blur-lg px-4 py-3 flex flex-wrap items-center justify-between gap-3">
