@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { motion, useScroll, useSpring } from 'motion/react';
 import {
   ArrowDown,
@@ -191,6 +191,8 @@ interface LandingHeroProps {
 }
 
 export const LandingHero: React.FC<LandingHeroProps> = ({ onTryLive, onOpenWorkbench }) => {
+  const [titleHovered, setTitleHovered] = useState(false);
+
   return (
     <section
       id="hero"
@@ -212,12 +214,45 @@ export const LandingHero: React.FC<LandingHeroProps> = ({ onTryLive, onOpenWorkb
         </motion.div>
 
         <div className="space-y-2.5">
-          <h1 className="text-4xl sm:text-6xl font-display font-bold tracking-[-0.03em] leading-[1.08] text-[#0f172a] dark:text-[#f8fafc]">
-            <span lang="hi" className="font-devanagari brand-suksma-gradient bg-clip-text text-transparent">
-              सूक्ष्म
-            </span>{' '}
-            <span className="text-[#94a3b8] dark:text-[#64748b] font-light">·</span>{' '}
-            <span className="brand-suksma-gradient bg-clip-text text-transparent">Sūkṣma</span>
+          <h1 className="text-4xl sm:text-6xl font-display font-bold tracking-[-0.03em] leading-[1.12] text-[#0f172a] dark:text-[#f8fafc]">
+            <span
+              tabIndex={0}
+              data-testid="hero-title-morph"
+              data-title-state={titleHovered ? 'hindi' : 'english'}
+              aria-label="Sūkṣma (सूक्ष्म)"
+              onMouseEnter={() => setTitleHovered(true)}
+              onMouseLeave={() => setTitleHovered(false)}
+              onFocus={() => setTitleHovered(true)}
+              onBlur={() => setTitleHovered(false)}
+              className="relative inline-grid place-items-center py-1 px-2 cursor-default select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4285F4]/60 rounded-xl"
+            >
+              <motion.span
+                lang="en"
+                initial={false}
+                animate={{
+                  opacity: titleHovered ? 0 : 1,
+                  y: titleHovered ? -10 : 0,
+                  scale: titleHovered ? 0.96 : 1,
+                }}
+                transition={{ duration: 0.28, ease: REVEAL_EASE }}
+                className="col-start-1 row-start-1 brand-suksma-gradient bg-clip-text text-transparent leading-[1.2]"
+              >
+                Sūkṣma
+              </motion.span>
+              <motion.span
+                lang="hi"
+                initial={false}
+                animate={{
+                  opacity: titleHovered ? 1 : 0,
+                  y: titleHovered ? 0 : 10,
+                  scale: titleHovered ? 1 : 0.96,
+                }}
+                transition={{ duration: 0.28, ease: REVEAL_EASE }}
+                className="col-start-1 row-start-1 font-devanagari brand-suksma-gradient bg-clip-text text-transparent leading-[1.28]"
+              >
+                सूक्ष्म
+              </motion.span>
+            </span>
           </h1>
           <MaskedText
             as="p"
