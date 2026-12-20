@@ -1229,48 +1229,99 @@ export default function App() {
                       CSV
                     </button>
                   </Magnetic>
-                  <Magnetic strength={0.14} maxOffset={3} disabled={!calculation || calcLoading || pdfLoading}>
-                    <button
-                      type="button"
-                      disabled={!calculation || calcLoading || pdfLoading}
-                      title={
-                        pdfNotice ||
-                        (calculation?.engine_mode === 'pyscf'
-                          ? 'Downloads PySCF Matplotlib figures PDF (auto-falls back to client vector PDF)'
-                          : 'Downloads client-side vector PDF report with embedded charts')
-                      }
-                      onClick={() => {
-                        if (!calculation || pdfLoading) return;
-                        setPdfLoading(true);
-                        setPdfNotice(null);
-                        void downloadMoleculePdfSmart(calculation)
-                          .then((source) => {
-                            const msg =
-                              source === 'pyscf-matplotlib'
-                                ? 'PySCF Matplotlib Figures PDF downloaded'
-                                : 'Vector backup PDF downloaded';
-                            setPdfNotice(msg);
-                            window.setTimeout(() => {
-                              setPdfNotice((cur) => (cur === msg ? null : cur));
-                            }, 4500);
-                          })
-                          .finally(() => setPdfLoading(false));
-                      }}
-                      className="qb-interactive ide-btn-secondary inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-mono disabled:opacity-40 cursor-pointer"
+                  <div className="relative group">
+                    <Magnetic strength={0.14} maxOffset={3} disabled={!calculation || calcLoading || pdfLoading}>
+                      <button
+                        type="button"
+                        disabled={!calculation || calcLoading || pdfLoading}
+                        aria-describedby="report-pdf-preview"
+                        onClick={() => {
+                          if (!calculation || pdfLoading) return;
+                          setPdfLoading(true);
+                          setPdfNotice(null);
+                          void downloadMoleculePdfSmart(calculation)
+                            .then((source) => {
+                              const msg =
+                                source === 'pyscf-matplotlib'
+                                  ? 'PySCF Matplotlib PDF downloaded — includes 2D HOMO/LUMO contours'
+                                  : 'Vector backup PDF downloaded — includes scientific charts';
+                              setPdfNotice(msg);
+                              window.setTimeout(() => {
+                                setPdfNotice((cur) => (cur === msg ? null : cur));
+                              }, 5000);
+                            })
+                            .finally(() => setPdfLoading(false));
+                        }}
+                        className="qb-interactive ide-btn-secondary inline-flex items-center gap-1.5 px-2.5 py-0.5 text-[11px] font-mono disabled:opacity-40 cursor-pointer whitespace-nowrap"
+                      >
+                        <FileText className="w-3 h-3 text-[#4285F4]" aria-hidden="true" />
+                        <span>{pdfLoading ? 'Building...' : 'Report PDF'}</span>
+                        {calculation?.engine_mode === 'pyscf' && !pdfLoading && (
+                          <span
+                            aria-hidden="true"
+                            className="w-1.5 h-1.5 rounded-full bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.7)]"
+                          />
+                        )}
+                      </button>
+                    </Magnetic>
+
+                    {/* Frosted Hover/Focus Preview Card */}
+                    <div
+                      id="report-pdf-preview"
+                      role="tooltip"
+                      className="pointer-events-none opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 group-focus-within:opacity-100 group-focus-within:translate-y-0 transition-all duration-150 absolute right-0 top-full mt-2 w-72 z-50 rounded-lg border border-black/10 dark:border-white/15 bg-white/95 dark:bg-[#1e222b]/95 backdrop-blur-md shadow-xl p-3 text-left"
                     >
-                      <FileText className="w-3 h-3 text-[#4285F4]" aria-hidden="true" />
-                      {pdfLoading ? 'PDF...' : 'PDF'}
-                    </button>
-                  </Magnetic>
-                  {pdfNotice && (
-                    <span
-                      role="status"
-                      aria-live="polite"
-                      className="hidden xl:inline text-[10px] font-mono text-emerald-700 dark:text-[#4ec9b0] whitespace-nowrap"
-                    >
-                      {pdfNotice}
-                    </span>
-                  )}
+                      <div className="flex items-center justify-between gap-2 pb-2 mb-2 border-b border-black/[0.07] dark:border-white/[0.09]">
+                        <span className="text-[11px] font-display font-semibold text-[#0f172a] dark:text-[#f8fafc]">
+                          {calculation?.engine_mode === 'pyscf'
+                            ? 'PySCF Scientific Report'
+                            : 'Client Vector Backup Report'}
+                        </span>
+                        <span
+                          className={`text-[9.5px] font-mono px-1.5 py-0.5 rounded-full ${
+                            calculation?.engine_mode === 'pyscf'
+                              ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                              : 'bg-sky-500/15 text-sky-700 dark:text-sky-300'
+                          }`}
+                        >
+                          {calculation?.engine_mode === 'pyscf' ? 'Matplotlib' : 'Vector PDF'}
+                        </span>
+                      </div>
+                      <ul className="space-y-1.5 text-[10.5px] text-[#334155] dark:text-[#cbd5e1] leading-snug">
+                        <li className="flex items-start gap-1.5">
+                          <span className="w-1.5 h-1.5 rounded-full bg-[#4285F4] mt-1 shrink-0" aria-hidden="true" />
+                          <span>
+                            Summary KPIs,{' '}
+                            <code className="font-mono text-[10px]">
+                              {calculation?.engine_mode === 'pyscf' ? 'qc-iodata' : 'Molden'}
+                            </code>{' '}
+                            audit &amp; Mulliken charge table
+                          </span>
+                        </li>
+                        <li className="flex items-start gap-1.5">
+                          <span className="w-1.5 h-1.5 rounded-full bg-[#FBBC05] mt-1 shrink-0" aria-hidden="true" />
+                          <span>
+                            {calculation?.engine_mode === 'pyscf'
+                              ? 'Frontier MO ladder, dual-axis SCF curve, DOS & charge bars'
+                              : 'Frontier MO ladder, SCF curve, DOS & Mulliken charge bars'}
+                          </span>
+                        </li>
+                        {calculation?.engine_mode === 'pyscf' && (
+                          <li className="flex items-start gap-1.5">
+                            <span className="w-1.5 h-1.5 rounded-full bg-[#34A853] mt-1 shrink-0" aria-hidden="true" />
+                            <span className="font-medium text-[#0f172a] dark:text-[#f1f5f9]">
+                              Real 2D HOMO &amp; LUMO orbital contour slices
+                            </span>
+                          </li>
+                        )}
+                      </ul>
+                      <p className="mt-2 pt-2 border-t border-black/[0.06] dark:border-white/[0.08] text-[9.5px] font-mono text-[#64748b] dark:text-[#94a3b8]">
+                        {calculation?.engine_mode === 'pyscf'
+                          ? 'Auto-falls back to client vector PDF if PySCF is offline.'
+                          : 'Works fully offline without the Hugging Face backend.'}
+                      </p>
+                    </div>
+                  </div>
                 </div>
               )}
             </div>
@@ -1612,6 +1663,13 @@ export default function App() {
                               </ul>
                             )}
 
+                            <p className="text-[11px] font-mono text-[#5c6370] dark:text-[#98a2b3] border-t border-black/[0.06] dark:border-white/[0.07] pt-2">
+                              Tip: Click <strong className="text-[#0f172a] dark:text-[#e2e8f0]">Report PDF</strong> in the workbench toolbar to export{' '}
+                              {calculation.engine_mode === 'pyscf'
+                                ? 'Matplotlib figures and real 2D HOMO/LUMO orbital contour slices (auto-falls back to vector backup if offline).'
+                                : 'the vector PDF report with embedded MO, SCF, DOS, and Mulliken charge plots.'}
+                            </p>
+
                             {showMolden && (
                               <pre
                                 data-lenis-prevent
@@ -1793,6 +1851,31 @@ export default function App() {
             </a>
           </div>
         </footer>
+
+        <AnimatePresence>
+          {pdfNotice && (
+            <motion.div
+              role="status"
+              aria-live="polite"
+              initial={{ opacity: 0, y: 12, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 8, scale: 0.98 }}
+              transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+              className="fixed bottom-9 right-4 z-50 max-w-sm flex items-center gap-2.5 rounded-lg border border-emerald-500/30 bg-white/95 dark:bg-[#1e222b]/95 backdrop-blur-md shadow-lg px-3.5 py-2.5 text-xs font-mono text-[#0f172a] dark:text-[#f1f5f9]"
+            >
+              <FileText className="w-4 h-4 text-emerald-500 shrink-0" aria-hidden="true" />
+              <span className="leading-snug">{pdfNotice}</span>
+              <button
+                type="button"
+                aria-label="Dismiss notification"
+                onClick={() => setPdfNotice(null)}
+                className="ml-1 text-[#64748b] hover:text-[#0f172a] dark:hover:text-[#ffffff] cursor-pointer text-sm leading-none"
+              >
+                ×
+              </button>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         <PeriodicTableModal
           open={periodicOpen}

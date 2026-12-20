@@ -241,7 +241,7 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
                 : 'gemini-3.5-flash-lite';
             if (health.gemini_proxy_ready) {
               if (firstMsg) {
-                firstMsg.textContent = `Site-funded Google Gemini router active (${solverLabel} ready). Ask me to solve any of the 118 elements, PubChem 3D molecules (like glycine or aspirin), custom XYZ, or benchmarks.`;
+                firstMsg.textContent = `Site-funded Google Gemini router active (${solverLabel} ready). Ask me to solve any of the 118 elements, PubChem 3D molecules (like glycine or aspirin), custom XYZ, or benchmarks — click Report PDF for Matplotlib plots & 2D orbital contours.`;
               }
               setStatusText(`nsDeploy ready · ${solverLabel} · ${modelLabel} (BYOK optional)`);
             } else {
