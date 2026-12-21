@@ -123,6 +123,10 @@
   ],
   "rewrites": [
     {
+      "source": "/.well-known/suksma-oracle-key.json",
+      "destination": "/api"
+    },
+    {
       "source": "/mcp",
       "destination": "/api/mcp"
     },

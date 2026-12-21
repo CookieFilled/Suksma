@@ -33,6 +33,13 @@ export interface McpToolDependencies {
     molecules: string[];
     methods: Array<{ type: string; basis: string }>;
   }) => Promise<{ ok: boolean; status?: number; data?: unknown; error?: Record<string, unknown> }>;
+  verifyReceipt: (receipt: unknown) => {
+    valid: boolean;
+    signed: boolean;
+    reason: string;
+    key_id?: string;
+    receipt_id?: string;
+  };
 }
 
 export interface McpDispatchResult {
@@ -169,6 +176,22 @@ export const MCP_TOOLS: McpToolDefinition[] = [
             },
           },
           description: '1 to 2 method/basis pairs (capped at 6 total calculations).',
+        },
+      },
+    },
+  },
+  {
+    name: 'verify_receipt',
+    description:
+      'Read-only cryptographic verification of a Sūkṣma calculation receipt (.suksma-receipt.json) using the active Ed25519 oracle public key published at /.well-known/suksma-oracle-key.json.',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['receipt'],
+      properties: {
+        receipt: {
+          type: 'object',
+          description: 'The calculation receipt object returned by verify_molecule_properties or downloaded from the workbench.',
         },
       },
     },
@@ -441,6 +464,13 @@ export async function handleMcpJsonRpc(
             true
           );
         }
+      }
+
+      if (name === 'verify_receipt') {
+        if (!isPlainObject(args.receipt)) {
+          return jsonRpcError(id, -32602, 'Invalid params: "receipt" must be a JSON object.');
+        }
+        return toolTextResult(id, deps.verifyReceipt(args.receipt), false);
       }
 
       return jsonRpcError(id, -32602, `Unknown tool: "${name}".`);

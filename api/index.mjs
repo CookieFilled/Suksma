@@ -3467,6 +3467,21 @@ var MCP_TOOLS = [
         }
       }
     }
+  },
+  {
+    name: "verify_receipt",
+    description: "Read-only cryptographic verification of a S\u016Bk\u1E63ma calculation receipt (.suksma-receipt.json) using the active Ed25519 oracle public key published at /.well-known/suksma-oracle-key.json.",
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["receipt"],
+      properties: {
+        receipt: {
+          type: "object",
+          description: "The calculation receipt object returned by verify_molecule_properties or downloaded from the workbench."
+        }
+      }
+    }
   }
 ];
 function jsonRpcError(id, code, message) {
@@ -3686,10 +3701,247 @@ async function handleMcpJsonRpc(rawBody, deps) {
           );
         }
       }
+      if (name === "verify_receipt") {
+        if (!isPlainObject(args.receipt)) {
+          return jsonRpcError(id, -32602, 'Invalid params: "receipt" must be a JSON object.');
+        }
+        return toolTextResult(id, deps.verifyReceipt(args.receipt), false);
+      }
       return jsonRpcError(id, -32602, `Unknown tool: "${name}".`);
     }
     default:
       return jsonRpcError(id, -32601, `Method not found: "${msg.method}".`);
+  }
+}
+
+// src/server/oracleSigner.ts
+import {
+  createHash,
+  createPrivateKey,
+  createPublicKey,
+  sign as cryptoSign,
+  verify as cryptoVerify
+} from "node:crypto";
+
+// src/utils/oracleReceipt.ts
+var ORACLE_KEY_ID = "suksma-ed25519-v1";
+var ORACLE_KEY_URL = "/.well-known/suksma-oracle-key.json";
+var PAYLOAD_KEYS = [
+  "basis",
+  "charge",
+  "dipole_debye",
+  "energy_hartree",
+  "engine",
+  "engine_mode",
+  "formula",
+  "gap_ev",
+  "input_sha256",
+  "iodata_auditor",
+  "key_id",
+  "method",
+  "molden_sha256",
+  "molecule",
+  "receipt_id",
+  "spin",
+  "timestamp",
+  "validation_status",
+  "version",
+  "xyz_sha256"
+];
+function canonicalizeReceiptPayload(payload) {
+  const ordered = {};
+  for (const key of PAYLOAD_KEYS) {
+    ordered[key] = payload[key] ?? null;
+  }
+  return JSON.stringify(ordered);
+}
+
+// src/server/oracleSigner.ts
+function sha256Hex(input) {
+  return createHash("sha256").update(input, "utf8").digest("hex");
+}
+function decodeConfiguredPem(raw) {
+  if (!raw || !raw.trim()) return null;
+  const trimmed = raw.trim().replace(/^["']|["']$/g, "");
+  if (trimmed.includes("BEGIN PRIVATE KEY")) {
+    return trimmed.replace(/\\n/g, "\n");
+  }
+  try {
+    const decoded = Buffer.from(trimmed, "base64").toString("utf8");
+    if (decoded.includes("BEGIN PRIVATE KEY")) {
+      return decoded;
+    }
+  } catch {
+  }
+  return null;
+}
+var cachedRawEnv;
+var cachedKeys = null;
+function loadOracleKeys(env = process.env) {
+  const raw = env.SUKSMA_ORACLE_PRIVATE_KEY;
+  if (raw === cachedRawEnv) return cachedKeys;
+  cachedRawEnv = raw;
+  cachedKeys = null;
+  const pem = decodeConfiguredPem(raw);
+  if (!pem) return null;
+  try {
+    const privateKey = createPrivateKey({ key: pem, format: "pem" });
+    if (privateKey.asymmetricKeyType !== "ed25519") {
+      return null;
+    }
+    const publicKey = createPublicKey(privateKey);
+    const publicKeyPem = publicKey.export({ format: "pem", type: "spki" }).toString();
+    const publicKeyJwk = publicKey.export({ format: "jwk" });
+    const spkiDer = publicKey.export({ format: "der", type: "spki" });
+    const fingerprintSha256 = createHash("sha256").update(spkiDer).digest("hex");
+    cachedKeys = {
+      keyId: (env.SUKSMA_ORACLE_KEY_ID || ORACLE_KEY_ID).trim() || ORACLE_KEY_ID,
+      privateKey,
+      publicKey,
+      publicKeyJwk,
+      publicKeyPem,
+      fingerprintSha256
+    };
+    return cachedKeys;
+  } catch {
+    return null;
+  }
+}
+function getOraclePublicKeyDocument(env = process.env) {
+  const keys = loadOracleKeys(env);
+  if (!keys) {
+    return {
+      key_id: ORACLE_KEY_ID,
+      algorithm: "Ed25519",
+      configured: false,
+      public_key_jwk: null,
+      public_key_pem: null,
+      fingerprint_sha256: null,
+      note: "No Ed25519 signing key configured (SUKSMA_ORACLE_PRIVATE_KEY unset). Receipts include canonical SHA-256 digests without signature."
+    };
+  }
+  return {
+    key_id: keys.keyId,
+    algorithm: "Ed25519",
+    configured: true,
+    public_key_jwk: keys.publicKeyJwk,
+    public_key_pem: keys.publicKeyPem,
+    fingerprint_sha256: keys.fingerprintSha256,
+    note: "Verify receipts client-side using Web Crypto Ed25519 over canonical alphabetically-sorted payload fields."
+  };
+}
+function buildCanonicalXyzString(atoms) {
+  return atoms.map(
+    (a) => `${a.element.trim()} ${a.coordsAng[0].toFixed(6)} ${a.coordsAng[1].toFixed(6)} ${a.coordsAng[2].toFixed(6)}`
+  ).join("\n");
+}
+function computeCalcCacheKey(params) {
+  const xyz = buildCanonicalXyzString(params.atoms);
+  return sha256Hex(
+    `${params.engineTag}|${params.method.toUpperCase()}|${params.basis.toLowerCase()}|q=${params.charge}|s=${params.spin}|${xyz}`
+  );
+}
+function signCalculationReceipt(calc, env = process.env) {
+  const atoms = Array.isArray(calc.atoms) ? calc.atoms : [];
+  const xyzStr = buildCanonicalXyzString(atoms);
+  const moldenStr = typeof calc.molden_preview === "string" ? calc.molden_preview : "";
+  const method = String(calc.method ?? "");
+  const basis = String(calc.basis ?? "");
+  const charge = Number(calc.charge ?? 0);
+  const spin = Number(calc.spin ?? 0);
+  const energyHartree = Number(calc.energy_hartree ?? 0);
+  const inputSha = sha256Hex(`${method}|${basis}|q=${charge}|s=${spin}|${xyzStr}`);
+  const xyzSha = sha256Hex(xyzStr);
+  const moldenSha = sha256Hex(moldenStr);
+  const receiptId = `skm_${sha256Hex(`${inputSha}|${moldenSha}|${energyHartree.toFixed(10)}`).slice(0, 16)}`;
+  const keys = loadOracleKeys(env);
+  const valStatusRaw = calc.validation?.status;
+  const validationStatus = valStatusRaw === "fail" ? "fail" : valStatusRaw === "warn" ? "warn" : "pass";
+  const payload = {
+    version: 1,
+    receipt_id: receiptId,
+    timestamp: (/* @__PURE__ */ new Date()).toISOString(),
+    key_id: keys?.keyId ?? ORACLE_KEY_ID,
+    input_sha256: inputSha,
+    xyz_sha256: xyzSha,
+    molden_sha256: moldenSha,
+    molecule: String(calc.molecule ?? ""),
+    formula: String(calc.formula ?? ""),
+    engine: String(calc.engine ?? (calc.engine_mode === "pyscf" ? "PySCF" : "Built-in TS Solver")),
+    engine_mode: calc.engine_mode === "pyscf" ? "pyscf" : "builtin-ts",
+    iodata_auditor: typeof calc.iodata_auditor === "string" ? calc.iodata_auditor : null,
+    method,
+    basis,
+    charge,
+    spin,
+    energy_hartree: energyHartree,
+    gap_ev: Number(calc.gap_ev ?? 0),
+    dipole_debye: Number(calc.dipole_debye ?? 0),
+    validation_status: validationStatus
+  };
+  if (!keys) {
+    return {
+      ...payload,
+      signature_alg: "Ed25519",
+      signed: false,
+      public_key_url: ORACLE_KEY_URL,
+      signature_b64: null,
+      unsigned_reason: "Server signing key (SUKSMA_ORACLE_PRIVATE_KEY) not configured on this deployment."
+    };
+  }
+  const canonical = canonicalizeReceiptPayload(payload);
+  const sig = cryptoSign(null, Buffer.from(canonical, "utf8"), keys.privateKey);
+  return {
+    ...payload,
+    signature_alg: "Ed25519",
+    signed: true,
+    public_key_url: ORACLE_KEY_URL,
+    signature_b64: sig.toString("base64")
+  };
+}
+function verifyReceiptServerSide(receipt, env = process.env) {
+  if (!receipt || typeof receipt !== "object" || Array.isArray(receipt)) {
+    return { valid: false, signed: false, reason: "Invalid receipt payload: expected JSON object." };
+  }
+  const r = receipt;
+  if (!r.signed || typeof r.signature_b64 !== "string" || !r.signature_b64.trim()) {
+    return {
+      valid: false,
+      signed: false,
+      receipt_id: typeof r.receipt_id === "string" ? r.receipt_id : void 0,
+      key_id: typeof r.key_id === "string" ? r.key_id : void 0,
+      reason: r.unsigned_reason || "Receipt is unsigned (SHA-256 digests only)."
+    };
+  }
+  const keys = loadOracleKeys(env);
+  if (!keys) {
+    return {
+      valid: false,
+      signed: true,
+      receipt_id: r.receipt_id,
+      key_id: r.key_id,
+      reason: "Server has no Ed25519 key configured to verify this receipt."
+    };
+  }
+  try {
+    const canonical = canonicalizeReceiptPayload(r);
+    const sigBuf = Buffer.from(r.signature_b64.trim(), "base64");
+    const ok = cryptoVerify(null, Buffer.from(canonical, "utf8"), keys.publicKey, sigBuf);
+    return {
+      valid: ok,
+      signed: true,
+      receipt_id: r.receipt_id,
+      key_id: r.key_id,
+      reason: ok ? "Ed25519 signature verified against active oracle public key." : "Signature mismatch \u2014 receipt payload was altered or signed with a different key."
+    };
+  } catch (err) {
+    return {
+      valid: false,
+      signed: true,
+      receipt_id: r.receipt_id,
+      key_id: r.key_id,
+      reason: `Verification error: ${err instanceof Error ? err.message : String(err)}`
+    };
   }
 }
 
@@ -4444,6 +4696,7 @@ function createApiApp() {
     "/.well-known/nsdeploy.json",
     "/.well-known/nsdeploy-agent.json",
     "/.well-known/agent-card.json",
+    "/.well-known/suksma-oracle-key.json",
     "/site-actions.js",
     "/bridge/agent-manifest.json",
     "/bridge/action-bridge.html",
@@ -4533,6 +4786,14 @@ function createApiApp() {
     next(err);
   });
   const manifestRaw = loadAgentManifestTemplate();
+  const MAX_CALC_CACHE = 256;
+  const CALC_CACHE_TTL_MS = 6 * 60 * 60 * 1e3;
+  const calcCache2 = /* @__PURE__ */ new Map();
+  app.get("/.well-known/suksma-oracle-key.json", (_req, res) => {
+    res.setHeader("Access-Control-Allow-Origin", "*");
+    res.setHeader("Cache-Control", "no-store");
+    res.json(getOraclePublicKeyDocument());
+  });
   app.get("/agent-manifest.json", (req, res) => {
     const resolvedBaseUrl = resolveManifestRouterBaseUrl({
       forwardedHost: req.get("x-forwarded-host"),
@@ -4798,6 +5059,31 @@ function createApiApp() {
         }
       };
     }
+    const cacheKey = computeCalcCacheKey({
+      atoms: resolvedSpec.atoms.map((a) => ({ element: a.element, coordsAng: a.coordsAng })),
+      charge: resolvedSpec.charge,
+      spin: resolvedSpec.spin,
+      method,
+      basis,
+      engineTag: pyscfConfig.baseUrl ? shouldUseBuiltinForHeavyBasis(resolvedSpec, method, basis, pyscfConfig.allowFallback) ? "builtin-heavy" : `pyscf:${pyscfConfig.baseUrl}` : "builtin-ts"
+    });
+    const nowMs = Date.now();
+    const cachedEntry = calcCache2.get(cacheKey);
+    if (cachedEntry && cachedEntry.expiresAt > nowMs) {
+      calcCache2.delete(cacheKey);
+      calcCache2.set(cacheKey, cachedEntry);
+      return { ok: true, data: { ...cachedEntry.data, cache_hit: true } };
+    }
+    const storeAndReceipt = (rawData) => {
+      const receipt = signCalculationReceipt(rawData);
+      const finalized = { ...rawData, cache_hit: false, receipt };
+      if (calcCache2.size >= MAX_CALC_CACHE) {
+        const oldest = calcCache2.keys().next().value;
+        if (oldest !== void 0) calcCache2.delete(oldest);
+      }
+      calcCache2.set(cacheKey, { data: finalized, expiresAt: Date.now() + CALC_CACHE_TTL_MS });
+      return finalized;
+    };
     let fallbackReason = null;
     if (pyscfConfig.baseUrl) {
       const useBuiltinHeavy = shouldUseBuiltinForHeavyBasis(
@@ -4815,7 +5101,10 @@ function createApiApp() {
           pyscfConfig
         );
         if (pyscfRes.ok) {
-          return { ok: true, data: pyscfRes.data };
+          return {
+            ok: true,
+            data: storeAndReceipt(pyscfRes.data)
+          };
         }
         const builtinCompatible = ALLOWED_METHODS.has(method) && ALLOWED_BASES.has(basis);
         if (!pyscfRes.fallbackAllowed || !builtinCompatible) {
@@ -4843,10 +5132,8 @@ function createApiApp() {
         basis
       });
       const tagged = tagBuiltinFallback(result);
-      return {
-        ok: true,
-        data: fallbackReason ? annotateBuiltinFallback(tagged, fallbackReason) : tagged
-      };
+      const finalRaw = fallbackReason ? annotateBuiltinFallback(tagged, fallbackReason) : tagged;
+      return { ok: true, data: storeAndReceipt(finalRaw) };
     } catch (err) {
       return {
         ok: false,
@@ -5312,7 +5599,8 @@ function createApiApp() {
             results
           }
         };
-      }
+      },
+      verifyReceipt: (receipt) => verifyReceiptServerSide(receipt)
     });
     if (dispatch.body === null) {
       res.status(dispatch.httpStatus).end();

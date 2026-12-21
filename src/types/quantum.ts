@@ -1,3 +1,5 @@
+import type { SignedOracleReceipt } from '../utils/oracleReceipt';
+
 export type PresetMoleculeId =
   | 'water'
   | 'methane'
@@ -89,6 +91,8 @@ export interface CalculationOutput {
   engine_mode?: 'pyscf' | 'builtin-ts';
   fallback_used?: boolean;
   fallback_reason?: string;
+  cache_hit?: boolean;
+  receipt?: SignedOracleReceipt;
   iodata_auditor?: string;
   charge: number;
   spin: number;

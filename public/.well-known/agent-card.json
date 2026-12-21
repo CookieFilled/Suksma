@@ -23,7 +23,7 @@
     {
       "id": "mcp-oracle",
       "name": "Read-Only Streamable HTTP MCP Endpoint",
-      "description": "Exposes get_quantum_capabilities, list_supported_elements, resolve_molecule_geometry, verify_molecule_properties, and compare_molecules over POST /api/mcp (and /mcp) for external agents."
+      "description": "Exposes get_quantum_capabilities, list_supported_elements, resolve_molecule_geometry, verify_molecule_properties, compare_molecules, and verify_receipt over POST /api/mcp (and /mcp) for external agents."
     }
   ],
   "defaultInputModes": ["text", "application/json"],
@@ -31,5 +31,6 @@
   "agenticWebManifest": "/agent-manifest.json",
   "networkDefinition": "/quantum_chem.network.json",
   "mcpEndpoint": "/api/mcp",
+  "oracleKeyUrl": "/.well-known/suksma-oracle-key.json",
   "linkedPeers": ["https://citeguard-desk.netlify.app/citeguard_desk"]
 }

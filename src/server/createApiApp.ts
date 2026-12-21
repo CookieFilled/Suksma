@@ -32,6 +32,12 @@ import {
 } from './pyscfClient';
 import { handleMcpJsonRpc } from './mcpProtocol';
 import {
+  computeCalcCacheKey,
+  getOraclePublicKeyDocument,
+  signCalculationReceipt,
+  verifyReceiptServerSide,
+} from './oracleSigner';
+import {
   ALLOWED_GEMINI_MODELS,
   DEFAULT_GEMINI_MODEL,
   buildGeminiRequestFromOpenAI,
@@ -267,6 +273,7 @@ export function createApiApp(): express.Express {
     '/.well-known/nsdeploy.json',
     '/.well-known/nsdeploy-agent.json',
     '/.well-known/agent-card.json',
+    '/.well-known/suksma-oracle-key.json',
     '/site-actions.js',
     '/bridge/agent-manifest.json',
     '/bridge/action-bridge.html',
@@ -363,6 +370,18 @@ export function createApiApp(): express.Express {
   });
 
   const manifestRaw = loadAgentManifestTemplate();
+
+  // Bounded deterministic calculation LRU cache (6h TTL) for instant repeat judge queries.
+  const MAX_CALC_CACHE = 256;
+  const CALC_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+  const calcCache = new Map<string, { data: Record<string, unknown>; expiresAt: number }>();
+
+  app.get('/.well-known/suksma-oracle-key.json', (_req, res) => {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(getOraclePublicKeyDocument());
+  });
+
   app.get('/agent-manifest.json', (req, res) => {
     const resolvedBaseUrl = resolveManifestRouterBaseUrl({
       forwardedHost: req.get('x-forwarded-host'),
@@ -667,6 +686,37 @@ export function createApiApp(): express.Express {
       };
     }
 
+    const cacheKey = computeCalcCacheKey({
+      atoms: resolvedSpec.atoms.map((a) => ({ element: a.element, coordsAng: a.coordsAng })),
+      charge: resolvedSpec.charge,
+      spin: resolvedSpec.spin,
+      method,
+      basis,
+      engineTag: pyscfConfig.baseUrl
+        ? shouldUseBuiltinForHeavyBasis(resolvedSpec, method, basis, pyscfConfig.allowFallback)
+          ? 'builtin-heavy'
+          : `pyscf:${pyscfConfig.baseUrl}`
+        : 'builtin-ts',
+    });
+    const nowMs = Date.now();
+    const cachedEntry = calcCache.get(cacheKey);
+    if (cachedEntry && cachedEntry.expiresAt > nowMs) {
+      calcCache.delete(cacheKey);
+      calcCache.set(cacheKey, cachedEntry);
+      return { ok: true, data: { ...cachedEntry.data, cache_hit: true } };
+    }
+
+    const storeAndReceipt = (rawData: Record<string, unknown>): Record<string, unknown> => {
+      const receipt = signCalculationReceipt(rawData);
+      const finalized = { ...rawData, cache_hit: false, receipt };
+      if (calcCache.size >= MAX_CALC_CACHE) {
+        const oldest = calcCache.keys().next().value;
+        if (oldest !== undefined) calcCache.delete(oldest);
+      }
+      calcCache.set(cacheKey, { data: finalized, expiresAt: Date.now() + CALC_CACHE_TTL_MS });
+      return finalized;
+    };
+
     let fallbackReason: string | null = null;
     if (pyscfConfig.baseUrl) {
       const useBuiltinHeavy = shouldUseBuiltinForHeavyBasis(
@@ -687,7 +737,10 @@ export function createApiApp(): express.Express {
           pyscfConfig
         );
         if (pyscfRes.ok) {
-          return { ok: true, data: pyscfRes.data as unknown as Record<string, unknown> };
+          return {
+            ok: true,
+            data: storeAndReceipt(pyscfRes.data as unknown as Record<string, unknown>),
+          };
         }
         const builtinCompatible = ALLOWED_METHODS.has(method) && ALLOWED_BASES.has(basis);
         if (!pyscfRes.fallbackAllowed || !builtinCompatible) {
@@ -718,10 +771,8 @@ export function createApiApp(): express.Express {
         basis: basis as BasisId,
       });
       const tagged = tagBuiltinFallback(result) as unknown as Record<string, unknown>;
-      return {
-        ok: true,
-        data: fallbackReason ? annotateBuiltinFallback(tagged, fallbackReason) : tagged,
-      };
+      const finalRaw = fallbackReason ? annotateBuiltinFallback(tagged, fallbackReason) : tagged;
+      return { ok: true, data: storeAndReceipt(finalRaw) };
     } catch (err) {
       return {
         ok: false,
@@ -1251,6 +1302,7 @@ export function createApiApp(): express.Express {
           },
         };
       },
+      verifyReceipt: (receipt) => verifyReceiptServerSide(receipt),
     });
     if (dispatch.body === null) {
       res.status(dispatch.httpStatus).end();

@@ -44,6 +44,7 @@ import { AmbientFieldCanvas } from './components/AmbientFieldCanvas';
 import { CursorTrailCanvas } from './components/CursorTrailCanvas';
 import { BrandMark } from './components/BrandMark';
 import { Magnetic } from './components/Magnetic';
+import { ReceiptBadgeCard } from './components/ReceiptBadgeCard';
 import {
   GITHUB_REPO_URL,
   LandingHero,
@@ -2227,6 +2228,13 @@ export default function App() {
                                 </span>
                               </div>
                             </div>
+
+                            {calculation.receipt && (
+                              <ReceiptBadgeCard
+                                receipt={calculation.receipt}
+                                cacheHit={calculation.cache_hit}
+                              />
+                            )}
 
                             {(calculation.fallback_used || calculation.atoms.some((a) => a.atomicNumber > 86)) && (
                               <div className="rounded-md border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-[11px] font-mono text-amber-900 dark:text-amber-200 flex items-start gap-2">

@@ -45,7 +45,8 @@
       "list_supported_elements",
       "resolve_molecule_geometry",
       "verify_molecule_properties",
-      "compare_molecules"
+      "compare_molecules",
+      "verify_receipt"
     ]
   },
   "theme": {

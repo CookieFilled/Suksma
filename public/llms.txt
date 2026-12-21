@@ -22,6 +22,7 @@ Tools:
 - `resolve_molecule_geometry`: PubChem PUG REST 3D coordinate lookup (<=25 atoms) returning XYZ, formula, formal charge, and CID.
 - `verify_molecule_properties`: Single-system deterministic HF/B3LYP/PBE/PBE0 electronic-structure oracle returning energy (Ha), HOMO/LUMO gap (eV), dipole (D), Mulliken charges, and validation status.
 - `compare_molecules`: Strictly capped read-only comparison matrix (max 3 molecules × 2 methods = 6 calculations) returning relative energies, gaps, and dipoles.
+- `verify_receipt`: Verifies Ed25519 signed calculation receipts against the public key at `/.well-known/suksma-oracle-key.json`.
 
 ## Scientific Boundaries (Fail-Closed)
 - Supported methods: `HF`, `B3LYP`, `PBE`, `PBE0` (PySCF); `HF`, `B3LYP` (`builtin-ts` fallback).

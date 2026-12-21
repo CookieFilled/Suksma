@@ -29,6 +29,11 @@ const stubDeps: McpToolDependencies = {
       ),
     },
   }),
+  verifyReceipt: (receipt) => ({
+    valid: Boolean((receipt as { signed?: boolean })?.signed),
+    signed: Boolean((receipt as { signed?: boolean })?.signed),
+    reason: 'Stub verify',
+  }),
 };
 
 test('handleMcpJsonRpc negotiates initialize, ping, notifications, and tools/list', async () => {
@@ -65,6 +70,7 @@ test('handleMcpJsonRpc negotiates initialize, ping, notifications, and tools/lis
     'resolve_molecule_geometry',
     'verify_molecule_properties',
     'compare_molecules',
+    'verify_receipt',
   ]);
 });
 
