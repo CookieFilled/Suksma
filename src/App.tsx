@@ -39,7 +39,7 @@ import {
 import { MoleculeViewer } from './components/MoleculeViewer';
 import { BenchmarkCharts, OrbitalAndScfCharts } from './components/OrbitalAndScfCharts';
 import { BenchmarkTable } from './components/BenchmarkTable';
-import { AgentRuntimePanel } from './components/AgentRuntimePanel';
+import { AgentRuntimePanel, type WorkbenchUiViewPatch, type WorkbenchUiViewResult } from './components/AgentRuntimePanel';
 import { SpecConformancePanel } from './components/SpecConformancePanel';
 import { PeriodicTableModal } from './components/PeriodicTableModal';
 import { AmbientFieldCanvas } from './components/AmbientFieldCanvas';
@@ -164,10 +164,14 @@ export default function App() {
   const [periodicOpen, setPeriodicOpen] = useState(false);
 
   const [calculation, setCalculation] = useState<CalculationOutput | null>(null);
+  const calculationRef = useRef<CalculationOutput | null>(null);
+  calculationRef.current = calculation;
+  const [viewerRenderMode, setViewerRenderMode] = useState<MoleculeRenderMode>('ball-stick');
+  const [viewerEngine, setViewerEngine] = useState<'3d' | 'svg'>('3d');
   const [calcLoading, setCalcLoading] = useState(false);
   const [pdfLoading, setPdfLoading] = useState(false);
   const [pdfNotice, setPdfNotice] = useState<string | null>(null);
-  const captureSnapshotRef = useRef<(() => { pngDataUrl: string | null; renderMode: MoleculeRenderMode }) | null>(null);
+  const captureSnapshotRef = useRef<(() => { pngDataUrl: string | null; renderMode: MoleculeRenderMode; viewEngine: '3d' | 'svg' }) | null>(null);
   const [calcError, setCalcError] = useState<string | null>(null);
 
   const [benchmark, setBenchmark] = useState<BenchmarkResponse | null>(null);
@@ -609,25 +613,104 @@ export default function App() {
   };
 
   const triggerReportPdf = () => {
-    if (!calculation || pdfLoading) return;
+    const activeCalc = calculationRef.current;
+    if (!activeCalc || pdfLoading) return;
     setPdfLoading(true);
     setPdfNotice(null);
     const snap = captureSnapshotRef.current?.() ?? {
       pngDataUrl: null,
-      renderMode: 'ball-stick' as MoleculeRenderMode,
+      renderMode: viewerRenderMode,
+      viewEngine: viewerEngine,
     };
-    void downloadMoleculePdfSmart(calculation, snap)
-      .then((source) => {
+    const svgTip =
+      snap.viewEngine === '3d'
+        ? ' Tip: switch to SVG mode for crisper vector PDFs; WebGL 3D is best for live viewing.'
+        : '';
+    void downloadMoleculePdfSmart(activeCalc, snap)
+      .then((res) => {
         const msg =
-          source === 'pyscf-matplotlib'
-            ? 'PySCF Matplotlib PDF downloaded — includes 2D HOMO/LUMO contours'
-            : 'Vector backup PDF downloaded — includes scientific charts';
+          res.source === 'pyscf-matplotlib'
+            ? `PySCF Matplotlib PDF downloaded (${
+                res.usedPng ? 'WebGL 3D snapshot' : 'crisp vector projection'
+              } + 2D HOMO/LUMO contours).${svgTip}`
+            : `Vector backup PDF downloaded (${res.fallbackReason || 'offline backup'}).${svgTip}`;
         setPdfNotice(msg);
         window.setTimeout(() => {
           setPdfNotice((cur) => (cur === msg ? null : cur));
-        }, 5000);
+        }, 7000);
       })
       .finally(() => setPdfLoading(false));
+  };
+
+  const handleControlUiView = (patch: WorkbenchUiViewPatch): WorkbenchUiViewResult => {
+    const applied: Record<string, unknown> = {};
+    const validRoutes = new Set(['landing', 'workbench']);
+    const validWorkspaceTabs = new Set(['workbench', 'benchmarks', 'pipeline', 'protocol']);
+    const validInspectorTabs = new Set(['orbitals', 'scf', 'dos', 'charges', 'wavefunction']);
+    const validRenderModes = new Set(['ball-stick', 'space-fill', 'homo', 'lumo']);
+    const validViewEngines = new Set(['3d', 'svg']);
+
+    if (patch.route !== undefined) {
+      if (!validRoutes.has(patch.route)) {
+        return { ok: false, applied, reason: `Unsupported route "${String(patch.route)}".` };
+      }
+      navigateTo(patch.route);
+      applied.route = patch.route;
+    }
+
+    if (patch.workspace_tab !== undefined) {
+      if (!validWorkspaceTabs.has(patch.workspace_tab)) {
+        return { ok: false, applied, reason: `Unsupported workspace_tab "${String(patch.workspace_tab)}".` };
+      }
+      navigateTo('workbench', patch.workspace_tab);
+      applied.workspace_tab = patch.workspace_tab;
+    }
+
+    if (patch.inspector_tab !== undefined) {
+      if (!validInspectorTabs.has(patch.inspector_tab)) {
+        return { ok: false, applied, reason: `Unsupported inspector_tab "${String(patch.inspector_tab)}".` };
+      }
+      navigateTo('workbench', 'workbench');
+      setBottomPanelOpen(true);
+      setInspectorTab(patch.inspector_tab);
+      applied.inspector_tab = patch.inspector_tab;
+    }
+
+    if (patch.render_mode !== undefined) {
+      if (!validRenderModes.has(patch.render_mode)) {
+        return { ok: false, applied, reason: `Unsupported render_mode "${String(patch.render_mode)}".` };
+      }
+      const fo = calculationRef.current?.frontier_orbitals;
+      if (patch.render_mode === 'homo' && fo !== undefined && fo !== null && !fo.homo) {
+        return { ok: false, applied, reason: 'HOMO orbital data is unavailable for the active calculation.' };
+      }
+      if (patch.render_mode === 'lumo' && fo !== undefined && fo !== null && !fo.lumo) {
+        return { ok: false, applied, reason: 'LUMO orbital data is unavailable for the active calculation.' };
+      }
+      setViewerRenderMode(patch.render_mode);
+      applied.render_mode = patch.render_mode;
+    }
+
+    if (patch.view_engine !== undefined) {
+      if (!validViewEngines.has(patch.view_engine)) {
+        return { ok: false, applied, reason: `Unsupported view_engine "${String(patch.view_engine)}".` };
+      }
+      setViewerEngine(patch.view_engine);
+      applied.view_engine = patch.view_engine;
+    }
+
+    if (patch.periodic_table !== undefined) {
+      if (typeof patch.periodic_table !== 'boolean') {
+        return { ok: false, applied, reason: 'periodic_table must be a boolean.' };
+      }
+      setPeriodicOpen(patch.periodic_table);
+      applied.periodic_table = patch.periodic_table;
+    }
+
+    if (Object.keys(applied).length === 0) {
+      return { ok: false, applied, reason: 'Provide at least one UI view field to change.' };
+    }
+    return { ok: true, applied };
   };
 
   const handleSelectFromPeriodicTable = (targetId: string, recommendedSpin?: number) => {
@@ -1609,6 +1692,11 @@ export default function App() {
                           ? 'Auto-falls back to client vector PDF if PySCF is offline.'
                           : 'Works fully offline without the Hugging Face backend.'}
                       </p>
+                      <p className="mt-1.5 text-[9.5px] font-mono leading-snug text-emerald-700 dark:text-emerald-300">
+                        {viewerEngine === 'svg'
+                          ? 'SVG mode active: crispest vector PDF output.'
+                          : 'Tip: SVG mode gives crisper PDFs; WebGL 3D is best for live viewing.'}
+                      </p>
                     </div>
                   </div>
                 </div>
@@ -1716,6 +1804,10 @@ export default function App() {
                     calculation={calculation}
                     visible={isLanding || workspaceTab === 'workbench'}
                     fillHeight
+                    renderMode={viewerRenderMode}
+                    onRenderModeChange={setViewerRenderMode}
+                    viewEngine={viewerEngine}
+                    onViewEngineChange={setViewerEngine}
                     captureSnapshotRef={captureSnapshotRef}
                   />
                 </div>
@@ -2088,8 +2180,11 @@ export default function App() {
               }}
               latestCalculation={calculation}
               benchmark={benchmark}
+              viewEngine={viewerEngine}
               pdfLoading={pdfLoading}
               onDownloadReportPdf={triggerReportPdf}
+              onSwitchToSvg={() => setViewerEngine('svg')}
+              onControlUiView={handleControlUiView}
               onCalculationResult={(res) => {
                 applyCalculationToWorkbench(res);
               }}

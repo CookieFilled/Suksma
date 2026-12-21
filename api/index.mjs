@@ -3148,7 +3148,7 @@ async function requestPyscfFiguresPdf(payload, config = readPyscfConfig(), fetch
       method: "POST",
       headers: buildHeaders(config.token, true),
       body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(Math.min(config.timeoutMs, 35e3))
+      signal: AbortSignal.timeout(Math.min(config.timeoutMs, 85e3))
     });
     if (resp.ok) {
       const contentType = resp.headers.get("content-type") || "";

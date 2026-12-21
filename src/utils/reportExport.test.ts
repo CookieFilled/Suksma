@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildMoleculeCsv, buildMoleculePdfBytes, neutralizeCsvCell } from './reportExport';
+import {
+  buildMoleculeCsv,
+  buildMoleculePdfBytes,
+  downloadMoleculePdfSmart,
+  neutralizeCsvCell,
+} from './reportExport';
 import { formatBenchmarkCsv } from '../quantum/benchmark';
 import { runSingleCalculation } from '../quantum/validator';
 
@@ -59,4 +64,69 @@ test('Open-shell PDF report includes Beta molecular orbitals section and transli
   const pdfText = new TextDecoder().decode(buildMoleculePdfBytes(o2));
   assert.ok(pdfText.includes('3b. Frontier Molecular Orbitals \\(Beta Channel Window\\)'));
   assert.ok(pdfText.includes('<S^2>'));
+});
+
+test('downloadMoleculePdfSmart retries without PNG when PNG-carrying request fails and surfaces source metadata', async () => {
+  const calc = {
+    ...runSingleCalculation({ molecule: 'water', method: 'HF', basis: 'sto-3g' }),
+    engine_mode: 'pyscf' as const,
+  };
+  const calls: Array<{ hasPng: boolean }> = [];
+  const origFetch = globalThis.fetch;
+  const origCreateObj = URL.createObjectURL;
+  const origRevokeObj = URL.revokeObjectURL;
+  const origDocument = (globalThis as { document?: unknown }).document;
+  let downloadedName = '';
+
+  globalThis.fetch = (async (_url: unknown, init?: RequestInit) => {
+    const body = JSON.parse(String(init?.body ?? '{}'));
+    const hasPng = Boolean(body.structure_png_b64);
+    calls.push({ hasPng });
+    if (hasPng) {
+      return new Response(JSON.stringify({ detail: 'bad snapshot' }), {
+        status: 422,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+    return new Response(new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x34]), {
+      status: 200,
+      headers: {
+        'Content-Type': 'application/pdf',
+        'X-Suksma-Pdf-Engine': 'matplotlib',
+      },
+    });
+  }) as typeof fetch;
+  URL.createObjectURL = () => 'blob:mock-pdf';
+  URL.revokeObjectURL = () => {};
+  (globalThis as { document?: unknown }).document = {
+    createElement: () => {
+      const el = {
+        href: '',
+        download: '',
+        style: { display: '' },
+        click() {
+          downloadedName = el.download;
+        },
+        remove() {},
+      };
+      return el;
+    },
+    body: { appendChild: () => {} },
+  };
+
+  try {
+    const res = await downloadMoleculePdfSmart(calc, {
+      pngDataUrl: 'data:image/png;base64,AAAA',
+      renderMode: 'ball-stick',
+    });
+    assert.deepEqual(calls, [{ hasPng: true }, { hasPng: false }]);
+    assert.equal(res.source, 'pyscf-matplotlib');
+    assert.equal(res.usedPng, false);
+    assert.equal(downloadedName, 'water_hf_sto-3g_figures.pdf');
+  } finally {
+    globalThis.fetch = origFetch;
+    URL.createObjectURL = origCreateObj;
+    URL.revokeObjectURL = origRevokeObj;
+    (globalThis as { document?: unknown }).document = origDocument;
+  }
 });

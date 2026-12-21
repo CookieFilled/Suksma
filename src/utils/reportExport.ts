@@ -1006,74 +1006,115 @@ export function downloadMoleculePdf(
   triggerBlobDownload(blob, filename);
 }
 
+export interface SmartPdfDownloadResult {
+  source: 'pyscf-matplotlib' | 'client-vector';
+  usedPng: boolean;
+  fallbackReason?: string;
+}
+
+function isValidPdfBytes(bytes: Uint8Array): boolean {
+  return (
+    bytes.length >= 5 &&
+    bytes[0] === 0x25 && // %
+    bytes[1] === 0x50 && // P
+    bytes[2] === 0x44 && // D
+    bytes[3] === 0x46 && // F
+    bytes[4] === 0x2d // -
+  );
+}
+
 /**
  * Downloads the PySCF Matplotlib scientific figures PDF (with WebGL structure snapshot
- * and real 2D orbital contours) when the Hugging Face PySCF backend is active and reachable,
- * automatically falling back to the client-side pure-vector PDF report otherwise.
+ * when in 3D mode, or crisp Matplotlib vector projection when in SVG mode, plus real
+ * 2D orbital contours) when the Hugging Face PySCF backend is active and reachable.
+ * Retries once without the raster snapshot if the PNG-carrying request fails, and
+ * falls back to the client-side pure-vector PDF report only when PySCF is unavailable.
  */
 export async function downloadMoleculePdfSmart(
   calc: CalculationOutput,
   options: { pngDataUrl?: string | null; renderMode?: MoleculeRenderMode } = {}
-): Promise<'pyscf-matplotlib' | 'client-vector'> {
+): Promise<SmartPdfDownloadResult> {
+  let fallbackReason: string | undefined;
+
   if (calc.engine_mode === 'pyscf') {
-    try {
-      const lowerId = calc.molecule.toLowerCase();
-      const payload: Record<string, unknown> = {
-        method: calc.method,
-        basis: calc.basis,
-        charge: calc.charge,
-        spin: calc.spin,
-      };
-      if (PRESET_MOLECULE_IDS.has(lowerId)) {
-        payload.molecule = lowerId;
-      } else if (calc.atoms.length === 1) {
-        payload.element = calc.atoms[0].element;
-      } else if (calc.atoms.length > 1) {
-        payload.name = calc.name || calc.molecule;
-        payload.xyz = calc.atoms
-          .map((a) => `${a.element} ${a.coordsAng[0]} ${a.coordsAng[1]} ${a.coordsAng[2]}`)
-          .join('\n');
-      } else {
-        payload.molecule = calc.molecule;
-      }
-      if (
-        options.pngDataUrl &&
-        options.pngDataUrl.startsWith('data:image/png;base64,') &&
-        options.pngDataUrl.length <= 210_000
-      ) {
-        payload.structure_png_b64 = options.pngDataUrl;
-      }
-
-      const resp = await fetch('/api/figures/pdf', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-        signal: AbortSignal.timeout(25_000),
-      });
-
-      if (resp.ok && (resp.headers.get('content-type') || '').includes('application/pdf')) {
-        const bytes = new Uint8Array(await resp.arrayBuffer());
-        const isPdf =
-          bytes.length >= 5 &&
-          bytes[0] === 0x25 && // %
-          bytes[1] === 0x50 && // P
-          bytes[2] === 0x44 && // D
-          bytes[3] === 0x46 && // F
-          bytes[4] === 0x2d; // -
-        if (isPdf) {
-          const blob = new Blob([bytes], { type: 'application/pdf' });
-          const filename = `${sanitizeFilename(calc.molecule)}_${calc.method.toLowerCase()}_${sanitizeFilename(calc.basis)}_figures.pdf`;
-          triggerBlobDownload(blob, filename);
-          return 'pyscf-matplotlib';
-        }
-      }
-    } catch {
-      /* fall through cleanly to client-side vector backup PDF */
+    const lowerId = calc.molecule.toLowerCase();
+    const basePayload: Record<string, unknown> = {
+      method: calc.method,
+      basis: calc.basis,
+      charge: calc.charge,
+      spin: calc.spin,
+    };
+    if (PRESET_MOLECULE_IDS.has(lowerId)) {
+      basePayload.molecule = lowerId;
+    } else if (calc.atoms.length === 1) {
+      basePayload.element = calc.atoms[0].element;
+    } else if (calc.atoms.length > 1) {
+      basePayload.name = calc.name || calc.molecule;
+      basePayload.xyz = calc.atoms
+        .map((a) => `${a.element} ${a.coordsAng[0]} ${a.coordsAng[1]} ${a.coordsAng[2]}`)
+        .join('\n');
+    } else {
+      basePayload.molecule = calc.molecule;
     }
+
+    const validPng =
+      options.pngDataUrl &&
+      options.pngDataUrl.startsWith('data:image/png;base64,') &&
+      options.pngDataUrl.length <= 210_000
+        ? options.pngDataUrl
+        : null;
+
+    // Try with the WebGL PNG first when present; if that fails non-abort, retry once
+    // without the PNG so PySCF renders crisp vector 3D geometry and can hit its cache.
+    const attempts: Array<{ withPng: boolean }> = validPng
+      ? [{ withPng: true }, { withPng: false }]
+      : [{ withPng: false }];
+
+    for (const attempt of attempts) {
+      const payload = attempt.withPng
+        ? { ...basePayload, structure_png_b64: validPng }
+        : basePayload;
+      try {
+        const resp = await fetch('/api/figures/pdf', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+          signal: AbortSignal.timeout(90_000),
+        });
+
+        const contentType = (resp.headers.get('content-type') || '').toLowerCase();
+        if (resp.ok && contentType.includes('application/pdf')) {
+          const bytes = new Uint8Array(await resp.arrayBuffer());
+          const pdfEngine = (resp.headers.get('x-suksma-pdf-engine') || '').toLowerCase();
+          if (isValidPdfBytes(bytes) && (!pdfEngine || pdfEngine === 'matplotlib')) {
+            const blob = new Blob([bytes], { type: 'application/pdf' });
+            const filename = `${sanitizeFilename(calc.molecule)}_${calc.method.toLowerCase()}_${sanitizeFilename(calc.basis)}_figures.pdf`;
+            triggerBlobDownload(blob, filename);
+            return { source: 'pyscf-matplotlib', usedPng: attempt.withPng };
+          }
+          fallbackReason = 'Invalid PDF stream from PySCF backend';
+        } else {
+          const errJson = await resp.json().catch(() => null);
+          const detail =
+            (errJson && (errJson.detail || errJson.error)) || `HTTP ${resp.status}`;
+          fallbackReason = `PySCF PDF unavailable (${String(detail).slice(0, 90)})`;
+        }
+      } catch (err) {
+        if (err instanceof DOMException && (err.name === 'TimeoutError' || err.name === 'AbortError')) {
+          fallbackReason = 'PySCF PDF timed out on server';
+          // Avoid waiting another full timeout after an abort.
+          break;
+        }
+        fallbackReason =
+          err instanceof Error ? `PySCF PDF error (${err.message.slice(0, 80)})` : 'PySCF PDF unreachable';
+      }
+    }
+  } else {
+    fallbackReason = 'Calculated with Built-in TS solver';
   }
 
   downloadMoleculePdf(calc, { renderMode: options.renderMode });
-  return 'client-vector';
+  return { source: 'client-vector', usedPng: false, fallbackReason };
 }
 
 /**

@@ -416,6 +416,57 @@ export function registerActions(actions) {
   });
 
   actions.register({
+    name: 'control_workbench_view',
+    description:
+      'Update live UI controls in the सूक्ष्म · Sūkṣma browser interface: switch between landing and /workbench routes, workspace tabs, bottom inspector tabs (orbitals, scf, dos, charges, wavefunction), molecule render mode (ball-stick, space-fill, homo, lumo), viewer engine (3d WebGL or svg vector diagram), or open/close the 118-element Periodic Table modal.',
+    effect: 'write',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        route: {
+          type: 'string',
+          enum: ['landing', 'workbench'],
+          description: 'Switch between the landing story page and the full /workbench IDE.',
+        },
+        workspace_tab: {
+          type: 'string',
+          enum: ['workbench', 'benchmarks', 'pipeline', 'protocol'],
+          description: 'Switch the active workbench tab.',
+        },
+        inspector_tab: {
+          type: 'string',
+          enum: ['orbitals', 'scf', 'dos', 'charges', 'wavefunction'],
+          description: 'Open and switch the bottom analysis inspector tab.',
+        },
+        render_mode: {
+          type: 'string',
+          enum: ['ball-stick', 'space-fill', 'homo', 'lumo'],
+          description: 'Change the molecular visualization style (e.g. HOMO or LUMO orbital lobes).',
+        },
+        view_engine: {
+          type: 'string',
+          enum: ['3d', 'svg'],
+          description: 'Switch between interactive WebGL 3D viewing and crisp vector SVG diagram mode (recommended before PDF export).',
+        },
+        periodic_table: {
+          type: 'boolean',
+          description: 'Open (true) or close (false) the 118-element Periodic Table modal.',
+        },
+      },
+    },
+    execute: async (args) => {
+      if (typeof window === 'undefined' || !window.__qchemWorkbench?.setUiView) {
+        return {
+          ok: false,
+          reason: 'Live workbench UI controls are not available in this context.',
+        };
+      }
+      return window.__qchemWorkbench.setUiView(args || {});
+    },
+  });
+
+  actions.register({
     name: 'get_quantum_capabilities',
     description:
       'Peer-callable read-only discovery action returning full सूक्ष्म · Sūkṣma capabilities across all 118 elements, methods, output JSON schema, and validation rules. Changes nothing.',

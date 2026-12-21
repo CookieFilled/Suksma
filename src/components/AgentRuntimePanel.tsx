@@ -47,12 +47,30 @@ interface ReportPdfOffer {
   engineMode?: 'pyscf' | 'builtin-ts';
 }
 
+export interface WorkbenchUiViewPatch {
+  route?: 'landing' | 'workbench';
+  workspace_tab?: 'workbench' | 'benchmarks' | 'pipeline' | 'protocol';
+  inspector_tab?: 'orbitals' | 'scf' | 'dos' | 'charges' | 'wavefunction';
+  render_mode?: 'ball-stick' | 'space-fill' | 'homo' | 'lumo';
+  view_engine?: '3d' | 'svg';
+  periodic_table?: boolean;
+}
+
+export interface WorkbenchUiViewResult {
+  ok: boolean;
+  applied: Record<string, unknown>;
+  reason?: string;
+}
+
 interface AgentRuntimePanelProps {
   selected: SelectedSystemState;
   latestCalculation: CalculationOutput | null;
   benchmark: BenchmarkResponse | null;
+  viewEngine?: '3d' | 'svg';
   pdfLoading?: boolean;
   onDownloadReportPdf?: () => void;
+  onSwitchToSvg?: () => void;
+  onControlUiView?: (patch: WorkbenchUiViewPatch) => WorkbenchUiViewResult;
   onCalculationResult: (res: CalculationOutput) => void;
   onBenchmarkResult: (res: BenchmarkResponse) => void;
 }
@@ -68,6 +86,7 @@ declare global {
       setCalculationResult: (res: CalculationOutput) => void;
       setBenchmarkResult: (res: BenchmarkResponse) => void;
       offerReportPdf: (offer: ReportPdfOffer) => void;
+      setUiView: (patch: WorkbenchUiViewPatch) => WorkbenchUiViewResult;
     };
   }
 }
@@ -118,8 +137,11 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
   selected,
   latestCalculation,
   benchmark,
+  viewEngine = '3d',
   pdfLoading = false,
   onDownloadReportPdf,
+  onSwitchToSvg,
+  onControlUiView,
   onCalculationResult,
   onBenchmarkResult,
 }) => {
@@ -141,8 +163,8 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
   const stateRef = useRef({ selected, latestCalculation, benchmark });
   stateRef.current = { selected, latestCalculation, benchmark };
 
-  const callbacksRef = useRef({ onCalculationResult, onBenchmarkResult });
-  callbacksRef.current = { onCalculationResult, onBenchmarkResult };
+  const callbacksRef = useRef({ onCalculationResult, onBenchmarkResult, onControlUiView });
+  callbacksRef.current = { onCalculationResult, onBenchmarkResult, onControlUiView };
 
   useEffect(() => {
     window.__qchemWorkbench = {
@@ -168,6 +190,10 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
       },
       setBenchmarkResult: (res) => callbacksRef.current.onBenchmarkResult(res),
       offerReportPdf: (offer) => setPdfOffer(offer),
+      setUiView: (patch) =>
+        callbacksRef.current.onControlUiView
+          ? callbacksRef.current.onControlUiView(patch)
+          : { ok: false, applied: {}, reason: 'Workbench UI view controls unavailable.' },
     };
     return () => {
       delete window.__qchemWorkbench;
@@ -704,29 +730,53 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
         )}
 
         {/* Seamless Chat Report PDF Download Card */}
-        {sidebarTab === 'chat' && pdfOffer && onDownloadReportPdf && (
-          <div className="rounded-md border border-emerald-500/30 bg-emerald-500/[0.07] dark:bg-emerald-500/[0.09] px-2.5 py-1.5 flex items-center justify-between gap-2 shrink-0">
-            <div className="min-w-0">
-              <div className="text-[10.5px] font-semibold text-[#0f172a] dark:text-[#f1f5f9] truncate">
-                {pdfOffer.molecule} ({pdfOffer.method}/{pdfOffer.basis})
+        {sidebarTab === 'chat' && pdfOffer && onDownloadReportPdf && (() => {
+          const activeLabel = latestCalculation
+            ? `${latestCalculation.name || latestCalculation.molecule} (${latestCalculation.method}/${latestCalculation.basis})`
+            : `${pdfOffer.molecule} (${pdfOffer.method}/${pdfOffer.basis})`;
+          const activeEngine = latestCalculation?.engine_mode ?? pdfOffer.engineMode;
+          return (
+            <div className="rounded-md border border-emerald-500/30 bg-emerald-500/[0.07] dark:bg-emerald-500/[0.09] px-2.5 py-2 space-y-1.5 shrink-0">
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="text-[10.5px] font-semibold text-[#0f172a] dark:text-[#f1f5f9] truncate">
+                    {activeLabel}
+                  </div>
+                  <div className="text-[9.5px] font-mono text-[#475569] dark:text-[#94a3b8] truncate">
+                    {activeEngine === 'pyscf'
+                      ? 'PySCF Matplotlib + 2D orbital contours'
+                      : 'Vector PDF backup charts ready'}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={pdfLoading || !latestCalculation}
+                  onClick={onDownloadReportPdf}
+                  className="qb-interactive shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-[10.5px] font-mono font-medium disabled:opacity-50 cursor-pointer"
+                >
+                  <FileText className="w-3 h-3" aria-hidden="true" />
+                  {pdfLoading ? 'Building…' : 'Download PDF'}
+                </button>
               </div>
-              <div className="text-[9.5px] font-mono text-[#475569] dark:text-[#94a3b8] truncate">
-                {pdfOffer.engineMode === 'pyscf'
-                  ? 'Matplotlib + 2D orbital contours'
-                  : 'Vector PDF charts ready'}
+              <div className="flex items-center justify-between gap-2 pt-1 border-t border-emerald-500/20 text-[9.5px] font-mono text-[#475569] dark:text-[#94a3b8]">
+                <span className="truncate">
+                  {viewEngine === 'svg'
+                    ? 'SVG active — crispest PDF · WebGL 3D best live'
+                    : 'Tip: SVG = crispest PDF · WebGL 3D = best live'}
+                </span>
+                {viewEngine !== 'svg' && onSwitchToSvg && (
+                  <button
+                    type="button"
+                    onClick={onSwitchToSvg}
+                    className="shrink-0 px-1.5 py-0.5 rounded border border-emerald-600/35 bg-white/70 dark:bg-white/[0.06] text-emerald-700 dark:text-emerald-300 hover:bg-emerald-600/15 cursor-pointer transition-colors"
+                  >
+                    Use SVG
+                  </button>
+                )}
               </div>
             </div>
-            <button
-              type="button"
-              disabled={pdfLoading}
-              onClick={onDownloadReportPdf}
-              className="qb-interactive shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-[10.5px] font-mono font-medium disabled:opacity-50 cursor-pointer"
-            >
-              <FileText className="w-3 h-3" aria-hidden="true" />
-              {pdfLoading ? 'Building…' : 'Download PDF'}
-            </button>
-          </div>
-        )}
+          );
+        })()}
 
         {/* Live 1-Line Multi-Agent Handoff Strip inside Chat */}
         {sidebarTab === 'chat' && traceState.activeLine && (

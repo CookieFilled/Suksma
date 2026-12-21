@@ -223,7 +223,7 @@ export async function requestPyscfFiguresPdf(
       method: 'POST',
       headers: buildHeaders(config.token, true),
       body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(Math.min(config.timeoutMs, 35_000)),
+      signal: AbortSignal.timeout(Math.min(config.timeoutMs, 85_000)),
     });
 
     if (resp.ok) {

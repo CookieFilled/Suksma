@@ -29,7 +29,11 @@ interface MoleculeViewerProps {
   calculation: CalculationOutput | null;
   visible?: boolean;
   fillHeight?: boolean;
-  captureSnapshotRef?: React.MutableRefObject<(() => { pngDataUrl: string | null; renderMode: MoleculeRenderMode }) | null>;
+  renderMode?: MoleculeRenderMode;
+  onRenderModeChange?: (mode: MoleculeRenderMode) => void;
+  viewEngine?: '3d' | 'svg';
+  onViewEngineChange?: (engine: '3d' | 'svg') => void;
+  captureSnapshotRef?: React.MutableRefObject<(() => { pngDataUrl: string | null; renderMode: MoleculeRenderMode; viewEngine: '3d' | 'svg' }) | null>;
 }
 
 export const MoleculeViewer: React.FC<MoleculeViewerProps> = ({
@@ -40,11 +44,25 @@ export const MoleculeViewer: React.FC<MoleculeViewerProps> = ({
   calculation,
   visible = true,
   fillHeight = false,
+  renderMode: controlledRenderMode,
+  onRenderModeChange,
+  viewEngine: controlledViewEngine,
+  onViewEngineChange,
   captureSnapshotRef,
 }) => {
   const { reducedMotion } = useMotionEngine();
-  const [renderMode, setRenderMode] = useState<MoleculeRenderMode>('ball-stick');
-  const [viewEngine, setViewEngine] = useState<'3d' | 'svg'>('3d');
+  const [internalRenderMode, setInternalRenderMode] = useState<MoleculeRenderMode>('ball-stick');
+  const [internalViewEngine, setInternalViewEngine] = useState<'3d' | 'svg'>('3d');
+  const renderMode = controlledRenderMode ?? internalRenderMode;
+  const viewEngine = controlledViewEngine ?? internalViewEngine;
+  const setRenderMode = (next: MoleculeRenderMode) => {
+    setInternalRenderMode(next);
+    onRenderModeChange?.(next);
+  };
+  const setViewEngine = (next: '3d' | 'svg') => {
+    setInternalViewEngine(next);
+    onViewEngineChange?.(next);
+  };
   const [showLabels, setShowLabels] = useState<boolean>(true);
   const [hoveredAtom, setHoveredAtom] = useState<number | null>(null);
   const [webglUnavailable, setWebglUnavailable] = useState<boolean>(false);
@@ -71,12 +89,13 @@ export const MoleculeViewer: React.FC<MoleculeViewerProps> = ({
   useEffect(() => {
     if (!captureSnapshotRef) return;
     captureSnapshotRef.current = () => {
-      const canCapture3d = viewEngineRef.current === '3d' && !webglFailedRef.current;
+      const effectiveEngine: '3d' | 'svg' =
+        viewEngineRef.current === '3d' && !webglFailedRef.current ? '3d' : 'svg';
       const pngDataUrl =
-        canCapture3d && controllerRef.current
+        effectiveEngine === '3d' && controllerRef.current
           ? controllerRef.current.captureSnapshotDataUrl()
           : null;
-      return { pngDataUrl, renderMode: renderModeRef.current };
+      return { pngDataUrl, renderMode: renderModeRef.current, viewEngine: effectiveEngine };
     };
     return () => {
       captureSnapshotRef.current = null;
