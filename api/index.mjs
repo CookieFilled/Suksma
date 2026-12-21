@@ -4433,6 +4433,7 @@ function parseStrictIntParam(raw) {
 }
 function createApiApp() {
   const app = express();
+  app.disable("x-powered-by");
   app.set("trust proxy", 1);
   const PUBLIC_AGENTIC_FILES = /* @__PURE__ */ new Set([
     "/agent-manifest.json",
@@ -4610,7 +4611,33 @@ function createApiApp() {
         experimental_dipole_debye: MOLECULES[id].experimentalDipoleD
       })),
       benchmark_molecules: BENCHMARK_MOLECULES,
-      supported_methods: SUPPORTED_METHODS,
+      supported_methods: pyscf.reachable ? [
+        ...SUPPORTED_METHODS,
+        {
+          type: "PBE",
+          basis: "def2-svp",
+          label: "PBE / def2-SVP",
+          description: "Pure GGA DFT via PySCF with Stuttgart-Dresden ECPs for Z=37..86"
+        },
+        {
+          type: "PBE0",
+          basis: "def2-tzvp",
+          label: "PBE0 / def2-TZVP",
+          description: "Hybrid GGA DFT via PySCF with triple-zeta valence + ECPs for Z=37..86"
+        },
+        {
+          type: "B3LYP",
+          basis: "def2-svp",
+          label: "B3LYP / def2-SVP",
+          description: "Hybrid DFT via PySCF with Stuttgart-Dresden ECPs for heavy elements (Rb..Rn)"
+        },
+        {
+          type: "HF",
+          basis: "cc-pvdz",
+          label: "HF / cc-pVDZ",
+          description: "Dunning correlation-consistent double-zeta Hartree-Fock via PySCF"
+        }
+      ] : SUPPORTED_METHODS,
       heavy_element_policy: {
         pyscf_ecp_range: "Z=1..86 (use def2-svp or def2-tzvp for Z=37..86 Stuttgart-Dresden ECPs)",
         builtin_fallback_range: 'Z=87..118 (Fr..Og) and Z>36 on sto-3g/6-31g* route to the qualitative non-relativistic built-in TS scalar ECP fallback with validation.status="warn" and fallback_reason.'
@@ -5258,6 +5285,7 @@ function createApiApp() {
               });
             } else {
               const d = out.data;
+              const valObj = d.validation && typeof d.validation === "object" ? d.validation : void 0;
               results.push({
                 molecule: d.molecule ?? mol,
                 formula: d.formula,
@@ -5269,7 +5297,8 @@ function createApiApp() {
                 lumo_ev: d.lumo_ev,
                 gap_ev: d.gap_ev,
                 dipole_debye: d.dipole_debye,
-                validation_status: d.validation?.status ?? "unknown",
+                validation_status: valObj?.status ?? "unknown",
+                validation: valObj ?? { status: "unknown", checks: {}, notes: [] },
                 ok: true
               });
             }

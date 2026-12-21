@@ -11,7 +11,7 @@
   },
   "headers": [
     {
-      "source": "/((?!api/|mcp$|assets/|bridge/|runtime/|images/|\\.well-known/|agent-manifest\\.json|agent-mcp\\.json|links\\.json|llms\\.txt|robots\\.txt|quantum_chem\\.network\\.json|quantum_chem\\.hocon|site-actions\\.js).*)",
+      "source": "/((?!api/|mcp$|assets/|bridge/|runtime/|images/|\\.well-known/|agent-manifest\\.json|agent-mcp\\.json|links\\.json|llms\\.txt|robots\\.txt|sitemap\\.xml|favicon\\.svg|favicon\\.ico|og-image\\.png|quantum_chem\\.network\\.json|quantum_chem\\.hocon|site-actions\\.js).*)",
       "headers": [
         {
           "key": "Content-Security-Policy",
@@ -19,6 +19,34 @@
         },
         { "key": "X-Content-Type-Options", "value": "nosniff" },
         { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" }
+      ]
+    },
+    {
+      "source": "/sitemap\\.xml",
+      "headers": [
+        { "key": "Content-Type", "value": "application/xml; charset=utf-8" },
+        { "key": "Cache-Control", "value": "public, max-age=3600" }
+      ]
+    },
+    {
+      "source": "/favicon\\.svg",
+      "headers": [
+        { "key": "Content-Type", "value": "image/svg+xml" },
+        { "key": "Cache-Control", "value": "public, max-age=86400" }
+      ]
+    },
+    {
+      "source": "/favicon\\.ico",
+      "headers": [
+        { "key": "Content-Type", "value": "image/x-icon" },
+        { "key": "Cache-Control", "value": "public, max-age=86400" }
+      ]
+    },
+    {
+      "source": "/og-image\\.png",
+      "headers": [
+        { "key": "Content-Type", "value": "image/png" },
+        { "key": "Cache-Control", "value": "public, max-age=86400" }
       ]
     },
     {
@@ -103,7 +131,7 @@
       "destination": "/api"
     },
     {
-      "source": "/((?!api/|mcp$|assets/|bridge/|runtime/|images/|\\.well-known/|agent-manifest\\.json|agent-mcp\\.json|links\\.json|llms\\.txt|robots\\.txt|quantum_chem\\.network\\.json|quantum_chem\\.hocon|site-actions\\.js).*)",
+      "source": "/((?!api/|mcp$|assets/|bridge/|runtime/|images/|\\.well-known/|agent-manifest\\.json|agent-mcp\\.json|links\\.json|llms\\.txt|robots\\.txt|sitemap\\.xml|favicon\\.svg|favicon\\.ico|og-image\\.png|quantum_chem\\.network\\.json|quantum_chem\\.hocon|site-actions\\.js).*)",
       "destination": "/index.html"
     }
   ]

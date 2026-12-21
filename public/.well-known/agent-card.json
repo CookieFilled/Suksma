@@ -23,7 +23,7 @@
     {
       "id": "mcp-oracle",
       "name": "Read-Only Streamable HTTP MCP Endpoint",
-      "description": "Exposes get_quantum_capabilities, resolve_molecule_geometry, and verify_molecule_properties over POST /api/mcp (and /mcp) for external agents."
+      "description": "Exposes get_quantum_capabilities, list_supported_elements, resolve_molecule_geometry, verify_molecule_properties, and compare_molecules over POST /api/mcp (and /mcp) for external agents."
     }
   ],
   "defaultInputModes": ["text", "application/json"],
