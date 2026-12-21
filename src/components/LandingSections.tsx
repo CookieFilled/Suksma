@@ -418,7 +418,7 @@ export const LandingHero: React.FC<LandingHeroProps> = ({ onTryLive, onOpenWorkb
               transition={{ duration: 0.5, delay: 0.14, ease: REVEAL_EASE }}
               className="max-w-xl text-sm sm:text-[15.5px] text-[#475569] dark:text-[#94a3b8] leading-relaxed"
             >
-              Ask for any molecule, PubChem 3D compound, or periodic element in plain English. A 4-agent team solves real HF/DFT wavefunctions, validates them with <code className="font-mono text-[12px] text-[#005fb8] dark:text-[#7dd3fc]">qc-iodata</code>, renders the 3D orbital structure live, and builds publication-ready vector PDF reports.
+              Built for university undergraduates and small labs locked out of {'$5,000+'} commercial suites and HPC clusters — and as a verified oracle for other AI agents. Skip hallucinated chatbot math: ask in plain English, run audited HF/DFT with <code className="font-mono text-[12px] text-[#005fb8] dark:text-[#7dd3fc]">qc-iodata</code>, inspect 3D orbitals live, and export publication-grade PDFs.
             </motion.p>
           </div>
 
@@ -570,6 +570,65 @@ export const LandingStoryBelow: React.FC<LandingStoryBelowProps> = ({
 }) => {
   return (
     <div className="max-w-[1320px] w-full mx-auto px-4 sm:px-6 pb-20 space-y-24">
+      {/* Why Sūkṣma Exists — Social Impact & Scientific Integrity */}
+      <PopSection id="mission-story" className="space-y-6 scroll-mt-20">
+        <div className="max-w-3xl space-y-2">
+          <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-rose-600 dark:text-rose-400">
+            <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+            Why Sūkṣma Exists
+          </div>
+          <h2 className="text-2xl sm:text-4xl font-display font-bold tracking-[-0.025em] text-[#0f172a] dark:text-[#f8fafc]">
+            Undergrads shouldn&apos;t have to choose between {'$5,000'} software and hallucinated AI.
+          </h2>
+          <p className="text-sm sm:text-[15px] text-[#475569] dark:text-[#94a3b8] leading-relaxed">
+            Quantum chemistry courses teach Hartree-Fock, DFT, and frontier orbitals — yet most students lack paid Gaussian seats or Linux/HPC clusters. Turning to general-purpose chatbots just produces fake energies and wrong geometries.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {[
+            {
+              step: 'The Barrier',
+              accent: '#EA4335',
+              title: 'Expensive suites & fragile installs',
+              body: 'Commercial quantum packages cost thousands per seat, and compiling scientific Python stacks breaks everyday student laptops and lab machines.',
+            },
+            {
+              step: 'The Risk',
+              accent: '#FBBC05',
+              title: 'Confident LLM hallucinations',
+              body: 'Standard AI chats invent Hartree energies, dipoles, and bond lengths without running a single integral — eroding real physical intuition.',
+            },
+            {
+              step: 'The Fix',
+              accent: '#34A853',
+              title: 'Audited browser lab & agent oracle',
+              body: 'Zero-install HF/DFT + qc-iodata verification free in any browser (SVG + offline PDF fallback), and directly callable by peer research agents via /api/mcp.',
+            },
+          ].map((item, idx) => (
+            <PopCard
+              key={item.step}
+              delay={idx * 0.1}
+              className="rounded-xl border border-black/[0.09] dark:border-white/[0.11] bg-white/55 dark:bg-white/[0.035] backdrop-blur-lg p-5 space-y-2"
+              style={{ borderTopWidth: '3px', borderTopColor: item.accent }}
+            >
+              <span
+                className="text-[10.5px] font-mono uppercase tracking-wider font-semibold"
+                style={{ color: item.accent }}
+              >
+                {item.step}
+              </span>
+              <h3 className="text-[15px] font-display font-semibold text-[#0f172a] dark:text-[#f8fafc]">
+                {item.title}
+              </h3>
+              <p className="text-xs text-[#475569] dark:text-[#cbd5e1] leading-relaxed">
+                {item.body}
+              </p>
+            </PopCard>
+          ))}
+        </div>
+      </PopSection>
+
       {/* Beat 1: Multi-Agent Story */}
       <PopSection id="agents-story" className="relative space-y-6 scroll-mt-20">
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
@@ -893,7 +952,7 @@ export const LandingStoryBelow: React.FC<LandingStoryBelowProps> = ({
           Ready for the full scientific IDE?
         </h2>
         <p className="max-w-xl mx-auto text-sm text-[#475569] dark:text-[#cbd5e1]">
-          Jump into <code className="font-mono text-xs">/workbench</code> with your current conversation and 3D molecule still loaded — unlock all 118 elements, custom XYZ editing, resizable MO/SCF/DOS/Charges docks, multi-molecule benchmarks, and Molden inspection.
+          Built for every undergrad without an HPC cluster — and every agent that refuses to hallucinate science. Jump into <code className="font-mono text-xs">/workbench</code> with your conversation and 3D molecule still loaded.
         </p>
         <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
           <Magnetic strength={0.14} maxOffset={4}>
