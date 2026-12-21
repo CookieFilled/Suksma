@@ -250,16 +250,17 @@ export const AmbientFieldCanvas: React.FC = () => {
 
     const onResize = () => {
       resize();
-      if (reducedMotion) {
+      if (reducedMotion || window.innerWidth < 768) {
         drawFrame(getFrameState(), true);
       }
     };
 
+    const isMobileStatic = window.innerWidth < 768;
     resize();
     window.addEventListener('resize', onResize, { passive: true });
 
     let unsubscribe = () => {};
-    if (reducedMotion) {
+    if (reducedMotion || isMobileStatic) {
       drawFrame(getFrameState(), true);
     } else {
       drawFrame(getFrameState(), false);

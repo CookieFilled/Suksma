@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import {
   Play,
@@ -28,6 +28,7 @@ import {
   ArrowUpRight,
   Code2,
   Home,
+  Link2,
   Sparkles,
 } from 'lucide-react';
 import {
@@ -38,15 +39,11 @@ import {
 } from './quantum/constants';
 import { MoleculeViewer } from './components/MoleculeViewer';
 import { BenchmarkCharts, OrbitalAndScfCharts } from './components/OrbitalAndScfCharts';
-import { BenchmarkTable } from './components/BenchmarkTable';
 import { AgentRuntimePanel, type WorkbenchUiViewPatch, type WorkbenchUiViewResult } from './components/AgentRuntimePanel';
-import { SpecConformancePanel } from './components/SpecConformancePanel';
-import { PeriodicTableModal } from './components/PeriodicTableModal';
 import { AmbientFieldCanvas } from './components/AmbientFieldCanvas';
 import { CursorTrailCanvas } from './components/CursorTrailCanvas';
 import { BrandMark } from './components/BrandMark';
 import { Magnetic } from './components/Magnetic';
-import { PipelineShowcase } from './components/PipelineShowcase';
 import {
   GITHUB_REPO_URL,
   LandingHero,
@@ -54,7 +51,27 @@ import {
   LandingStoryBelow,
 } from './components/LandingSections';
 import { useMotionEngine } from './motion/SmoothScrollProvider';
+import { buildPermalinkSearch, parsePermalinkParams } from './utils/permalinks';
 import { downloadMoleculeCsv, downloadMoleculePdfSmart } from './utils/reportExport';
+
+const LazyBenchmarkTable = lazy(() =>
+  import('./components/BenchmarkTable').then((m) => ({ default: m.BenchmarkTable }))
+);
+const LazySpecConformancePanel = lazy(() =>
+  import('./components/SpecConformancePanel').then((m) => ({ default: m.SpecConformancePanel }))
+);
+const LazyPeriodicTableModal = lazy(() =>
+  import('./components/PeriodicTableModal').then((m) => ({ default: m.PeriodicTableModal }))
+);
+const LazyPipelineShowcase = lazy(() =>
+  import('./components/PipelineShowcase').then((m) => ({ default: m.PipelineShowcase }))
+);
+
+const ChunkFallback: React.FC<{ label: string }> = ({ label }) => (
+  <div className="p-6 text-xs font-mono text-[#64748b] dark:text-[#94a3b8]">
+    Loading {label}…
+  </div>
+);
 import type { MoleculeRenderMode } from './utils/molecule3d';
 import type {
   BenchmarkResponse,
@@ -434,7 +451,58 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
-    void runCalculation({ molecule: 'water', method: 'HF', basis: 'sto-3g', charge: 0 });
+    const pl = typeof window !== 'undefined' ? parsePermalinkParams(window.location.search) : {};
+    const initMethod: SolverMethodId = pl.method ?? 'HF';
+    const initBasis: SolverBasisId = pl.basis ?? 'sto-3g';
+    const initTarget = pl.molecule ?? 'water';
+
+    if (pl.workspaceTab) setWorkspaceTab(pl.workspaceTab);
+    if (pl.inspectorTab) setInspectorTab(pl.inspectorTab);
+    if (pl.renderMode) setViewerRenderMode(pl.renderMode);
+    if (pl.viewEngine) setViewerEngine(pl.viewEngine);
+    setMethod(initMethod);
+    setBasis(initBasis);
+
+    const runInitialTarget = async () => {
+      const lower = initTarget.toLowerCase();
+      if (Object.prototype.hasOwnProperty.call(MOLECULES, lower)) {
+        setSystemMode('presets');
+        setMolecule(lower);
+        await runCalculation({ molecule: lower, method: initMethod, basis: initBasis, charge: 0 });
+        return;
+      }
+      if (/^[A-Z][a-z]?$/.test(initTarget)) {
+        setSystemMode('elements');
+        setElementQuery(initTarget);
+        setMolecule(initTarget);
+        await runCalculation({ molecule: initTarget, method: initMethod, basis: initBasis, charge: 0 });
+        return;
+      }
+      // Named PubChem 3D compound in permalink (e.g. ?m=glycine)
+      try {
+        const res = await fetch(`/api/resolve-molecule?name=${encodeURIComponent(initTarget)}`);
+        if (!active) return;
+        if (res.ok) {
+          const mol = await res.json();
+          const q = typeof mol.charge === 'number' ? mol.charge : 0;
+          setSystemMode('xyz');
+          setXyzName(initTarget);
+          setXyzText(mol.xyz);
+          setCharge(q);
+          setPubchemQuery(initTarget);
+          setMolecule(initTarget);
+          await runCalculation({ molecule: initTarget, xyz: mol.xyz, charge: q, method: initMethod, basis: initBasis });
+          return;
+        }
+      } catch {
+        /* fall back to water if permalink lookup fails */
+      }
+      if (active) {
+        await runCalculation({ molecule: 'water', method: 'HF', basis: 'sto-3g', charge: 0 });
+      }
+    };
+
+    void runInitialTarget();
     void fetch('/api/capabilities')
       .then((resp) => (resp.ok ? resp.json() : null))
       .then((data) => {
@@ -456,6 +524,33 @@ export default function App() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    if (!isWorkbench || typeof window === 'undefined') return;
+    const targetMol =
+      systemMode === 'presets'
+        ? molecule
+        : systemMode === 'elements'
+          ? elementQuery.trim()
+          : xyzName.trim();
+    if (!targetMol) return;
+    const nextSearch = buildPermalinkSearch({
+      molecule: targetMol,
+      method,
+      basis,
+      workspaceTab,
+      inspectorTab,
+      renderMode: viewerRenderMode,
+      viewEngine: viewerEngine,
+    });
+    if (window.location.search !== nextSearch) {
+      try {
+        window.history.replaceState(null, '', `${window.location.pathname}${nextSearch}${window.location.hash}`);
+      } catch {
+        /* ignore history restrictions */
+      }
+    }
+  }, [isWorkbench, systemMode, molecule, elementQuery, xyzName, method, basis, workspaceTab, inspectorTab, viewerRenderMode, viewerEngine]);
 
   useEffect(() => {
     const onPopState = () => {
@@ -610,6 +705,61 @@ export default function App() {
   const handleSelectRow = (row: CalculationOutput) => {
     applyCalculationToWorkbench(row);
     scrollTo(0, { offset: 0 });
+  };
+
+  const copyWorkbenchPermalink = () => {
+    if (typeof window === 'undefined') return;
+    const targetMol =
+      systemMode === 'presets'
+        ? molecule
+        : systemMode === 'elements'
+          ? elementQuery.trim()
+          : xyzName.trim() || 'water';
+    const search = buildPermalinkSearch({
+      molecule: targetMol,
+      method,
+      basis,
+      workspaceTab,
+      inspectorTab,
+      renderMode: viewerRenderMode,
+      viewEngine: viewerEngine,
+    });
+    const shareUrl = `${window.location.origin}/workbench${search}`;
+    const showCopied = (msg: string) => {
+      setPdfNotice(msg);
+      window.setTimeout(() => {
+        setPdfNotice((cur) => (cur === msg ? null : cur));
+      }, 4000);
+    };
+    if (navigator.clipboard?.writeText) {
+      void navigator.clipboard
+        .writeText(shareUrl)
+        .then(() => showCopied(`Copied permalink: /workbench${search}`))
+        .catch(() => showCopied(shareUrl));
+    } else {
+      showCopied(shareUrl);
+    }
+  };
+
+  const triggerJudgeDemo = (kind: 'glycine' | 'fail-closed' | 'citeguard') => {
+    const input = document.querySelector<HTMLTextAreaElement | HTMLInputElement>(
+      '#agent-app #ns-input, #agent-app .ns-input, #agent-app textarea, #agent-app input[type="text"]'
+    );
+    const sendBtn = document.querySelector<HTMLButtonElement>(
+      '#agent-app #ns-send, #agent-app .ns-send, #agent-app button[type="submit"]'
+    );
+    const prompts: Record<typeof kind, string> = {
+      glycine: 'Solve glycine via PubChem 3D at B3LYP/6-31G*',
+      'fail-closed': 'Calculate aspirin at CCSD(T)',
+      citeguard: 'Ask CiteGuard Desk if there are retraction issues on aspirin DOI 10.1000/test',
+    };
+    if (input && sendBtn) {
+      input.value = prompts[kind];
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      sendBtn.click();
+    } else if (kind === 'glycine') {
+      void runQuickPlaygroundMolecule('glycine');
+    }
   };
 
   const triggerReportPdf = () => {
@@ -1606,6 +1756,16 @@ export default function App() {
 
               {workspaceTab === 'workbench' && (
                 <div className="flex items-center gap-1 px-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={copyWorkbenchPermalink}
+                    title="Copy shareable permalink for this molecule, method, basis, and view"
+                    aria-label="Copy shareable permalink"
+                    className="qb-interactive ide-btn-secondary inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-mono cursor-pointer"
+                  >
+                    <Link2 className="w-3 h-3 text-[#8b5cf6]" aria-hidden="true" />
+                    <span className="hidden xl:inline">Link</span>
+                  </button>
                   <Magnetic strength={0.14} maxOffset={3} disabled={!calculation || calcLoading}>
                     <button
                       type="button"
@@ -2123,12 +2283,14 @@ export default function App() {
                 transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
                 className="flex-1 min-h-0 ide-scroll-pane p-5 space-y-6"
               >
-                <BenchmarkTable
-                  benchmark={benchmark}
-                  running={benchLoading}
-                  onRunBenchmark={runFullBenchmark}
-                  onSelectRow={handleSelectRow}
-                />
+                <Suspense fallback={<ChunkFallback label="Benchmarks" />}>
+                  <LazyBenchmarkTable
+                    benchmark={benchmark}
+                    running={benchLoading}
+                    onRunBenchmark={runFullBenchmark}
+                    onSelectRow={handleSelectRow}
+                  />
+                </Suspense>
                 <BenchmarkCharts results={benchmark?.results ?? []} />
               </motion.div>
             )}
@@ -2142,7 +2304,9 @@ export default function App() {
                 transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
                 className="flex-1 min-h-0 ide-scroll-pane p-5"
               >
-                <PipelineShowcase calculation={calculation} />
+                <Suspense fallback={<ChunkFallback label="Pipeline" />}>
+                  <LazyPipelineShowcase calculation={calculation} />
+                </Suspense>
               </motion.div>
             )}
 
@@ -2155,7 +2319,9 @@ export default function App() {
                 transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
                 className="flex-1 min-h-0 ide-scroll-pane p-5"
               >
-                <SpecConformancePanel />
+                <Suspense fallback={<ChunkFallback label="Protocol" />}>
+                  <LazySpecConformancePanel />
+                </Suspense>
               </motion.div>
             )}
           </main>
@@ -2223,18 +2389,48 @@ export default function App() {
         </motion.div>
 
           {isLanding && (
-            <div className="mt-4 rounded-xl border border-black/[0.08] dark:border-white/[0.1] bg-white/50 dark:bg-white/[0.03] backdrop-blur-lg px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-              <p className="text-xs sm:text-[13px] text-[#334155] dark:text-[#cbd5e1]">
-                Want <strong className="text-[#0f172a] dark:text-white">custom XYZ editing</strong>, the <strong className="text-[#0f172a] dark:text-white">118-element periodic table</strong>, resizable <strong className="text-[#0f172a] dark:text-white">MO / SCF / DOS / Charges</strong> charts, multi-molecule benchmarks, and Protocol inspection?
-              </p>
-              <button
-                type="button"
-                onClick={() => navigateTo('workbench', 'workbench')}
-                className="qb-interactive rainbow-cta-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium whitespace-nowrap cursor-pointer"
-              >
-                <span>Open Full Workbench</span>
-                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-              </button>
+            <div className="mt-4 space-y-2.5">
+              <div className="rounded-xl border border-black/[0.08] dark:border-white/[0.1] bg-white/50 dark:bg-white/[0.03] backdrop-blur-lg px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+                <p className="text-xs sm:text-[13px] text-[#334155] dark:text-[#cbd5e1]">
+                  Want <strong className="text-[#0f172a] dark:text-white">custom XYZ editing</strong>, the <strong className="text-[#0f172a] dark:text-white">118-element periodic table</strong>, resizable <strong className="text-[#0f172a] dark:text-white">MO / SCF / DOS / Charges</strong> charts, multi-molecule benchmarks, and Protocol inspection?
+                </p>
+                <button
+                  type="button"
+                  onClick={() => navigateTo('workbench', 'workbench')}
+                  className="qb-interactive rainbow-cta-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium whitespace-nowrap cursor-pointer"
+                >
+                  <span>Open Full Workbench</span>
+                  <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+              </div>
+              <div className="rounded-xl border border-sky-500/20 bg-sky-500/[0.04] dark:bg-sky-500/[0.06] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+                <span className="text-[11px] font-mono uppercase tracking-wider text-[#005fb8] dark:text-[#7dd3fc] font-semibold">
+                  90s Judge Tour
+                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => triggerJudgeDemo('glycine')}
+                    className="qb-interactive px-2.5 py-1 rounded-md border border-emerald-500/35 bg-white/70 dark:bg-white/[0.05] text-[11px] font-mono text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/10 cursor-pointer"
+                  >
+                    1. Verify Glycine (PySCF)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => triggerJudgeDemo('fail-closed')}
+                    className="qb-interactive px-2.5 py-1 rounded-md border border-amber-500/35 bg-white/70 dark:bg-white/[0.05] text-[11px] font-mono text-amber-700 dark:text-amber-300 hover:bg-amber-500/10 cursor-pointer"
+                  >
+                    2. Fail-Closed CCSD(T)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => triggerJudgeDemo('citeguard')}
+                    className="qb-interactive px-2.5 py-1 rounded-md border border-violet-500/35 bg-white/70 dark:bg-white/[0.05] text-[11px] font-mono text-violet-700 dark:text-violet-300 hover:bg-violet-500/10 cursor-pointer"
+                  >
+                    3. CiteGuard Peer Flow
+                  </button>
+                </div>
+              </div>
             </div>
           )}
         </section>
@@ -2341,12 +2537,16 @@ export default function App() {
           )}
         </AnimatePresence>
 
-        <PeriodicTableModal
-          open={periodicOpen}
-          selectedSymbol={systemMode === 'elements' ? elementQuery : undefined}
-          onClose={() => setPeriodicOpen(false)}
-          onSelectTarget={handleSelectFromPeriodicTable}
-        />
+        {periodicOpen && (
+          <Suspense fallback={null}>
+            <LazyPeriodicTableModal
+              open={periodicOpen}
+              selectedSymbol={systemMode === 'elements' ? elementQuery : undefined}
+              onClose={() => setPeriodicOpen(false)}
+              onSelectTarget={handleSelectFromPeriodicTable}
+            />
+          </Suspense>
+        )}
       </div>
     </MotionConfig>
   );
