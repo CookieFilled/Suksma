@@ -59,6 +59,72 @@ const ELEMENT_Z_MAP = new Map<string, number>(
   ELEMENTS.map((el) => [el.symbol.toLowerCase(), el.z])
 );
 
+function isLlmProxyOriginAllowed(req: Request): { allowed: boolean; echoOrigin: string | null } {
+  const originHeader = typeof req.headers.origin === 'string' ? req.headers.origin.trim() : '';
+  if (!originHeader) {
+    // Allow non-browser or same-origin callers that omit Origin (e.g., local curl / server checks).
+    return { allowed: true, echoOrigin: null };
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(originHeader);
+  } catch {
+    return { allowed: false, echoOrigin: null };
+  }
+  const hostname = parsed.hostname.toLowerCase();
+  const isLocal = hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '::1' || hostname === '[::1]';
+  const reqHost = (typeof req.headers['x-forwarded-host'] === 'string'
+    ? req.headers['x-forwarded-host'].split(',')[0]
+    : req.headers.host || ''
+  )
+    .trim()
+    .toLowerCase()
+    .split(':')[0];
+  const envAllowed = new Set(
+    (process.env.ALLOWED_LLM_ORIGINS || '')
+      .split(',')
+      .map((s) => s.trim().toLowerCase().replace(/\/+$/, ''))
+      .filter(Boolean)
+  );
+  const normalizedOrigin = `${parsed.protocol}//${parsed.host}`.toLowerCase();
+  if (
+    isLocal ||
+    hostname === 'suksma-alpha.vercel.app' ||
+    (reqHost && hostname === reqHost) ||
+    envAllowed.has(normalizedOrigin)
+  ) {
+    return { allowed: true, echoOrigin: originHeader };
+  }
+  return { allowed: false, echoOrigin: null };
+}
+
+function annotateBuiltinFallback(
+  result: Record<string, unknown>,
+  reason: string
+): Record<string, unknown> {
+  const validation = (result.validation as {
+    status?: string;
+    checks?: Record<string, unknown>;
+    notes?: string[];
+  }) ?? { status: 'warn', checks: {}, notes: [] };
+  const checks = { ...(validation.checks ?? {}), fallback_used: true };
+  const notes = Array.isArray(validation.notes) ? [...validation.notes] : [];
+  if (!notes.some((n) => n.includes('Fallback notice:'))) {
+    notes.push(`Fallback notice: ${reason}`);
+  }
+  return {
+    ...result,
+    fallback_used: true,
+    fallback_reason: reason,
+    validation: {
+      ...validation,
+      status: validation.status === 'fail' ? 'fail' : 'warn',
+      checks,
+      notes,
+    },
+  };
+}
+
 function getMaxAtomicNumber(spec: ReturnType<typeof resolveSystemSpec>): number {
   let maxZ = 0;
   for (const atom of spec.atoms) {
@@ -217,7 +283,32 @@ export function createApiApp(): express.Express {
         return;
       }
     }
-    if (req.path.startsWith('/api/') || req.path === '/mcp') {
+    if (req.path.startsWith('/api/llm/')) {
+      const originCheck = isLlmProxyOriginAllowed(req);
+      res.setHeader('Vary', 'Origin');
+      if (!originCheck.allowed) {
+        if (req.method === 'OPTIONS') {
+          res.status(403).end();
+          return;
+        }
+        res
+          .status(403)
+          .type('text/plain')
+          .send(
+            'Cross-origin access to this publisher-funded LLM proxy is disabled. Use your own API key in AI model settings.'
+          );
+        return;
+      }
+      if (originCheck.echoOrigin) {
+        res.setHeader('Access-Control-Allow-Origin', originCheck.echoOrigin);
+      }
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+      if (req.method === 'OPTIONS') {
+        res.status(204).end();
+        return;
+      }
+    } else if (req.path.startsWith('/api/') || req.path === '/mcp') {
       res.setHeader('Access-Control-Allow-Origin', '*');
       res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
       res.setHeader(
@@ -363,6 +454,11 @@ export function createApiApp(): express.Express {
       })),
       benchmark_molecules: BENCHMARK_MOLECULES,
       supported_methods: SUPPORTED_METHODS,
+      heavy_element_policy: {
+        pyscf_ecp_range: 'Z=1..86 (use def2-svp or def2-tzvp for Z=37..86 Stuttgart-Dresden ECPs)',
+        builtin_fallback_range:
+          'Z=87..118 (Fr..Og) and Z>36 on sto-3g/6-31g* route to the qualitative non-relativistic built-in TS scalar ECP fallback with validation.status="warn" and fallback_reason.',
+      },
       validation_checks: [
         'scf_converged (DIIS RHF/UHF energy + density matrix convergence)',
         'symmetry_zero_dipole (|mu| < 0.01 D for atomic, Td, D2h, D6h, D_inf_h systems)',
@@ -542,6 +638,7 @@ export function createApiApp(): express.Express {
       };
     }
 
+    let fallbackReason: string | null = null;
     if (pyscfConfig.baseUrl) {
       const useBuiltinHeavy = shouldUseBuiltinForHeavyBasis(
         resolvedSpec,
@@ -549,7 +646,13 @@ export function createApiApp(): express.Express {
         basis,
         pyscfConfig.allowFallback
       );
-      if (!useBuiltinHeavy) {
+      if (useBuiltinHeavy) {
+        const maxZ = getMaxAtomicNumber(resolvedSpec);
+        fallbackReason =
+          maxZ > 86
+            ? `Element Z=${maxZ} exceeds PySCF def2-ECP coverage (Z=1..86); used qualitative non-relativistic built-in TS scalar ECP.`
+            : `PySCF ${basis} lacks all-electron parameters for Z=${maxZ} (>36); used built-in TS scalar valence ECP. Choose def2-svp or def2-tzvp for PySCF Stuttgart-Dresden ECPs.`;
+      } else {
         const pyscfRes = await requestPyscfCalculation(
           toPyscfPayload(resolvedSpec, method, basis),
           pyscfConfig
@@ -570,6 +673,7 @@ export function createApiApp(): express.Express {
             },
           };
         }
+        fallbackReason = `PySCF backend unavailable (${pyscfRes.error}); used built-in TS fallback solver.`;
       }
     }
 
@@ -584,7 +688,11 @@ export function createApiApp(): express.Express {
         method: method as MethodId,
         basis: basis as BasisId,
       });
-      return { ok: true, data: tagBuiltinFallback(result) as unknown as Record<string, unknown> };
+      const tagged = tagBuiltinFallback(result) as unknown as Record<string, unknown>;
+      return {
+        ok: true,
+        data: fallbackReason ? annotateBuiltinFallback(tagged, fallbackReason) : tagged,
+      };
     } catch (err) {
       return {
         ok: false,
@@ -1170,6 +1278,21 @@ export function createApiApp(): express.Express {
       const body = req.body ?? {};
       if (!Array.isArray(body.messages) || body.messages.length === 0) {
         res.status(400).type('text/plain').send('Request must include a non-empty messages array.');
+        return;
+      }
+      if (body.messages.length > 48) {
+        res
+          .status(400)
+          .type('text/plain')
+          .send('Too many messages in one request (max 48). Start a new chat or use your own API key in Settings.');
+        return;
+      }
+      const totalChars = JSON.stringify(body.messages).length;
+      if (totalChars > 120_000) {
+        res
+          .status(413)
+          .type('text/plain')
+          .send('Prompt exceeds the site free-proxy size limit (120 KB). Start a new chat or switch to BYOK in Settings.');
         return;
       }
 

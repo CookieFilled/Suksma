@@ -27,6 +27,9 @@ export interface ValidationResult {
     symmetry_zero_dipole?: boolean;
     molden_roundtrip?: boolean;
     iodata_roundtrip: boolean;
+    spin_contamination?: boolean;
+    relativistic_approximation?: boolean;
+    fallback_used?: boolean;
   };
   notes: string[];
 }
@@ -84,6 +87,8 @@ export interface CalculationOutput {
   engine?: string;
   engine_version?: string;
   engine_mode?: 'pyscf' | 'builtin-ts';
+  fallback_used?: boolean;
+  fallback_reason?: string;
   iodata_auditor?: string;
   charge: number;
   spin: number;

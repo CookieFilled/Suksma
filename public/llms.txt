@@ -26,5 +26,6 @@ Tools:
 ## Scientific Boundaries (Fail-Closed)
 - Supported methods: `HF`, `B3LYP`, `PBE`, `PBE0` (PySCF); `HF`, `B3LYP` (`builtin-ts` fallback).
 - Supported bases: `sto-3g`, `3-21g`, `6-31g*`, `def2-svp`, `def2-tzvp`, `cc-pvdz`.
+- Heavy-element coverage: PySCF Stuttgart-Dresden ECPs (`def2-svp` / `def2-tzvp`) cover `Z=1..86` quantitatively; `Z=87..118` (`Fr..Og`) or `Z>36` on `sto-3g`/`6-31g*` uses the qualitative non-relativistic `builtin-ts` scalar valence ECP fallback and returns `validation.status: "warn"` with `fallback_reason`.
 - Rejected explicitly: MP2, CCSD(T), geometry optimization, solvation models, and systems >25 atoms.
 - External peer (consent-gated): [CiteGuard Desk](https://citeguard-desk.netlify.app/) for scholarly DOI retraction and citation checks.

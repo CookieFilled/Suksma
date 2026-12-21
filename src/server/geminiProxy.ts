@@ -53,6 +53,7 @@ export interface OpenAIChatRequestBody {
   model?: string;
   messages: OpenAIChatMessage[];
   stream?: boolean;
+  max_tokens?: number;
   tools?: OpenAIToolDefinition[];
   tool_choice?:
     | 'auto'
@@ -65,6 +66,7 @@ export interface MappedGeminiRequest {
   model: string;
   contents: Content[];
   systemInstruction?: string;
+  maxOutputTokens?: number;
   tools?: Array<{ functionDeclarations: FunctionDeclaration[] }>;
   toolConfig?: ToolConfig;
 }
@@ -224,9 +226,16 @@ export function buildGeminiRequestFromOpenAI(body: OpenAIChatRequestBody): Mappe
     }
   }
 
+  const rawMaxTokens = Number(body.max_tokens);
+  const maxOutputTokens =
+    Number.isFinite(rawMaxTokens) && rawMaxTokens > 0
+      ? Math.min(Math.floor(rawMaxTokens), 2048)
+      : 2048;
+
   return {
     model,
     contents,
+    maxOutputTokens,
     ...(systemParts.length > 0 ? { systemInstruction: systemParts.join('\n\n') } : {}),
     ...(tools ? { tools } : {}),
     ...(toolConfig ? { toolConfig } : {}),
@@ -404,6 +413,7 @@ export async function generateGeminiWithFallback(
 > {
   const baseConfig = {
     ...(mapped.systemInstruction ? { systemInstruction: mapped.systemInstruction } : {}),
+    ...(mapped.maxOutputTokens ? { maxOutputTokens: mapped.maxOutputTokens } : {}),
     ...(mapped.tools ? { tools: mapped.tools } : {}),
     ...(mapped.toolConfig ? { toolConfig: mapped.toolConfig } : {}),
   };

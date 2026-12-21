@@ -1476,6 +1476,9 @@ def _execute_pyscf_job(
         audit_note,
     ]
 
+    SPIN_CONTAM_WARN = 0.25
+    DIPOLE_WARN_D = 0.5
+
     if meta["is_symmetric_nonpolar"]:
         zero_ok = dip_mag < 0.01
         checks["symmetry_zero_dipole"] = zero_ok
@@ -1487,10 +1490,33 @@ def _execute_pyscf_job(
 
     if not converged or not molden_ok:
         status = "fail"
-    elif checks.get("symmetry_zero_dipole") is False:
-        status = "warn"
     else:
         status = "pass"
+        if checks.get("symmetry_zero_dipole") is False:
+            status = "warn"
+
+        if s2_expectation is not None and s2_exact is not None:
+            spin_contam = abs(s2_expectation - s2_exact)
+            notes.append(
+                f"Open-shell multiplicity {int(mol.spin) + 1}: "
+                f"<S^2> = {s2_expectation:.4f} (pure S(S+1) = {s2_exact:.4f})"
+            )
+            if spin_contam > SPIN_CONTAM_WARN:
+                checks["spin_contamination"] = False
+                status = "warn"
+                notes.append(
+                    f"Elevated spin contamination (d<S^2> = {spin_contam:.3f} > {SPIN_CONTAM_WARN}) in unrestricted reference."
+                )
+            else:
+                checks["spin_contamination"] = True
+
+        if (not meta["is_symmetric_nonpolar"]) and meta["experimental_dipole_d"] is not None:
+            exp_d = float(meta["experimental_dipole_d"])
+            if abs(dip_mag - exp_d) > DIPOLE_WARN_D:
+                status = "warn"
+                notes.append(
+                    f"Computed dipole deviates by {abs(dip_mag - exp_d):.3f} D (> {DIPOLE_WARN_D} D) from gas-phase reference."
+                )
 
     result: dict[str, Any] = {
         "molecule": meta["id"],

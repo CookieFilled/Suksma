@@ -90,10 +90,20 @@ export function validateCalculation(
     ? 'pass'
     : 'fail';
 
+  const maxZ = spec.atoms.reduce((m, a) => Math.max(m, a.atomicNumber), 0);
   if (spec.usesEcp) {
     const frozen = spec.totalNuclearElectrons - spec.totalEffectiveElectrons;
     notes.push(
       `Scalar Valence-ECP active for Z>36: ${spec.totalEffectiveElectrons} active valence e- (${frozen} core e- frozen)`
+    );
+  }
+  if (maxZ > 86) {
+    checks.relativistic_approximation = false;
+    if (status === 'pass') {
+      status = 'warn';
+    }
+    notes.push(
+      `Superheavy element (Z=${maxZ} > 86): non-relativistic scalar ECP omits spin-orbit and relativistic effects; treat results as qualitative.`
     );
   }
 
@@ -102,9 +112,14 @@ export function validateCalculation(
     notes.push(
       `Open-shell multiplicity ${spec.spin + 1}: <S^2> = ${s2Expectation.toFixed(4)} (pure S(S+1) = ${s2Exact.toFixed(4)})`
     );
-    if (status === 'pass' && spinContam > 0.25) {
-      status = 'warn';
+    if (spinContam > 0.25) {
+      checks.spin_contamination = false;
+      if (status === 'pass') {
+        status = 'warn';
+      }
       notes.push(`Elevated spin contamination (${spinContam.toFixed(3)}) in unrestricted reference`);
+    } else {
+      checks.spin_contamination = true;
     }
   }
 
