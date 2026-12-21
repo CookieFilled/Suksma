@@ -192,14 +192,199 @@ export const LandingNavbar: React.FC<LandingNavbarProps> = ({
   );
 };
 
+const EN_GLYPHS = ['S', 'ū', 'k', 'ṣ', 'm', 'a'] as const;
+
+const HeroTitleMorph: React.FC = () => {
+  const [active, setActive] = useState(false);
+
+  return (
+    <div className="space-y-1">
+      <h1 className="text-5xl sm:text-7xl font-display font-bold tracking-[-0.035em] leading-[1.06] text-[#0f172a] dark:text-[#f8fafc]">
+        <span
+          tabIndex={0}
+          role="button"
+          data-testid="hero-title-morph"
+          data-title-state={active ? 'hindi' : 'english'}
+          aria-label="Sūkṣma — Sanskrit सूक्ष्म, meaning subtle or atomic. Hover or focus to reveal Devanagari script."
+          onMouseEnter={() => setActive(true)}
+          onMouseLeave={() => setActive(false)}
+          onFocus={() => setActive(true)}
+          onBlur={() => setActive(false)}
+          onPointerUp={(e) => {
+            if (e.pointerType === 'touch') setActive((v) => !v);
+          }}
+          style={{ perspective: '900px' }}
+          className="relative inline-grid place-items-start py-1.5 pr-4 cursor-pointer select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4285F4]/60 rounded-xl"
+        >
+          {/* Ambient radial prism glow that blooms during the quantum morph */}
+          <motion.span
+            aria-hidden="true"
+            initial={false}
+            animate={{
+              opacity: active ? 0.55 : 0,
+              scale: active ? 1.18 : 0.72,
+            }}
+            transition={{ duration: 0.55, ease: REVEAL_EASE }}
+            style={{
+              background:
+                'radial-gradient(60% 70% at 45% 50%, rgba(66,133,244,0.45) 0%, rgba(139,92,246,0.28) 45%, rgba(52,168,83,0.18) 72%, transparent 100%)',
+            }}
+            className="pointer-events-none absolute -inset-x-6 -inset-y-3 blur-2xl -z-10 rounded-full"
+          />
+
+          {/* English IAST layer: continuous rainbow gradient split per glyph for kinetic wave flip */}
+          <span
+            lang="en"
+            aria-hidden={active}
+            className="col-start-1 row-start-1 inline-flex items-baseline leading-[1.18] whitespace-nowrap"
+          >
+            {EN_GLYPHS.map((ch, idx) => (
+              <motion.span
+                key={`${ch}-${idx}`}
+                initial={false}
+                animate={
+                  active
+                    ? {
+                        opacity: 0,
+                        y: -26,
+                        rotateX: 72,
+                        scale: 0.82,
+                        filter: 'blur(6px)',
+                      }
+                    : {
+                        opacity: 1,
+                        y: 0,
+                        rotateX: 0,
+                        scale: 1,
+                        filter: 'blur(0px)',
+                      }
+                }
+                transition={{
+                  duration: active ? 0.42 : 0.5,
+                  delay: active ? idx * 0.04 : (EN_GLYPHS.length - 1 - idx) * 0.032 + 0.08,
+                  ease: REVEAL_EASE,
+                }}
+                style={{
+                  display: 'inline-block',
+                  transformOrigin: '50% 80%',
+                  backgroundSize: '600% 100%',
+                  backgroundPosition: `${(idx / (EN_GLYPHS.length - 1)) * 100}% 0%`,
+                  willChange: 'transform, opacity, filter',
+                }}
+                className="brand-suksma-gradient bg-clip-text text-transparent"
+              >
+                {ch}
+              </motion.span>
+            ))}
+          </span>
+
+          {/* Hindi Devanagari layer: unbroken ligature shaping with liquid clip-path sweep reveal */}
+          <motion.span
+            lang="hi"
+            aria-hidden={!active}
+            initial={false}
+            animate={
+              active
+                ? {
+                    opacity: 1,
+                    y: 0,
+                    scale: 1,
+                    filter: 'blur(0px)',
+                    clipPath: 'inset(-15% -6% -26% -6%)',
+                  }
+                : {
+                    opacity: 0,
+                    y: 14,
+                    scale: 0.94,
+                    filter: 'blur(6px)',
+                    clipPath: 'inset(-15% 106% -26% -6%)',
+                  }
+            }
+            transition={{
+              duration: active ? 0.62 : 0.36,
+              delay: active ? 0.08 : 0,
+              ease: REVEAL_EASE,
+            }}
+            style={{ willChange: 'transform, opacity, clip-path, filter' }}
+            className="relative col-start-1 row-start-1 inline-block leading-[1.24] whitespace-nowrap"
+          >
+            <span className="font-devanagari brand-suksma-gradient bg-clip-text text-transparent">
+              सूक्ष्म
+            </span>
+            {/* Prism underline outside bg-clip-text so it glows brightly in both themes */}
+            <motion.span
+              aria-hidden="true"
+              initial={false}
+              animate={{
+                scaleX: active ? 1 : 0,
+                opacity: active ? 1 : 0,
+              }}
+              transition={{ duration: 0.5, delay: active ? 0.14 : 0, ease: REVEAL_EASE }}
+              style={{
+                transformOrigin: '0% 50%',
+                backgroundImage:
+                  'linear-gradient(90deg, #4285F4 0%, #EA4335 34%, #FBBC05 68%, #34A853 100%)',
+              }}
+              className="pointer-events-none absolute -bottom-1 left-0 right-0 h-[3px] rounded-full shadow-[0_0_16px_rgba(66,133,244,0.85)]"
+            />
+          </motion.span>
+
+          {/* Luminous tilted laser scan beam sweeping left -> right right on transition */}
+          <motion.span
+            aria-hidden="true"
+            initial={false}
+            animate={
+              active
+                ? { x: ['-30%', '260%'], opacity: [0, 0.95, 0.8, 0] }
+                : { x: ['260%', '-30%'], opacity: [0, 0.75, 0] }
+            }
+            transition={{ duration: 0.65, ease: [0.32, 0.05, 0.25, 1] }}
+            style={{
+              background:
+                'linear-gradient(90deg, transparent 0%, rgba(96,165,250,0.4) 30%, rgba(255,255,255,0.95) 52%, rgba(167,139,250,0.45) 75%, transparent 100%)',
+              transform: 'skewX(-18deg)',
+              mixBlendMode: 'screen',
+            }}
+            className="pointer-events-none absolute top-0 bottom-0 left-0 w-16 blur-[3px]"
+          />
+        </span>
+      </h1>
+
+      {/* Fixed-height Sanskrit etymology micro-caption (zero layout shift!) */}
+      <div className="relative h-5 overflow-hidden text-[11px] font-mono">
+        <motion.span
+          initial={false}
+          animate={{ opacity: active ? 0 : 0.58, y: active ? -12 : 0 }}
+          transition={{ duration: 0.3, ease: REVEAL_EASE }}
+          className="absolute left-0 top-0 text-[#64748b] dark:text-[#94a3b8] inline-flex items-center gap-1.5"
+        >
+          <span className="w-1.5 h-1.5 rounded-full bg-[#4285F4]/70" aria-hidden="true" />
+          hover title · सूक्ष्म
+        </motion.span>
+        <motion.span
+          initial={false}
+          animate={{ opacity: active ? 1 : 0, y: active ? 0 : 12 }}
+          transition={{ duration: 0.35, delay: active ? 0.12 : 0, ease: REVEAL_EASE }}
+          className="absolute left-0 top-0 text-[#334155] dark:text-[#e2e8f0] whitespace-nowrap inline-flex items-center gap-1.5"
+        >
+          <span className="w-1.5 h-1.5 rounded-full bg-[#34A853]" aria-hidden="true" />
+          <span className="font-devanagari font-semibold">सूक्ष्म</span>
+          <span className="opacity-50">·</span>
+          <span className="text-[#005fb8] dark:text-[#7dd3fc]">/ˈsuːkʂ.mə/</span>
+          <span className="opacity-50">·</span>
+          <span className="italic">Sanskrit: subtle, atomic, infinitesimal</span>
+        </motion.span>
+      </div>
+    </div>
+  );
+};
+
 interface LandingHeroProps {
   onTryLive: () => void;
   onOpenWorkbench: () => void;
 }
 
 export const LandingHero: React.FC<LandingHeroProps> = ({ onTryLive, onOpenWorkbench }) => {
-  const [titleHovered, setTitleHovered] = useState(false);
-
   return (
     <section
       id="hero"
@@ -227,46 +412,7 @@ export const LandingHero: React.FC<LandingHeroProps> = ({ onTryLive, onOpenWorkb
           </motion.div>
 
           <div className="space-y-3">
-            <h1 className="text-5xl sm:text-7xl font-display font-bold tracking-[-0.035em] leading-[1.06] text-[#0f172a] dark:text-[#f8fafc]">
-              <span
-                tabIndex={0}
-                data-testid="hero-title-morph"
-                data-title-state={titleHovered ? 'hindi' : 'english'}
-                aria-label="Sūkṣma (सूक्ष्म)"
-                onMouseEnter={() => setTitleHovered(true)}
-                onMouseLeave={() => setTitleHovered(false)}
-                onFocus={() => setTitleHovered(true)}
-                onBlur={() => setTitleHovered(false)}
-                className="relative inline-grid place-items-start py-1 pr-2 cursor-default select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4285F4]/60 rounded-xl"
-              >
-                <motion.span
-                  lang="en"
-                  initial={false}
-                  animate={{
-                    opacity: titleHovered ? 0 : 1,
-                    y: titleHovered ? -12 : 0,
-                    scale: titleHovered ? 0.96 : 1,
-                  }}
-                  transition={{ duration: 0.28, ease: REVEAL_EASE }}
-                  className="col-start-1 row-start-1 brand-suksma-gradient bg-clip-text text-transparent leading-[1.16]"
-                >
-                  Sūkṣma
-                </motion.span>
-                <motion.span
-                  lang="hi"
-                  initial={false}
-                  animate={{
-                    opacity: titleHovered ? 1 : 0,
-                    y: titleHovered ? 0 : 12,
-                    scale: titleHovered ? 1 : 0.96,
-                  }}
-                  transition={{ duration: 0.28, ease: REVEAL_EASE }}
-                  className="col-start-1 row-start-1 font-devanagari brand-suksma-gradient bg-clip-text text-transparent leading-[1.24]"
-                >
-                  सूक्ष्म
-                </motion.span>
-              </span>
-            </h1>
+            <HeroTitleMorph />
             <MaskedText
               as="p"
               text="Quantum chemistry you can talk to — backed by real ab-initio physics."
