@@ -783,7 +783,7 @@ export default function App() {
           aria-label={isLanding ? 'Interactive quantum chemistry playground' : 'Quantum chemistry workbench'}
           className={
             isLanding
-              ? 'max-w-[1320px] w-full mx-auto px-4 sm:px-6 pb-20 scroll-mt-20'
+              ? 'max-w-[1320px] w-full mx-auto px-4 sm:px-6 pt-14 sm:pt-20 pb-20 scroll-mt-20'
               : 'flex-1 min-h-0 flex flex-col'
           }
         >

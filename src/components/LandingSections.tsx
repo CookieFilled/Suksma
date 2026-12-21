@@ -23,6 +23,13 @@ import {
 import { BrandMark } from './BrandMark';
 import { Magnetic } from './Magnetic';
 import { MaskedText } from './MaskedText';
+import {
+  AgentNetworkGraphic,
+  BenzeneWatermark,
+  ContourReportGraphic,
+  HeroMoleculeMorph,
+  OrbitalLobeGraphic,
+} from './ChemistryGraphics';
 
 export const GITHUB_REPO_URL = 'https://github.com/CookieFilled/Suksma';
 
@@ -196,148 +203,181 @@ export const LandingHero: React.FC<LandingHeroProps> = ({ onTryLive, onOpenWorkb
   return (
     <section
       id="hero"
-      className="relative max-w-[1360px] w-full mx-auto px-4 sm:px-6 pt-10 pb-8 sm:pt-14 sm:pb-10"
+      className="relative min-h-[calc(100vh-3.5rem)] w-full flex flex-col justify-center overflow-x-clip"
     >
-      <div className="max-w-4xl mx-auto text-center space-y-5">
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.45, ease: REVEAL_EASE }}
-          className="inline-flex flex-wrap items-center justify-center gap-2 px-3 py-1 rounded-full rainbow-glass-track text-[11px] font-mono text-[#334155] dark:text-[#e2e8f0]"
-        >
-          <Sparkles className="w-3.5 h-3.5 text-[#4285F4]" aria-hidden="true" />
-          <span>Open Agentic Web Challenge</span>
-          <span className="opacity-40">·</span>
-          <span className="text-emerald-700 dark:text-emerald-300">PySCF 2.9.0 + qc-iodata</span>
-          <span className="opacity-40">·</span>
-          <span>Z = 1..118</span>
-        </motion.div>
+      {/* Subtle rotating chemistry watermarks in the far background */}
+      <BenzeneWatermark className="hidden lg:block absolute -top-12 -left-20 w-72 h-72 text-[#4285F4] opacity-[0.055] dark:opacity-[0.06]" />
+      <BenzeneWatermark className="hidden lg:block absolute -bottom-16 -right-16 w-80 h-80 text-[#8b5cf6] opacity-[0.05] dark:opacity-[0.055]" />
 
-        <div className="space-y-2.5">
-          <h1 className="text-4xl sm:text-6xl font-display font-bold tracking-[-0.03em] leading-[1.12] text-[#0f172a] dark:text-[#f8fafc]">
-            <span
-              tabIndex={0}
-              data-testid="hero-title-morph"
-              data-title-state={titleHovered ? 'hindi' : 'english'}
-              aria-label="Sūkṣma (सूक्ष्म)"
-              onMouseEnter={() => setTitleHovered(true)}
-              onMouseLeave={() => setTitleHovered(false)}
-              onFocus={() => setTitleHovered(true)}
-              onBlur={() => setTitleHovered(false)}
-              className="relative inline-grid place-items-center py-1 px-2 cursor-default select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4285F4]/60 rounded-xl"
-            >
-              <motion.span
-                lang="en"
-                initial={false}
-                animate={{
-                  opacity: titleHovered ? 0 : 1,
-                  y: titleHovered ? -10 : 0,
-                  scale: titleHovered ? 0.96 : 1,
-                }}
-                transition={{ duration: 0.28, ease: REVEAL_EASE }}
-                className="col-start-1 row-start-1 brand-suksma-gradient bg-clip-text text-transparent leading-[1.2]"
-              >
-                Sūkṣma
-              </motion.span>
-              <motion.span
-                lang="hi"
-                initial={false}
-                animate={{
-                  opacity: titleHovered ? 1 : 0,
-                  y: titleHovered ? 0 : 10,
-                  scale: titleHovered ? 1 : 0.96,
-                }}
-                transition={{ duration: 0.28, ease: REVEAL_EASE }}
-                className="col-start-1 row-start-1 font-devanagari brand-suksma-gradient bg-clip-text text-transparent leading-[1.28]"
-              >
-                सूक्ष्म
-              </motion.span>
-            </span>
-          </h1>
-          <MaskedText
-            as="p"
-            text="Quantum chemistry you can talk to — backed by real ab-initio physics."
-            immediate
-            delay={0.08}
-            className="text-lg sm:text-2xl font-display font-medium tracking-[-0.015em] text-[#1e293b] dark:text-[#e2e8f0]"
-          />
-          <motion.p
+      <div className="relative z-10 max-w-[1320px] w-full mx-auto px-4 sm:px-6 py-12 lg:py-16 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+        {/* Left Column: Left-Aligned Title, Story Copy, CTAs & Quick Metrics */}
+        <div className="lg:col-span-7 text-left space-y-6">
+          <motion.div
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, delay: 0.14, ease: REVEAL_EASE }}
-            className="max-w-2xl mx-auto text-sm sm:text-[15px] text-[#475569] dark:text-[#94a3b8] leading-relaxed"
+            transition={{ duration: 0.45, ease: REVEAL_EASE }}
+            className="inline-flex flex-wrap items-center gap-2 px-3 py-1 rounded-full rainbow-glass-track text-[11px] font-mono text-[#334155] dark:text-[#e2e8f0]"
           >
-            Ask for any molecule, PubChem 3D compound, or periodic element in plain English. A 4-agent team solves real HF/DFT wavefunctions, validates them with <code className="font-mono text-[12px] text-[#005fb8] dark:text-[#7dd3fc]">qc-iodata</code>, renders the 3D orbital structure live, and builds publication-ready vector PDF reports.
-          </motion.p>
+            <Sparkles className="w-3.5 h-3.5 text-[#4285F4]" aria-hidden="true" />
+            <span>Open Agentic Web Challenge</span>
+            <span className="opacity-40">·</span>
+            <span className="text-emerald-700 dark:text-emerald-300">PySCF 2.9.0 + qc-iodata</span>
+            <span className="opacity-40">·</span>
+            <span>Z = 1..118</span>
+          </motion.div>
+
+          <div className="space-y-3">
+            <h1 className="text-5xl sm:text-7xl font-display font-bold tracking-[-0.035em] leading-[1.06] text-[#0f172a] dark:text-[#f8fafc]">
+              <span
+                tabIndex={0}
+                data-testid="hero-title-morph"
+                data-title-state={titleHovered ? 'hindi' : 'english'}
+                aria-label="Sūkṣma (सूक्ष्म)"
+                onMouseEnter={() => setTitleHovered(true)}
+                onMouseLeave={() => setTitleHovered(false)}
+                onFocus={() => setTitleHovered(true)}
+                onBlur={() => setTitleHovered(false)}
+                className="relative inline-grid place-items-start py-1 pr-2 cursor-default select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4285F4]/60 rounded-xl"
+              >
+                <motion.span
+                  lang="en"
+                  initial={false}
+                  animate={{
+                    opacity: titleHovered ? 0 : 1,
+                    y: titleHovered ? -12 : 0,
+                    scale: titleHovered ? 0.96 : 1,
+                  }}
+                  transition={{ duration: 0.28, ease: REVEAL_EASE }}
+                  className="col-start-1 row-start-1 brand-suksma-gradient bg-clip-text text-transparent leading-[1.16]"
+                >
+                  Sūkṣma
+                </motion.span>
+                <motion.span
+                  lang="hi"
+                  initial={false}
+                  animate={{
+                    opacity: titleHovered ? 1 : 0,
+                    y: titleHovered ? 0 : 12,
+                    scale: titleHovered ? 1 : 0.96,
+                  }}
+                  transition={{ duration: 0.28, ease: REVEAL_EASE }}
+                  className="col-start-1 row-start-1 font-devanagari brand-suksma-gradient bg-clip-text text-transparent leading-[1.24]"
+                >
+                  सूक्ष्म
+                </motion.span>
+              </span>
+            </h1>
+            <MaskedText
+              as="p"
+              text="Quantum chemistry you can talk to — backed by real ab-initio physics."
+              immediate
+              delay={0.08}
+              className="text-xl sm:text-3xl font-display font-medium tracking-[-0.02em] text-[#1e293b] dark:text-[#e2e8f0] max-w-2xl"
+            />
+            <motion.p
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5, delay: 0.14, ease: REVEAL_EASE }}
+              className="max-w-xl text-sm sm:text-[15.5px] text-[#475569] dark:text-[#94a3b8] leading-relaxed"
+            >
+              Ask for any molecule, PubChem 3D compound, or periodic element in plain English. A 4-agent team solves real HF/DFT wavefunctions, validates them with <code className="font-mono text-[12px] text-[#005fb8] dark:text-[#7dd3fc]">qc-iodata</code>, renders the 3D orbital structure live, and builds publication-ready vector PDF reports.
+            </motion.p>
+          </div>
+
+          <motion.div
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, delay: 0.2, ease: REVEAL_EASE }}
+            className="flex flex-wrap items-center gap-3 pt-1"
+          >
+            <Magnetic strength={0.14} maxOffset={4}>
+              <button
+                type="button"
+                onClick={onTryLive}
+                className="qb-interactive rainbow-cta-btn inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium cursor-pointer"
+              >
+                <span>Try It Live</span>
+                <ArrowDown className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </Magnetic>
+
+            <Magnetic strength={0.14} maxOffset={4}>
+              <button
+                type="button"
+                onClick={onOpenWorkbench}
+                className="qb-interactive ide-btn-secondary inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium cursor-pointer"
+              >
+                <Layers className="w-4 h-4 text-[#4285F4]" aria-hidden="true" />
+                <span>Open Full Workbench</span>
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </Magnetic>
+
+            <a
+              href={GITHUB_REPO_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="qb-interactive inline-flex items-center gap-1.5 px-4 py-2.5 rounded-md border border-black/[0.09] dark:border-white/[0.12] bg-white/45 dark:bg-white/[0.03] text-sm font-mono text-[#334155] dark:text-[#cbd5e1] hover:border-[#4285F4]/60 hover:text-[#0f172a] dark:hover:text-white transition-colors"
+            >
+              <Code2 className="w-4 h-4 text-[#4285F4]" aria-hidden="true" />
+              <span>Source Code</span>
+              <ArrowUpRight className="w-3.5 h-3.5 opacity-70" aria-hidden="true" />
+            </a>
+          </motion.div>
+
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, delay: 0.28, ease: REVEAL_EASE }}
+            className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-2 max-w-2xl"
+          >
+            {[
+              { value: '118', label: 'Elements (H → Og)' },
+              { value: '4 Agents', label: '3 Local + 1 Peer' },
+              { value: 'PubChem 3D', label: '≤25 Atoms Auto' },
+              { value: '2-Tier PDF', label: 'Matplotlib + Vec' },
+            ].map((stat) => (
+              <div
+                key={stat.label}
+                className="rounded-xl border border-black/[0.08] dark:border-white/[0.1] bg-white/55 dark:bg-white/[0.035] backdrop-blur-md px-3 py-2.5"
+              >
+                <div className="text-sm sm:text-[15px] font-display font-bold text-[#0f172a] dark:text-[#f8fafc] tabular-nums">
+                  {stat.value}
+                </div>
+                <div className="text-[10.5px] font-mono text-[#5c6370] dark:text-[#94a3b8] mt-0.5">
+                  {stat.label}
+                </div>
+              </div>
+            ))}
+          </motion.div>
         </div>
 
+        {/* Right Column: Animated Morphing Molecule Showcase (Water -> Acetone -> Benzene -> Methane) */}
         <motion.div
-          initial={{ opacity: 0, y: 14 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.2, ease: REVEAL_EASE }}
-          className="flex flex-wrap items-center justify-center gap-3 pt-1"
+          initial={{ opacity: 0, scale: 0.94, y: 24 }}
+          animate={{ opacity: 1, scale: 1, y: 0 }}
+          transition={{ duration: 0.75, delay: 0.16, ease: REVEAL_EASE }}
+          className="lg:col-span-5"
         >
-          <Magnetic strength={0.14} maxOffset={4}>
-            <button
-              type="button"
-              onClick={onTryLive}
-              className="qb-interactive rainbow-cta-btn inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium cursor-pointer"
-            >
-              <span>Try It Live</span>
-              <ArrowDown className="w-4 h-4" aria-hidden="true" />
-            </button>
-          </Magnetic>
-
-          <Magnetic strength={0.14} maxOffset={4}>
-            <button
-              type="button"
-              onClick={onOpenWorkbench}
-              className="qb-interactive ide-btn-secondary inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium cursor-pointer"
-            >
-              <Layers className="w-4 h-4 text-[#4285F4]" aria-hidden="true" />
-              <span>Open Full Workbench</span>
-              <ArrowRight className="w-4 h-4" aria-hidden="true" />
-            </button>
-          </Magnetic>
-
-          <a
-            href={GITHUB_REPO_URL}
-            target="_blank"
-            rel="noreferrer"
-            className="qb-interactive inline-flex items-center gap-1.5 px-4 py-2.5 rounded-md border border-black/[0.09] dark:border-white/[0.12] bg-white/45 dark:bg-white/[0.03] text-sm font-mono text-[#334155] dark:text-[#cbd5e1] hover:border-[#4285F4]/60 hover:text-[#0f172a] dark:hover:text-white transition-colors"
-          >
-            <Code2 className="w-4 h-4 text-[#4285F4]" aria-hidden="true" />
-            <span>Source Code</span>
-            <ArrowUpRight className="w-3.5 h-3.5 opacity-70" aria-hidden="true" />
-          </a>
-        </motion.div>
-
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.28, ease: REVEAL_EASE }}
-          className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-4 max-w-3xl mx-auto"
-        >
-          {[
-            { value: '118', label: 'Elements (H → Og)' },
-            { value: '4 Agents', label: '3 Local + 1 External Peer' },
-            { value: 'PubChem 3D', label: 'Auto-Resolved ≤25 Atoms' },
-            { value: '2-Tier PDF', label: 'Matplotlib + Vector Backup' },
-          ].map((stat) => (
-            <div
-              key={stat.label}
-              className="rounded-xl border border-black/[0.08] dark:border-white/[0.1] bg-white/55 dark:bg-white/[0.035] backdrop-blur-md px-3 py-2.5 text-center"
-            >
-              <div className="text-sm sm:text-base font-display font-bold text-[#0f172a] dark:text-[#f8fafc] tabular-nums">
-                {stat.value}
-              </div>
-              <div className="text-[10.5px] font-mono text-[#5c6370] dark:text-[#94a3b8] mt-0.5">
-                {stat.label}
-              </div>
-            </div>
-          ))}
+          <HeroMoleculeMorph />
         </motion.div>
       </div>
+
+      {/* Subtle scroll cue separating Hero from Live Playground */}
+      <motion.button
+        type="button"
+        onClick={onTryLive}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 0.85, y: [0, 5, 0] }}
+        transition={{
+          opacity: { delay: 0.6, duration: 0.5 },
+          y: { duration: 2.2, repeat: Infinity, ease: 'easeInOut' },
+        }}
+        className="hidden lg:inline-flex items-center gap-1.5 mx-auto mb-5 px-3 py-1 rounded-full text-[11px] font-mono text-[#5c6370] dark:text-[#94a3b8] hover:text-[#0f172a] dark:hover:text-white cursor-pointer"
+      >
+        <span>Scroll to try it live</span>
+        <ArrowDown className="w-3.5 h-3.5" aria-hidden="true" />
+      </motion.button>
     </section>
   );
 };
@@ -392,18 +432,24 @@ export const LandingStoryBelow: React.FC<LandingStoryBelowProps> = ({
   return (
     <div className="max-w-[1320px] w-full mx-auto px-4 sm:px-6 pb-20 space-y-24">
       {/* Beat 1: Multi-Agent Story */}
-      <PopSection id="agents-story" className="space-y-8 scroll-mt-20">
-        <div className="max-w-2xl space-y-2">
-          <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-[#4285F4]">
-            <Bot className="w-3.5 h-3.5" aria-hidden="true" />
-            01 · Visible Multi-Agent Orchestration
+      <PopSection id="agents-story" className="relative space-y-6 scroll-mt-20">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+          <div className="max-w-2xl space-y-2">
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-[#4285F4]">
+              <Bot className="w-3.5 h-3.5" aria-hidden="true" />
+              01 · Visible Multi-Agent Orchestration
+            </div>
+            <h2 className="text-2xl sm:text-4xl font-display font-bold tracking-[-0.025em] text-[#0f172a] dark:text-[#f8fafc]">
+              Four specialists working in the open — every handoff traced live.
+            </h2>
+            <p className="text-sm sm:text-[15px] text-[#475569] dark:text-[#94a3b8] leading-relaxed">
+              Switch to the <strong className="text-[#0f172a] dark:text-white">Agents</strong> tab right inside the Copilot to watch real <code className="font-mono text-[12px]">TraceBus</code> spans, parent-child tool calls, timings, and consent gates as they happen — never fabricated chain-of-thought.
+            </p>
           </div>
-          <h2 className="text-2xl sm:text-4xl font-display font-bold tracking-[-0.025em] text-[#0f172a] dark:text-[#f8fafc]">
-            Four specialists working in the open — every handoff traced live.
-          </h2>
-          <p className="text-sm sm:text-[15px] text-[#475569] dark:text-[#94a3b8] leading-relaxed">
-            Switch to the <strong className="text-[#0f172a] dark:text-white">Agents</strong> tab right inside the Copilot to watch real <code className="font-mono text-[12px]">TraceBus</code> spans, parent-child tool calls, timings, and consent gates as they happen — never fabricated chain-of-thought.
-          </p>
+        </div>
+
+        <div className="rounded-2xl border border-black/[0.08] dark:border-white/[0.1] bg-white/50 dark:bg-white/[0.03] backdrop-blur-lg px-4 py-3 overflow-hidden">
+          <AgentNetworkGraphic />
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -451,23 +497,26 @@ export const LandingStoryBelow: React.FC<LandingStoryBelowProps> = ({
           <p className="text-sm sm:text-[15px] text-[#475569] dark:text-[#94a3b8] leading-relaxed">
             The LLM never guesses quantum observables. Every total energy, HOMO/LUMO eigenvalue, dipole moment, and spin expectation comes from deterministic compute — cross-checked through a Molden round-trip audit powered by <code className="font-mono text-[12px]">qc-iodata</code>.
           </p>
-          <div className="flex flex-wrap gap-2.5 pt-1">
-            <button
-              type="button"
-              onClick={() => onOpenWorkbench('pipeline')}
-              className="qb-interactive ide-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-mono cursor-pointer"
-            >
-              <GitBranch className="w-3.5 h-3.5 text-[#FBBC05]" aria-hidden="true" />
-              Inspect Solver Pipeline
-            </button>
-            <button
-              type="button"
-              onClick={() => onOpenWorkbench('benchmarks')}
-              className="qb-interactive ide-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-mono cursor-pointer"
-            >
-              <BarChart3 className="w-3.5 h-3.5 text-[#EA4335]" aria-hidden="true" />
-              Open Benchmarks
-            </button>
+          <div className="flex items-center gap-4">
+            <OrbitalLobeGraphic />
+            <div className="flex flex-wrap gap-2.5">
+              <button
+                type="button"
+                onClick={() => onOpenWorkbench('pipeline')}
+                className="qb-interactive ide-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-mono cursor-pointer"
+              >
+                <GitBranch className="w-3.5 h-3.5 text-[#FBBC05]" aria-hidden="true" />
+                Inspect Solver Pipeline
+              </button>
+              <button
+                type="button"
+                onClick={() => onOpenWorkbench('benchmarks')}
+                className="qb-interactive ide-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-mono cursor-pointer"
+              >
+                <BarChart3 className="w-3.5 h-3.5 text-[#EA4335]" aria-hidden="true" />
+                Open Benchmarks
+              </button>
+            </div>
           </div>
         </div>
 
@@ -547,7 +596,8 @@ export const LandingStoryBelow: React.FC<LandingStoryBelowProps> = ({
           </button>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="flex flex-col lg:flex-row gap-4 items-stretch">
+          <div className="flex-1 grid grid-cols-1 md:grid-cols-2 gap-4">
           <PopCard
             delay={0.12}
             className="rounded-xl border border-emerald-500/25 bg-emerald-500/[0.05] p-5 space-y-3"
@@ -585,11 +635,14 @@ export const LandingStoryBelow: React.FC<LandingStoryBelowProps> = ({
               <li>• Page 2 renders vector MO, SCF, DOS, and Mulliken charge plots with zero server dependency.</li>
             </ul>
           </PopCard>
+          </div>
+          <ContourReportGraphic />
         </div>
       </PopSection>
 
       {/* Beat 4: Open Agentic Web Protocol & Source Code */}
-      <PopSection id="protocol-story" className="space-y-6 scroll-mt-20">
+      <PopSection id="protocol-story" className="relative space-y-6 scroll-mt-20">
+        <BenzeneWatermark className="hidden lg:block absolute -top-12 -right-10 w-44 h-44 text-[#34A853] opacity-[0.06]" />
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="max-w-2xl space-y-2">
             <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-violet-600 dark:text-violet-400">
