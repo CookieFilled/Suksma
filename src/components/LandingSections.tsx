@@ -23,13 +23,8 @@ import {
 import { BrandMark } from './BrandMark';
 import { Magnetic } from './Magnetic';
 import { MaskedText } from './MaskedText';
-import {
-  AgentNetworkGraphic,
-  BenzeneWatermark,
-  ContourReportGraphic,
-  HeroMoleculeMorph,
-  OrbitalLobeGraphic,
-} from './ChemistryGraphics';
+import { HeroMolecule3D } from './HeroMolecule3D';
+import { QuantumContourCanvas } from './QuantumContourCanvas';
 
 export const GITHUB_REPO_URL = 'https://github.com/CookieFilled/Suksma';
 
@@ -350,20 +345,11 @@ const HeroTitleMorph: React.FC = () => {
         </span>
       </h1>
 
-      {/* Fixed-height Sanskrit etymology micro-caption (zero layout shift!) */}
+      {/* Fixed-height Sanskrit etymology micro-caption (hidden at rest, zero layout shift) */}
       <div className="relative h-5 overflow-hidden text-[11px] font-mono">
         <motion.span
           initial={false}
-          animate={{ opacity: active ? 0 : 0.58, y: active ? -12 : 0 }}
-          transition={{ duration: 0.3, ease: REVEAL_EASE }}
-          className="absolute left-0 top-0 text-[#64748b] dark:text-[#94a3b8] inline-flex items-center gap-1.5"
-        >
-          <span className="w-1.5 h-1.5 rounded-full bg-[#4285F4]/70" aria-hidden="true" />
-          hover title · सूक्ष्म
-        </motion.span>
-        <motion.span
-          initial={false}
-          animate={{ opacity: active ? 1 : 0, y: active ? 0 : 12 }}
+          animate={{ opacity: active ? 1 : 0, y: active ? 0 : 10 }}
           transition={{ duration: 0.35, delay: active ? 0.12 : 0, ease: REVEAL_EASE }}
           className="absolute left-0 top-0 text-[#334155] dark:text-[#e2e8f0] whitespace-nowrap inline-flex items-center gap-1.5"
         >
@@ -390,9 +376,15 @@ export const LandingHero: React.FC<LandingHeroProps> = ({ onTryLive, onOpenWorkb
       id="hero"
       className="relative min-h-[calc(100vh-3.5rem)] w-full flex flex-col justify-center overflow-x-clip"
     >
-      {/* Subtle rotating chemistry watermarks in the far background */}
-      <BenzeneWatermark className="hidden lg:block absolute -top-12 -left-20 w-72 h-72 text-[#4285F4] opacity-[0.055] dark:opacity-[0.06]" />
-      <BenzeneWatermark className="hidden lg:block absolute -bottom-16 -right-16 w-80 h-80 text-[#8b5cf6] opacity-[0.05] dark:opacity-[0.055]" />
+      {/* Subtle architectural radial lighting bloom behind hero content */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-32 right-[10%] w-[520px] h-[520px] rounded-full blur-[120px] opacity-25 dark:opacity-20 bg-[#4285F4]"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute bottom-0 left-[5%] w-[420px] h-[420px] rounded-full blur-[120px] opacity-15 dark:opacity-[0.14] bg-[#8b5cf6]"
+      />
 
       <div className="relative z-10 max-w-[1320px] w-full mx-auto px-4 sm:px-6 py-12 lg:py-16 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
         {/* Left Column: Left-Aligned Title, Story Copy, CTAs & Quick Metrics */}
@@ -498,14 +490,14 @@ export const LandingHero: React.FC<LandingHeroProps> = ({ onTryLive, onOpenWorkb
           </motion.div>
         </div>
 
-        {/* Right Column: Animated Morphing Molecule Showcase (Water -> Acetone -> Benzene -> Methane) */}
+        {/* Right Column: Real Three.js PBR 3D Morphing Molecule Showcase */}
         <motion.div
           initial={{ opacity: 0, scale: 0.94, y: 24 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           transition={{ duration: 0.75, delay: 0.16, ease: REVEAL_EASE }}
           className="lg:col-span-5"
         >
-          <HeroMoleculeMorph />
+          <HeroMolecule3D />
         </motion.div>
       </div>
 
@@ -565,10 +557,11 @@ const AGENT_CARDS = [
 ];
 
 const DISCOVERY_LINKS = [
-  { label: 'agent-manifest.json', href: '/agent-manifest.json', note: 'Public OAW site manifest & router policy' },
+  { label: 'agent-manifest.json', href: '/agent-manifest.json', note: 'Public OAW manifest & router policy' },
   { label: 'quantum_chem.network.json', href: '/quantum_chem.network.json', note: 'Compiled 3-agent + peer network spec' },
-  { label: 'agent-mcp.json', href: '/agent-mcp.json', note: 'MCP tool discovery document (/api/mcp)' },
+  { label: 'agent-mcp.json', href: '/agent-mcp.json', note: '5 read-only MCP tools (/api/mcp)' },
   { label: 'links.json', href: '/links.json', note: 'Outgoing peer graph declarations' },
+  { label: 'llms.txt', href: '/llms.txt', note: 'Plain-text crawler & agent summary' },
 ];
 
 export const LandingStoryBelow: React.FC<LandingStoryBelowProps> = ({
@@ -594,8 +587,47 @@ export const LandingStoryBelow: React.FC<LandingStoryBelowProps> = ({
           </div>
         </div>
 
-        <div className="rounded-2xl border border-black/[0.08] dark:border-white/[0.1] bg-white/50 dark:bg-white/[0.03] backdrop-blur-lg px-4 py-3 overflow-hidden">
-          <AgentNetworkGraphic />
+        {/* Sleek glass handoff pipeline rail (no cartoon SVG) */}
+        <div className="rounded-2xl border border-black/[0.08] dark:border-white/[0.11] bg-white/55 dark:bg-white/[0.03] backdrop-blur-xl px-5 py-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-[#4285F4]/35 bg-[#4285F4]/10 text-xs font-mono font-semibold text-[#0f172a] dark:text-white shrink-0">
+            <span className="w-2 h-2 rounded-full bg-[#4285F4] animate-pulse" aria-hidden="true" />
+            Quantum Coordinator
+          </div>
+          <div className="hidden sm:block relative flex-1 h-[2px] bg-gradient-to-r from-[#4285F4]/30 via-[#10b981]/60 to-[#f59e0b]/40 overflow-hidden rounded-full">
+            <motion.span
+              aria-hidden="true"
+              animate={{ x: ['-40%', '220%'] }}
+              transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
+              className="absolute inset-y-0 w-1/3 bg-gradient-to-r from-transparent via-white to-transparent opacity-80"
+            />
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            {[
+              { label: 'Calc', color: '#10b981' },
+              { label: 'Bench', color: '#f59e0b' },
+              { label: 'CiteGuard', color: '#8b5cf6' },
+            ].map((s) => (
+              <span
+                key={s.label}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-black/[0.08] dark:border-white/[0.12] bg-white/60 dark:bg-white/[0.05] text-[11px] font-mono text-[#1e293b] dark:text-[#e2e8f0]"
+              >
+                <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: s.color }} aria-hidden="true" />
+                {s.label}
+              </span>
+            ))}
+          </div>
+          <div className="hidden sm:block relative flex-1 h-[2px] bg-gradient-to-r from-[#f59e0b]/40 via-[#38bdf8]/60 to-[#34A853]/50 overflow-hidden rounded-full">
+            <motion.span
+              aria-hidden="true"
+              animate={{ x: ['-40%', '220%'] }}
+              transition={{ duration: 2.2, delay: 0.7, repeat: Infinity, ease: 'easeInOut' }}
+              className="absolute inset-y-0 w-1/3 bg-gradient-to-r from-transparent via-white to-transparent opacity-80"
+            />
+          </div>
+          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-emerald-500/35 bg-emerald-500/10 text-xs font-mono font-semibold text-[#0f172a] dark:text-white shrink-0">
+            <FlaskConical className="w-3.5 h-3.5 text-emerald-500" aria-hidden="true" />
+            PySCF + PDF
+          </div>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -643,26 +675,35 @@ export const LandingStoryBelow: React.FC<LandingStoryBelowProps> = ({
           <p className="text-sm sm:text-[15px] text-[#475569] dark:text-[#94a3b8] leading-relaxed">
             The LLM never guesses quantum observables. Every total energy, HOMO/LUMO eigenvalue, dipole moment, and spin expectation comes from deterministic compute — cross-checked through a Molden round-trip audit powered by <code className="font-mono text-[12px]">qc-iodata</code>.
           </p>
-          <div className="flex items-center gap-4">
-            <OrbitalLobeGraphic />
-            <div className="flex flex-wrap gap-2.5">
-              <button
-                type="button"
-                onClick={() => onOpenWorkbench('pipeline')}
-                className="qb-interactive ide-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-mono cursor-pointer"
-              >
-                <GitBranch className="w-3.5 h-3.5 text-[#FBBC05]" aria-hidden="true" />
-                Inspect Solver Pipeline
-              </button>
-              <button
-                type="button"
-                onClick={() => onOpenWorkbench('benchmarks')}
-                className="qb-interactive ide-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-mono cursor-pointer"
-              >
-                <BarChart3 className="w-3.5 h-3.5 text-[#EA4335]" aria-hidden="true" />
-                Open Benchmarks
-              </button>
+          <div className="rounded-2xl border border-black/[0.1] dark:border-white/[0.14] overflow-hidden shadow-[0_18px_48px_-18px_rgba(37,99,235,0.35)] bg-[#0b0f1a]">
+            <img
+              src="/images/orbital-glass.jpg"
+              alt="Frosted glass 3D quantum p-orbital electron density lobes"
+              className="w-full h-44 sm:h-48 object-cover block"
+            />
+            <div className="px-3.5 py-2 flex items-center justify-between text-[10px] font-mono text-[#94a3b8] border-t border-white/[0.08]">
+              <span>2p orbital phase density</span>
+              <span className="text-sky-400">+ψ cobalt · −ψ coral</span>
             </div>
+          </div>
+
+          <div className="flex flex-wrap gap-2.5 pt-1">
+            <button
+              type="button"
+              onClick={() => onOpenWorkbench('pipeline')}
+              className="qb-interactive ide-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-mono cursor-pointer"
+            >
+              <GitBranch className="w-3.5 h-3.5 text-[#FBBC05]" aria-hidden="true" />
+              Inspect Solver Pipeline
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenWorkbench('benchmarks')}
+              className="qb-interactive ide-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-mono cursor-pointer"
+            >
+              <BarChart3 className="w-3.5 h-3.5 text-[#EA4335]" aria-hidden="true" />
+              Open Benchmarks
+            </button>
           </div>
         </div>
 
@@ -782,13 +823,12 @@ export const LandingStoryBelow: React.FC<LandingStoryBelowProps> = ({
             </ul>
           </PopCard>
           </div>
-          <ContourReportGraphic />
+          <QuantumContourCanvas className="w-full lg:w-[290px] shrink-0 self-center" />
         </div>
       </PopSection>
 
       {/* Beat 4: Open Agentic Web Protocol & Source Code */}
       <PopSection id="protocol-story" className="relative space-y-6 scroll-mt-20">
-        <BenzeneWatermark className="hidden lg:block absolute -top-12 -right-10 w-44 h-44 text-[#34A853] opacity-[0.06]" />
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="max-w-2xl space-y-2">
             <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-violet-600 dark:text-violet-400">
@@ -821,7 +861,7 @@ export const LandingStoryBelow: React.FC<LandingStoryBelowProps> = ({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
           {DISCOVERY_LINKS.map((item, idx) => (
             <PopCard key={item.label} delay={idx * 0.09}>
               <a

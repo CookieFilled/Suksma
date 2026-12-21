@@ -988,54 +988,126 @@ export function createApiApp(): express.Express {
   );
 
   const mcpPostHandler = async (req: Request, res: Response) => {
+    const resolveAndCalculate = async (args: Record<string, unknown>) => {
+      let calcInput = { ...args };
+      let pubchemMeta: Record<string, unknown> | null = null;
+      let outcome = await executeCalculation(calcInput);
+      if (
+        !outcome.ok &&
+        outcome.error.error === 'Unsupported or invalid chemical system' &&
+        !calcInput.xyz &&
+        typeof calcInput.molecule === 'string' &&
+        calcInput.molecule.trim()
+      ) {
+        const resolved = await resolveMoleculeFromPubchem(calcInput.molecule);
+        if (!resolved.ok) {
+          return {
+            ok: false as const,
+            status: resolved.status,
+            error: { error: resolved.error, detail: resolved.detail },
+          };
+        }
+        pubchemMeta = {
+          pubchem_cid: resolved.cid,
+          pubchem_formula: resolved.formula,
+          pubchem_source: resolved.source,
+        };
+        calcInput = {
+          ...calcInput,
+          xyz: resolved.xyz,
+          charge:
+            calcInput.charge !== undefined && calcInput.charge !== null
+              ? calcInput.charge
+              : resolved.charge,
+        };
+        outcome = await executeCalculation(calcInput);
+      }
+      if (!outcome.ok) {
+        return outcome;
+      }
+      return {
+        ok: true as const,
+        data: pubchemMeta ? { ...outcome.data, ...pubchemMeta } : outcome.data,
+      };
+    };
+
     const dispatch = await handleMcpJsonRpc(req.body, {
       getCapabilities: buildCapabilitiesPayload,
+      listSupportedElements: ({ period, category, ecpOnly }) => {
+        const catNorm = category?.toLowerCase();
+        const filtered = ELEMENTS.filter((el) => {
+          if (period !== undefined && el.period !== period) return false;
+          if (catNorm && el.category.toLowerCase() !== catNorm) return false;
+          if (ecpOnly && el.ecpCoreElectrons <= 0) return false;
+          return true;
+        });
+        return {
+          count: filtered.length,
+          ecp_note:
+            'Elements Z=37..86 (Rb..Rn) use Stuttgart-Dresden ECPs with def2-svp / def2-tzvp on PySCF; Z<=36 are all-electron.',
+          elements: filtered.map((el) => ({
+            z: el.z,
+            symbol: el.symbol,
+            name: el.name,
+            period: el.period,
+            category: el.category,
+            default_two_s: el.twoS,
+            ecp_core_electrons: el.ecpCoreElectrons,
+            recommended_basis: el.z >= 37 && el.z <= 86 ? 'def2-svp' : '6-31g*',
+          })),
+        };
+      },
       resolveMoleculeGeometry: async (query) =>
         (await resolveMoleculeFromPubchem(query)) as unknown as {
           ok: boolean;
           status?: number;
           [key: string]: unknown;
         },
-      verifyMoleculeProperties: async (args) => {
-        let calcInput = { ...args };
-        let pubchemMeta: Record<string, unknown> | null = null;
-        let outcome = await executeCalculation(calcInput);
-        if (
-          !outcome.ok &&
-          outcome.error.error === 'Unsupported or invalid chemical system' &&
-          !calcInput.xyz &&
-          typeof calcInput.molecule === 'string' &&
-          calcInput.molecule.trim()
-        ) {
-          const resolved = await resolveMoleculeFromPubchem(calcInput.molecule);
-          if (!resolved.ok) {
-            return {
-              ok: false,
-              status: resolved.status,
-              error: { error: resolved.error, detail: resolved.detail },
-            };
+      verifyMoleculeProperties: resolveAndCalculate,
+      compareMolecules: async ({ molecules, methods }) => {
+        const results: Array<Record<string, unknown>> = [];
+        for (const mol of molecules.slice(0, 3)) {
+          for (const mb of methods.slice(0, 2)) {
+            const out = await resolveAndCalculate({
+              molecule: mol,
+              method: mb.type,
+              basis: mb.basis,
+            });
+            if (!out.ok) {
+              results.push({
+                molecule: mol,
+                method: mb.type,
+                basis: mb.basis,
+                ok: false,
+                error: out.error,
+              });
+            } else {
+              const d = out.data as Record<string, unknown>;
+              results.push({
+                molecule: d.molecule ?? mol,
+                formula: d.formula,
+                engine_mode: d.engine_mode,
+                method: d.method ?? mb.type,
+                basis: d.basis ?? mb.basis,
+                energy_hartree: d.energy_hartree,
+                homo_ev: d.homo_ev,
+                lumo_ev: d.lumo_ev,
+                gap_ev: d.gap_ev,
+                dipole_debye: d.dipole_debye,
+                validation_status:
+                  (d.validation as { status?: string } | undefined)?.status ?? 'unknown',
+                ok: true,
+              });
+            }
           }
-          pubchemMeta = {
-            pubchem_cid: resolved.cid,
-            pubchem_formula: resolved.formula,
-            pubchem_source: resolved.source,
-          };
-          calcInput = {
-            ...calcInput,
-            xyz: resolved.xyz,
-            charge:
-              calcInput.charge !== undefined && calcInput.charge !== null
-                ? calcInput.charge
-                : resolved.charge,
-          };
-          outcome = await executeCalculation(calcInput);
-        }
-        if (!outcome.ok) {
-          return outcome;
         }
         return {
           ok: true,
-          data: pubchemMeta ? { ...outcome.data, ...pubchemMeta } : outcome.data,
+          data: {
+            count: results.length,
+            cap: 'max 3 molecules x 2 methods (6 runs)',
+            results,
+          },
         };
       },
     });

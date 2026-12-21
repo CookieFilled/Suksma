@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+
+# Open Agentic Web & LLM discovery
+# Manifest: https://suksma-alpha.vercel.app/agent-manifest.json
+# Network: https://suksma-alpha.vercel.app/quantum_chem.network.json
+# MCP: https://suksma-alpha.vercel.app/agent-mcp.json
+# LLMs: https://suksma-alpha.vercel.app/llms.txt

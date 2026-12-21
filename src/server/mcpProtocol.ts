@@ -18,12 +18,21 @@ export interface McpToolDefinition {
 
 export interface McpToolDependencies {
   getCapabilities: () => Promise<Record<string, unknown>>;
+  listSupportedElements: (args: {
+    period?: number;
+    category?: string;
+    ecpOnly?: boolean;
+  }) => Record<string, unknown>;
   resolveMoleculeGeometry: (
     name: string
   ) => Promise<{ ok: boolean; status?: number; [key: string]: unknown }>;
   verifyMoleculeProperties: (
     args: Record<string, unknown>
   ) => Promise<{ ok: boolean; status?: number; data?: unknown; error?: Record<string, unknown> }>;
+  compareMolecules: (args: {
+    molecules: string[];
+    methods: Array<{ type: string; basis: string }>;
+  }) => Promise<{ ok: boolean; status?: number; data?: unknown; error?: Record<string, unknown> }>;
 }
 
 export interface McpDispatchResult {
@@ -40,6 +49,32 @@ export const MCP_TOOLS: McpToolDefinition[] = [
       type: 'object',
       properties: {},
       additionalProperties: false,
+    },
+  },
+  {
+    name: 'list_supported_elements',
+    description:
+      'Read-only periodic table catalog across all 118 elements (Z=1..118). Returns atomic number, symbol, name, category, neutral ground-state spin (2S), and ECP basis guidance (def2-svp / def2-tzvp for Z=37..86). Supports optional filters by period, category, or ecp_only.',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        period: {
+          type: 'integer',
+          minimum: 1,
+          maximum: 7,
+          description: 'Optional IUPAC period filter (1..7).',
+        },
+        category: {
+          type: 'string',
+          description:
+            'Optional category filter (e.g. "transition-metal", "noble-gas", "halogen", "lanthanide", "actinide").',
+        },
+        ecp_only: {
+          type: 'boolean',
+          description: 'When true, returns only heavy elements (Z>36) using scalar/Stuttgart-Dresden valence ECPs.',
+        },
+      },
     },
   },
   {
@@ -100,6 +135,40 @@ export const MCP_TOOLS: McpToolDefinition[] = [
           type: 'string',
           enum: [...MCP_BASES],
           description: 'Gaussian basis set (default 6-31g*; use def2-svp/def2-tzvp for Z=37..86 ECPs on PySCF).',
+        },
+      },
+    },
+  },
+  {
+    name: 'compare_molecules',
+    description:
+      'Strictly capped read-only comparison matrix (max 3 molecules × 2 method/basis pairs = 6 runs total) computing deterministic energies (Ha), HOMO/LUMO gaps (eV), dipoles (D), and validation statuses side by side.',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['molecules', 'methods'],
+      properties: {
+        molecules: {
+          type: 'array',
+          minItems: 1,
+          maxItems: 3,
+          items: { type: 'string' },
+          description: '1 to 3 preset molecule IDs, element symbols (H..Og), or PubChem 3D names (<=25 atoms).',
+        },
+        methods: {
+          type: 'array',
+          minItems: 1,
+          maxItems: 2,
+          items: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['type', 'basis'],
+            properties: {
+              type: { type: 'string', enum: [...MCP_METHODS] },
+              basis: { type: 'string', enum: [...MCP_BASES] },
+            },
+          },
+          description: '1 to 2 method/basis pairs (capped at 6 total calculations).',
         },
       },
     },
@@ -267,6 +336,29 @@ export async function handleMcpJsonRpc(
         }
       }
 
+      if (name === 'list_supported_elements') {
+        const periodRaw = args.period;
+        const period =
+          typeof periodRaw === 'number' && Number.isInteger(periodRaw) && periodRaw >= 1 && periodRaw <= 7
+            ? periodRaw
+            : undefined;
+        if (periodRaw !== undefined && period === undefined) {
+          return jsonRpcError(id, -32602, 'Invalid params: "period" must be an integer between 1 and 7.');
+        }
+        const category = typeof args.category === 'string' && args.category.trim() ? args.category.trim() : undefined;
+        const ecpOnly = typeof args.ecp_only === 'boolean' ? args.ecp_only : undefined;
+        try {
+          const listing = deps.listSupportedElements({ period, category, ecpOnly });
+          return toolTextResult(id, listing, false);
+        } catch (err) {
+          return toolTextResult(
+            id,
+            { error: 'Element catalog lookup failed', detail: err instanceof Error ? err.message : String(err) },
+            true
+          );
+        }
+      }
+
       if (name === 'resolve_molecule_geometry') {
         const query = typeof args.name === 'string' ? args.name.trim() : '';
         if (!query) {
@@ -309,6 +401,43 @@ export async function handleMcpJsonRpc(
           return toolTextResult(
             id,
             { error: 'Calculation failed', detail: err instanceof Error ? err.message : String(err) },
+            true
+          );
+        }
+      }
+
+      if (name === 'compare_molecules') {
+        const mols = Array.isArray(args.molecules)
+          ? args.molecules.filter((m): m is string => typeof m === 'string' && Boolean(m.trim())).map((m) => m.trim())
+          : [];
+        const rawMethods = Array.isArray(args.methods) ? args.methods : [];
+        const methods: Array<{ type: string; basis: string }> = [];
+        for (const item of rawMethods) {
+          if (isPlainObject(item) && typeof item.type === 'string' && typeof item.basis === 'string') {
+            methods.push({ type: item.type.trim().toUpperCase(), basis: item.basis.trim().toLowerCase() });
+          }
+        }
+        if (mols.length < 1 || mols.length > 3) {
+          return jsonRpcError(id, -32602, 'Invalid params: "molecules" must contain 1 to 3 entries.');
+        }
+        if (methods.length < 1 || methods.length > 2) {
+          return jsonRpcError(id, -32602, 'Invalid params: "methods" must contain 1 to 2 entries.');
+        }
+        for (const m of methods) {
+          if (!(MCP_METHODS as readonly string[]).includes(m.type) || !(MCP_BASES as readonly string[]).includes(m.basis)) {
+            return jsonRpcError(id, -32602, `Invalid params: unsupported method/basis pair "${m.type}/${m.basis}".`);
+          }
+        }
+        try {
+          const outcome = await deps.compareMolecules({ molecules: mols, methods });
+          if (!outcome.ok) {
+            return toolTextResult(id, outcome.error ?? { error: 'Comparison failed' }, true);
+          }
+          return toolTextResult(id, outcome.data, false);
+        } catch (err) {
+          return toolTextResult(
+            id,
+            { error: 'Comparison failed', detail: err instanceof Error ? err.message : String(err) },
             true
           );
         }

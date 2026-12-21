@@ -1,0 +1,30 @@
+# सूक्ष्म · Sūkṣma
+
+> Open Agentic quantum chemistry workbench powered by deterministic SCF/DFT calculations (PySCF 2.9.0 + qc-iodata 1.0.1 Molden round-trip audits) across all 118 periodic table elements (H..Og), PubChem 3D compounds, and custom XYZ geometries.
+
+Live Site: https://suksma-alpha.vercel.app/
+Full IDE Workbench: https://suksma-alpha.vercel.app/workbench
+Source Code: https://github.com/CookieFilled/Suksma
+
+## Open Agentic Web Discovery
+- [agent-manifest.json](https://suksma-alpha.vercel.app/agent-manifest.json): Public OAW manifest, publisher-funded Gemini router declaration, allowed peers, and 8 site actions.
+- [quantum_chem.network.json](https://suksma-alpha.vercel.app/quantum_chem.network.json): Compiled 3-agent local network (`quantum_coordinator`, `calculation_specialist`, `benchmark_specialist`) + external peer link (`CiteGuard Desk`).
+- [agent-mcp.json](https://suksma-alpha.vercel.app/agent-mcp.json): Public read-only Streamable HTTP MCP discovery document.
+- [links.json](https://suksma-alpha.vercel.app/links.json): Outgoing peer network declarations.
+
+## Public MCP Endpoint
+Endpoint: `POST https://suksma-alpha.vercel.app/api/mcp` (alias: `POST https://suksma-alpha.vercel.app/mcp`)
+Protocol: Stateless Streamable HTTP JSON-RPC 2.0 (`2025-06-18`) — read-only, no authentication required.
+
+Tools:
+- `get_quantum_capabilities`: Active engine (`pyscf` vs `builtin-ts`), methods, basis sets, limits, and validation checks.
+- `list_supported_elements`: All 118 periodic elements (Z=1..118), default ground-state spin, and ECP basis guidance (`def2-svp` / `def2-tzvp` for Z=37..86).
+- `resolve_molecule_geometry`: PubChem PUG REST 3D coordinate lookup (<=25 atoms) returning XYZ, formula, formal charge, and CID.
+- `verify_molecule_properties`: Single-system deterministic HF/B3LYP/PBE/PBE0 electronic-structure oracle returning energy (Ha), HOMO/LUMO gap (eV), dipole (D), Mulliken charges, and validation status.
+- `compare_molecules`: Strictly capped read-only comparison matrix (max 3 molecules × 2 methods = 6 calculations) returning relative energies, gaps, and dipoles.
+
+## Scientific Boundaries (Fail-Closed)
+- Supported methods: `HF`, `B3LYP`, `PBE`, `PBE0` (PySCF); `HF`, `B3LYP` (`builtin-ts` fallback).
+- Supported bases: `sto-3g`, `3-21g`, `6-31g*`, `def2-svp`, `def2-tzvp`, `cc-pvdz`.
+- Rejected explicitly: MP2, CCSD(T), geometry optimization, solvation models, and systems >25 atoms.
+- External peer (consent-gated): [CiteGuard Desk](https://citeguard-desk.netlify.app/) for scholarly DOI retraction and citation checks.

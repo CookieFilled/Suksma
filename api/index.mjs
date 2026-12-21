@@ -3338,6 +3338,30 @@ var MCP_TOOLS = [
     }
   },
   {
+    name: "list_supported_elements",
+    description: "Read-only periodic table catalog across all 118 elements (Z=1..118). Returns atomic number, symbol, name, category, neutral ground-state spin (2S), and ECP basis guidance (def2-svp / def2-tzvp for Z=37..86). Supports optional filters by period, category, or ecp_only.",
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        period: {
+          type: "integer",
+          minimum: 1,
+          maximum: 7,
+          description: "Optional IUPAC period filter (1..7)."
+        },
+        category: {
+          type: "string",
+          description: 'Optional category filter (e.g. "transition-metal", "noble-gas", "halogen", "lanthanide", "actinide").'
+        },
+        ecp_only: {
+          type: "boolean",
+          description: "When true, returns only heavy elements (Z>36) using scalar/Stuttgart-Dresden valence ECPs."
+        }
+      }
+    }
+  },
+  {
     name: "resolve_molecule_geometry",
     description: "Read-only lookup of verified 3D Cartesian XYZ coordinates (Angstroms), molecular formula, formal charge, and PubChem CID for any named compound (e.g. glycine, aspirin, caffeine) up to 25 atoms.",
     inputSchema: {
@@ -3392,6 +3416,39 @@ var MCP_TOOLS = [
           type: "string",
           enum: [...MCP_BASES],
           description: "Gaussian basis set (default 6-31g*; use def2-svp/def2-tzvp for Z=37..86 ECPs on PySCF)."
+        }
+      }
+    }
+  },
+  {
+    name: "compare_molecules",
+    description: "Strictly capped read-only comparison matrix (max 3 molecules \xD7 2 method/basis pairs = 6 runs total) computing deterministic energies (Ha), HOMO/LUMO gaps (eV), dipoles (D), and validation statuses side by side.",
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["molecules", "methods"],
+      properties: {
+        molecules: {
+          type: "array",
+          minItems: 1,
+          maxItems: 3,
+          items: { type: "string" },
+          description: "1 to 3 preset molecule IDs, element symbols (H..Og), or PubChem 3D names (<=25 atoms)."
+        },
+        methods: {
+          type: "array",
+          minItems: 1,
+          maxItems: 2,
+          items: {
+            type: "object",
+            additionalProperties: false,
+            required: ["type", "basis"],
+            properties: {
+              type: { type: "string", enum: [...MCP_METHODS] },
+              basis: { type: "string", enum: [...MCP_BASES] }
+            }
+          },
+          description: "1 to 2 method/basis pairs (capped at 6 total calculations)."
         }
       }
     }
@@ -3516,6 +3573,25 @@ async function handleMcpJsonRpc(rawBody, deps) {
           );
         }
       }
+      if (name === "list_supported_elements") {
+        const periodRaw = args.period;
+        const period = typeof periodRaw === "number" && Number.isInteger(periodRaw) && periodRaw >= 1 && periodRaw <= 7 ? periodRaw : void 0;
+        if (periodRaw !== void 0 && period === void 0) {
+          return jsonRpcError(id, -32602, 'Invalid params: "period" must be an integer between 1 and 7.');
+        }
+        const category = typeof args.category === "string" && args.category.trim() ? args.category.trim() : void 0;
+        const ecpOnly = typeof args.ecp_only === "boolean" ? args.ecp_only : void 0;
+        try {
+          const listing = deps.listSupportedElements({ period, category, ecpOnly });
+          return toolTextResult(id, listing, false);
+        } catch (err) {
+          return toolTextResult(
+            id,
+            { error: "Element catalog lookup failed", detail: err instanceof Error ? err.message : String(err) },
+            true
+          );
+        }
+      }
       if (name === "resolve_molecule_geometry") {
         const query = typeof args.name === "string" ? args.name.trim() : "";
         if (!query) {
@@ -3557,6 +3633,40 @@ async function handleMcpJsonRpc(rawBody, deps) {
           return toolTextResult(
             id,
             { error: "Calculation failed", detail: err instanceof Error ? err.message : String(err) },
+            true
+          );
+        }
+      }
+      if (name === "compare_molecules") {
+        const mols = Array.isArray(args.molecules) ? args.molecules.filter((m) => typeof m === "string" && Boolean(m.trim())).map((m) => m.trim()) : [];
+        const rawMethods = Array.isArray(args.methods) ? args.methods : [];
+        const methods = [];
+        for (const item of rawMethods) {
+          if (isPlainObject(item) && typeof item.type === "string" && typeof item.basis === "string") {
+            methods.push({ type: item.type.trim().toUpperCase(), basis: item.basis.trim().toLowerCase() });
+          }
+        }
+        if (mols.length < 1 || mols.length > 3) {
+          return jsonRpcError(id, -32602, 'Invalid params: "molecules" must contain 1 to 3 entries.');
+        }
+        if (methods.length < 1 || methods.length > 2) {
+          return jsonRpcError(id, -32602, 'Invalid params: "methods" must contain 1 to 2 entries.');
+        }
+        for (const m of methods) {
+          if (!MCP_METHODS.includes(m.type) || !MCP_BASES.includes(m.basis)) {
+            return jsonRpcError(id, -32602, `Invalid params: unsupported method/basis pair "${m.type}/${m.basis}".`);
+          }
+        }
+        try {
+          const outcome = await deps.compareMolecules({ molecules: mols, methods });
+          if (!outcome.ok) {
+            return toolTextResult(id, outcome.error ?? { error: "Comparison failed" }, true);
+          }
+          return toolTextResult(id, outcome.data, false);
+        } catch (err) {
+          return toolTextResult(
+            id,
+            { error: "Comparison failed", detail: err instanceof Error ? err.message : String(err) },
             true
           );
         }
@@ -4973,40 +5083,109 @@ function createApiApp() {
     "/mcp"
   );
   const mcpPostHandler = async (req, res) => {
+    const resolveAndCalculate = async (args) => {
+      let calcInput = { ...args };
+      let pubchemMeta = null;
+      let outcome = await executeCalculation(calcInput);
+      if (!outcome.ok && outcome.error.error === "Unsupported or invalid chemical system" && !calcInput.xyz && typeof calcInput.molecule === "string" && calcInput.molecule.trim()) {
+        const resolved = await resolveMoleculeFromPubchem(calcInput.molecule);
+        if (!resolved.ok) {
+          return {
+            ok: false,
+            status: resolved.status,
+            error: { error: resolved.error, detail: resolved.detail }
+          };
+        }
+        pubchemMeta = {
+          pubchem_cid: resolved.cid,
+          pubchem_formula: resolved.formula,
+          pubchem_source: resolved.source
+        };
+        calcInput = {
+          ...calcInput,
+          xyz: resolved.xyz,
+          charge: calcInput.charge !== void 0 && calcInput.charge !== null ? calcInput.charge : resolved.charge
+        };
+        outcome = await executeCalculation(calcInput);
+      }
+      if (!outcome.ok) {
+        return outcome;
+      }
+      return {
+        ok: true,
+        data: pubchemMeta ? { ...outcome.data, ...pubchemMeta } : outcome.data
+      };
+    };
     const dispatch = await handleMcpJsonRpc(req.body, {
       getCapabilities: buildCapabilitiesPayload,
+      listSupportedElements: ({ period, category, ecpOnly }) => {
+        const catNorm = category?.toLowerCase();
+        const filtered = ELEMENTS.filter((el) => {
+          if (period !== void 0 && el.period !== period) return false;
+          if (catNorm && el.category.toLowerCase() !== catNorm) return false;
+          if (ecpOnly && el.ecpCoreElectrons <= 0) return false;
+          return true;
+        });
+        return {
+          count: filtered.length,
+          ecp_note: "Elements Z=37..86 (Rb..Rn) use Stuttgart-Dresden ECPs with def2-svp / def2-tzvp on PySCF; Z<=36 are all-electron.",
+          elements: filtered.map((el) => ({
+            z: el.z,
+            symbol: el.symbol,
+            name: el.name,
+            period: el.period,
+            category: el.category,
+            default_two_s: el.twoS,
+            ecp_core_electrons: el.ecpCoreElectrons,
+            recommended_basis: el.z >= 37 && el.z <= 86 ? "def2-svp" : "6-31g*"
+          }))
+        };
+      },
       resolveMoleculeGeometry: async (query) => await resolveMoleculeFromPubchem(query),
-      verifyMoleculeProperties: async (args) => {
-        let calcInput = { ...args };
-        let pubchemMeta = null;
-        let outcome = await executeCalculation(calcInput);
-        if (!outcome.ok && outcome.error.error === "Unsupported or invalid chemical system" && !calcInput.xyz && typeof calcInput.molecule === "string" && calcInput.molecule.trim()) {
-          const resolved = await resolveMoleculeFromPubchem(calcInput.molecule);
-          if (!resolved.ok) {
-            return {
-              ok: false,
-              status: resolved.status,
-              error: { error: resolved.error, detail: resolved.detail }
-            };
+      verifyMoleculeProperties: resolveAndCalculate,
+      compareMolecules: async ({ molecules, methods }) => {
+        const results = [];
+        for (const mol of molecules.slice(0, 3)) {
+          for (const mb of methods.slice(0, 2)) {
+            const out = await resolveAndCalculate({
+              molecule: mol,
+              method: mb.type,
+              basis: mb.basis
+            });
+            if (!out.ok) {
+              results.push({
+                molecule: mol,
+                method: mb.type,
+                basis: mb.basis,
+                ok: false,
+                error: out.error
+              });
+            } else {
+              const d = out.data;
+              results.push({
+                molecule: d.molecule ?? mol,
+                formula: d.formula,
+                engine_mode: d.engine_mode,
+                method: d.method ?? mb.type,
+                basis: d.basis ?? mb.basis,
+                energy_hartree: d.energy_hartree,
+                homo_ev: d.homo_ev,
+                lumo_ev: d.lumo_ev,
+                gap_ev: d.gap_ev,
+                dipole_debye: d.dipole_debye,
+                validation_status: d.validation?.status ?? "unknown",
+                ok: true
+              });
+            }
           }
-          pubchemMeta = {
-            pubchem_cid: resolved.cid,
-            pubchem_formula: resolved.formula,
-            pubchem_source: resolved.source
-          };
-          calcInput = {
-            ...calcInput,
-            xyz: resolved.xyz,
-            charge: calcInput.charge !== void 0 && calcInput.charge !== null ? calcInput.charge : resolved.charge
-          };
-          outcome = await executeCalculation(calcInput);
-        }
-        if (!outcome.ok) {
-          return outcome;
         }
         return {
           ok: true,
-          data: pubchemMeta ? { ...outcome.data, ...pubchemMeta } : outcome.data
+          data: {
+            count: results.length,
+            cap: "max 3 molecules x 2 methods (6 runs)",
+            results
+          }
         };
       }
     });

@@ -11,7 +11,7 @@
   },
   "headers": [
     {
-      "source": "/((?!api/|mcp|assets/|bridge/|runtime/|\\.well-known/|agent-manifest\\.json|agent-mcp\\.json|links\\.json|quantum_chem\\.network\\.json|quantum_chem\\.hocon|site-actions\\.js).*)",
+      "source": "/((?!api/|mcp$|assets/|bridge/|runtime/|images/|\\.well-known/|agent-manifest\\.json|agent-mcp\\.json|links\\.json|llms\\.txt|robots\\.txt|quantum_chem\\.network\\.json|quantum_chem\\.hocon|site-actions\\.js).*)",
       "headers": [
         {
           "key": "Content-Security-Policy",
@@ -19,6 +19,14 @@
         },
         { "key": "X-Content-Type-Options", "value": "nosniff" },
         { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" }
+      ]
+    },
+    {
+      "source": "/(llms\\.txt|robots\\.txt)",
+      "headers": [
+        { "key": "Content-Type", "value": "text/plain; charset=utf-8" },
+        { "key": "Access-Control-Allow-Origin", "value": "*" },
+        { "key": "Cache-Control", "value": "public, max-age=3600" }
       ]
     },
     {
@@ -95,7 +103,7 @@
       "destination": "/api"
     },
     {
-      "source": "/((?!api/|mcp$|assets/|bridge/|runtime/|\\.well-known/|agent-manifest\\.json|agent-mcp\\.json|links\\.json|quantum_chem\\.network\\.json|quantum_chem\\.hocon|site-actions\\.js).*)",
+      "source": "/((?!api/|mcp$|assets/|bridge/|runtime/|images/|\\.well-known/|agent-manifest\\.json|agent-mcp\\.json|links\\.json|llms\\.txt|robots\\.txt|quantum_chem\\.network\\.json|quantum_chem\\.hocon|site-actions\\.js).*)",
       "destination": "/index.html"
     }
   ]
