@@ -658,8 +658,65 @@ body.is-resizing-row * {
 }
 
 /* Tabbed sidebar visibility without unmounting nsDeploy DOM nodes */
-#agent-network[data-sidebar-tab="agents"] #agent-app {
+#agent-network[data-sidebar-tab="agents"] #agent-app,
+#agent-network[data-sidebar-tab="settings"] #agent-app {
   display: none !important;
+}
+
+@keyframes suksma-orbit-spin-cw {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes suksma-orbit-spin-ccw {
+  from { transform: rotate(360deg); }
+  to { transform: rotate(0deg); }
+}
+
+@keyframes suksma-bond-flow {
+  from { stroke-dashoffset: 16; }
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes suksma-electron-pulse {
+  0%, 100% { filter: drop-shadow(0 0 2px rgba(56, 189, 248, 0.7)); }
+  50% { filter: drop-shadow(0 0 6px rgba(192, 132, 252, 0.95)); }
+}
+
+.suksma-orbit-a {
+  animation: suksma-orbit-spin-cw 11s linear infinite;
+}
+
+.suksma-orbit-b {
+  animation: suksma-orbit-spin-ccw 15s linear infinite;
+}
+
+.suksma-orbit-c {
+  animation: suksma-orbit-spin-cw 21s linear infinite;
+}
+
+.suksma-electron-glow {
+  animation: suksma-electron-pulse 2.4s ease-in-out infinite;
+}
+
+.suksma-bond-idle {
+  animation: suksma-bond-flow 2.8s linear infinite;
+}
+
+.suksma-bond-active {
+  animation: suksma-bond-flow 0.65s linear infinite;
+  stroke-width: 1.9;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .suksma-orbit-a,
+  .suksma-orbit-b,
+  .suksma-orbit-c,
+  .suksma-electron-glow,
+  .suksma-bond-idle,
+  .suksma-bond-active {
+    animation: none !important;
+  }
 }
 
 #agent-network[data-sidebar-tab="chat"] #agent-app .ns-action-status,

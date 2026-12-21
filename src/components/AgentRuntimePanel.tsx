@@ -13,6 +13,8 @@ import {
 import { MaskedText } from './MaskedText';
 import { Magnetic } from './Magnetic';
 import { AgentTraceView } from './AgentTraceView';
+import { AgentSettingsPanel } from './AgentSettingsPanel';
+import { getActiveTabByokSummary } from '../utils/byokProviders';
 import {
   cleanChemistryText,
   createInitialTraceState,
@@ -157,6 +159,8 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
   const [traceState, setTraceState] = useState<AgentTraceState>(() => createInitialTraceState());
   const [pdfOffer, setPdfOffer] = useState<ReportPdfOffer | null>(null);
   const [showJumpToBottom, setShowJumpToBottom] = useState(false);
+  const [focusByokSignal, setFocusByokSignal] = useState(0);
+  const activeByok = getActiveTabByokSummary();
   const traceBusRef = useRef<{ export?: () => unknown } | null>(null);
   const nearBottomRef = useRef(true);
 
@@ -499,17 +503,14 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
 
   const openByokSettings = () => {
     setSidebarTab('settings');
-    window.setTimeout(() => {
-      const details = document.querySelector<HTMLDetailsElement>('#agent-app details.ns-settings');
-      if (details) {
-        details.open = true;
-        const keyInput = details.querySelector<HTMLInputElement>('input[type="password"], input');
-        keyInput?.focus();
-        return;
-      }
-      const settingsSummary = document.querySelector<HTMLElement>('#agent-app details summary');
-      settingsSummary?.click();
-    }, 30);
+    setFocusByokSignal((n) => n + 1);
+  };
+
+  const triggerOpenRouterConnect = (): boolean => {
+    const btn = document.querySelector<HTMLButtonElement>('#agent-app #ns-connect-openrouter');
+    if (!btn) return false;
+    btn.click();
+    return true;
   };
 
   const exportTraceJson = () => {
@@ -570,8 +571,8 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
             title="Optional: supply your own LLM API key instead of the site default Gemini proxy"
             className="qb-interactive rainbow-glass-track inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-mono rounded-md whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <KeyRound className="w-3 h-3 text-[#4285F4]" aria-hidden="true" />
-            BYOK
+            <KeyRound className={`w-3 h-3 ${activeByok.isActive ? 'text-violet-400' : 'text-[#4285F4]'}`} aria-hidden="true" />
+            {activeByok.isActive ? `BYOK · ${activeByok.providerName?.split(' ')[0]}` : 'BYOK'}
           </button>
         </Magnetic>
       </div>
@@ -648,50 +649,23 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
           </div>
         )}
 
-        {/* Settings-only compact health overview */}
+        {/* Quantum-Themed Settings, Agent Mesh & Multi-Provider BYOK Vault */}
         {sidebarTab === 'settings' && (
-          <div className="rounded-md border border-black/[0.08] dark:border-white/[0.1] bg-white/60 dark:bg-white/[0.03] px-2.5 py-2 space-y-1 text-[10.5px] font-mono shrink-0">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[#64748b] dark:text-[#94a3b8]">Runtime</span>
-              <span id="assistant-status" role="status" className="text-[#0f172a] dark:text-[#e2e8f0] truncate" title={statusText}>
-                {statusText}
-              </span>
-            </div>
-            {healthSummary && (
-              <>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[#64748b] dark:text-[#94a3b8]">Solver / Audit</span>
-                  <span className="text-emerald-700 dark:text-emerald-300 truncate">
-                    {healthSummary.solver}
-                    {healthSummary.iodata ? ` · qc-iodata ${healthSummary.iodata}` : ''}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[#64748b] dark:text-[#94a3b8]">Default LLM</span>
-                  <span className="text-[#0f172a] dark:text-[#e2e8f0] truncate">
-                    {healthSummary.proxyReady ? `${healthSummary.model} (Site Proxy)` : 'BYOK Mode'}
-                  </span>
-                </div>
-              </>
-            )}
-            <div className="flex items-center justify-between gap-2 pt-1 border-t border-black/[0.05] dark:border-white/[0.06]">
-              <span className="text-[#64748b] dark:text-[#94a3b8]">Public MCP</span>
-              <a
-                href="/agent-mcp.json"
-                target="_blank"
-                rel="noreferrer"
-                className="text-[#005fb8] dark:text-[#4fc1ff] hover:underline"
-              >
-                /api/mcp →
-              </a>
-            </div>
-          </div>
+          <AgentSettingsPanel
+            healthSummary={healthSummary}
+            statusText={statusText}
+            bootedOk={bootedOk}
+            traceState={traceState}
+            focusByokSignal={focusByokSignal}
+            onOpenAgentsTab={() => setSidebarTab('agents')}
+            onConnectOpenRouter={triggerOpenRouterConnect}
+          />
         )}
 
-        {/* Official nsDeploy runtime mount — stays permanently mounted; CSS reveals Chat vs Settings slots cleanly */}
+        {/* Official nsDeploy runtime mount — stays permanently mounted; CSS shows Chat only while Settings/Agents use custom React views */}
         <div
           className={
-            sidebarTab === 'agents'
+            sidebarTab !== 'chat'
               ? 'hidden'
               : 'relative w-full flex-1 min-h-0 flex flex-col'
           }
