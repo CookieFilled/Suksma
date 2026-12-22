@@ -119,6 +119,9 @@ export function buildCanonicalXyzString(
 }
 
 export function computeCalcCacheKey(params: {
+  molecule?: string;
+  isSymmetricNonpolar?: boolean;
+  experimentalDipoleD?: number | null;
   atoms: Array<{ element: string; coordsAng: [number, number, number] }>;
   charge: number;
   spin: number;
@@ -127,8 +130,14 @@ export function computeCalcCacheKey(params: {
   engineTag: string;
 }): string {
   const xyz = buildCanonicalXyzString(params.atoms);
+  const molTag = (params.molecule || '').trim().toLowerCase();
+  const symTag = params.isSymmetricNonpolar ? '1' : '0';
+  const expTag =
+    typeof params.experimentalDipoleD === 'number' && Number.isFinite(params.experimentalDipoleD)
+      ? params.experimentalDipoleD.toFixed(4)
+      : '';
   return sha256Hex(
-    `${params.engineTag}|${params.method.toUpperCase()}|${params.basis.toLowerCase()}|q=${params.charge}|s=${params.spin}|${xyz}`
+    `${params.engineTag}|mol=${molTag}|sym=${symTag}|exp=${expTag}|${params.method.toUpperCase()}|${params.basis.toLowerCase()}|q=${params.charge}|s=${params.spin}|${xyz}`
   );
 }
 
@@ -141,6 +150,10 @@ export function signCalculationReceipt(
     : [];
   const xyzStr = buildCanonicalXyzString(atoms);
   const moldenStr = typeof calc.molden_preview === 'string' ? calc.molden_preview : '';
+  const serverFullHash =
+    typeof calc.molden_sha256 === 'string' && /^[a-f0-9]{64}$/i.test(calc.molden_sha256.trim())
+      ? calc.molden_sha256.trim().toLowerCase()
+      : null;
   const method = String(calc.method ?? '');
   const basis = String(calc.basis ?? '');
   const charge = Number(calc.charge ?? 0);
@@ -148,7 +161,12 @@ export function signCalculationReceipt(
   const energyHartree = Number(calc.energy_hartree ?? 0);
   const inputSha = sha256Hex(`${method}|${basis}|q=${charge}|s=${spin}|${xyzStr}`);
   const xyzSha = sha256Hex(xyzStr);
-  const moldenSha = sha256Hex(moldenStr);
+  const moldenSha = serverFullHash ?? sha256Hex(moldenStr);
+  const moldenDigestScope: 'full' | 'preview' = serverFullHash
+    ? 'full'
+    : calc.molden_truncated === false
+      ? 'full'
+      : 'preview';
   const receiptId = `skm_${sha256Hex(`${inputSha}|${moldenSha}|${energyHartree.toFixed(10)}`).slice(0, 16)}`;
 
   const keys = loadOracleKeys(env);
@@ -164,6 +182,7 @@ export function signCalculationReceipt(
     input_sha256: inputSha,
     xyz_sha256: xyzSha,
     molden_sha256: moldenSha,
+    molden_digest_scope: moldenDigestScope,
     molecule: String(calc.molecule ?? ''),
     formula: String(calc.formula ?? ''),
     engine: String(calc.engine ?? (calc.engine_mode === 'pyscf' ? 'PySCF' : 'Built-in TS Solver')),
@@ -226,6 +245,33 @@ export function verifyReceiptServerSide(
       receipt_id: r.receipt_id,
       key_id: r.key_id,
       reason: 'Server has no Ed25519 key configured to verify this receipt.',
+    };
+  }
+  if (r.version !== 1) {
+    return {
+      valid: false,
+      signed: true,
+      receipt_id: r.receipt_id,
+      key_id: r.key_id,
+      reason: `Unsupported receipt version "${String(r.version)}".`,
+    };
+  }
+  if (r.signature_alg !== 'Ed25519') {
+    return {
+      valid: false,
+      signed: true,
+      receipt_id: r.receipt_id,
+      key_id: r.key_id,
+      reason: `Unsupported signature algorithm "${String(r.signature_alg)}".`,
+    };
+  }
+  if (r.key_id !== keys.keyId) {
+    return {
+      valid: false,
+      signed: true,
+      receipt_id: r.receipt_id,
+      key_id: r.key_id,
+      reason: `Key ID mismatch: receipt references "${String(r.key_id)}", active key is "${keys.keyId}".`,
     };
   }
   try {

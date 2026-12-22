@@ -4,6 +4,6 @@ pydantic>=2.9.0,<3.0.0
 gradio>=4.44.0
 numpy>=1.26.4,<2.3.0
 scipy>=1.13.0,<1.16.0
-pyscf>=2.7.0,<2.10.0
-qc-iodata
+pyscf==2.9.0
+qc-iodata==1.0.1
 matplotlib>=3.8.0,<4.0.0

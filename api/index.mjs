@@ -3028,9 +3028,6 @@ async function benchmarkAsync(molecules, methods) {
     }
   };
 }
-function getCachedBenchmarkResults() {
-  return latestBenchmark;
-}
 
 // src/server/pyscfClient.ts
 var DEFAULT_TIMEOUT_MS = 9e4;
@@ -3739,6 +3736,7 @@ var PAYLOAD_KEYS = [
   "iodata_auditor",
   "key_id",
   "method",
+  "molden_digest_scope",
   "molden_sha256",
   "molecule",
   "receipt_id",
@@ -3837,14 +3835,18 @@ function buildCanonicalXyzString(atoms) {
 }
 function computeCalcCacheKey(params) {
   const xyz = buildCanonicalXyzString(params.atoms);
+  const molTag = (params.molecule || "").trim().toLowerCase();
+  const symTag = params.isSymmetricNonpolar ? "1" : "0";
+  const expTag = typeof params.experimentalDipoleD === "number" && Number.isFinite(params.experimentalDipoleD) ? params.experimentalDipoleD.toFixed(4) : "";
   return sha256Hex(
-    `${params.engineTag}|${params.method.toUpperCase()}|${params.basis.toLowerCase()}|q=${params.charge}|s=${params.spin}|${xyz}`
+    `${params.engineTag}|mol=${molTag}|sym=${symTag}|exp=${expTag}|${params.method.toUpperCase()}|${params.basis.toLowerCase()}|q=${params.charge}|s=${params.spin}|${xyz}`
   );
 }
 function signCalculationReceipt(calc, env = process.env) {
   const atoms = Array.isArray(calc.atoms) ? calc.atoms : [];
   const xyzStr = buildCanonicalXyzString(atoms);
   const moldenStr = typeof calc.molden_preview === "string" ? calc.molden_preview : "";
+  const serverFullHash = typeof calc.molden_sha256 === "string" && /^[a-f0-9]{64}$/i.test(calc.molden_sha256.trim()) ? calc.molden_sha256.trim().toLowerCase() : null;
   const method = String(calc.method ?? "");
   const basis = String(calc.basis ?? "");
   const charge = Number(calc.charge ?? 0);
@@ -3852,7 +3854,8 @@ function signCalculationReceipt(calc, env = process.env) {
   const energyHartree = Number(calc.energy_hartree ?? 0);
   const inputSha = sha256Hex(`${method}|${basis}|q=${charge}|s=${spin}|${xyzStr}`);
   const xyzSha = sha256Hex(xyzStr);
-  const moldenSha = sha256Hex(moldenStr);
+  const moldenSha = serverFullHash ?? sha256Hex(moldenStr);
+  const moldenDigestScope = serverFullHash ? "full" : calc.molden_truncated === false ? "full" : "preview";
   const receiptId = `skm_${sha256Hex(`${inputSha}|${moldenSha}|${energyHartree.toFixed(10)}`).slice(0, 16)}`;
   const keys = loadOracleKeys(env);
   const valStatusRaw = calc.validation?.status;
@@ -3865,6 +3868,7 @@ function signCalculationReceipt(calc, env = process.env) {
     input_sha256: inputSha,
     xyz_sha256: xyzSha,
     molden_sha256: moldenSha,
+    molden_digest_scope: moldenDigestScope,
     molecule: String(calc.molecule ?? ""),
     formula: String(calc.formula ?? ""),
     engine: String(calc.engine ?? (calc.engine_mode === "pyscf" ? "PySCF" : "Built-in TS Solver")),
@@ -3921,6 +3925,33 @@ function verifyReceiptServerSide(receipt, env = process.env) {
       receipt_id: r.receipt_id,
       key_id: r.key_id,
       reason: "Server has no Ed25519 key configured to verify this receipt."
+    };
+  }
+  if (r.version !== 1) {
+    return {
+      valid: false,
+      signed: true,
+      receipt_id: r.receipt_id,
+      key_id: r.key_id,
+      reason: `Unsupported receipt version "${String(r.version)}".`
+    };
+  }
+  if (r.signature_alg !== "Ed25519") {
+    return {
+      valid: false,
+      signed: true,
+      receipt_id: r.receipt_id,
+      key_id: r.key_id,
+      reason: `Unsupported signature algorithm "${String(r.signature_alg)}".`
+    };
+  }
+  if (r.key_id !== keys.keyId) {
+    return {
+      valid: false,
+      signed: true,
+      receipt_id: r.receipt_id,
+      key_id: r.key_id,
+      reason: `Key ID mismatch: receipt references "${String(r.key_id)}", active key is "${keys.keyId}".`
     };
   }
   try {
@@ -4536,7 +4567,6 @@ var ALLOWED_BASES = /* @__PURE__ */ new Set(["sto-3g", "6-31g*"]);
 var PYSCF_METHODS_SET = new Set(PYSCF_SUPPORTED_METHODS);
 var PYSCF_BASES_SET = new Set(PYSCF_SUPPORTED_BASES);
 var MAX_XYZ_LENGTH = 4096;
-var lastPyscfBenchmarkResults = [];
 var ELEMENT_Z_MAP = new Map(
   ELEMENTS.map((el) => [el.symbol.toLowerCase(), el.z])
 );
@@ -4553,12 +4583,14 @@ function isLlmProxyOriginAllowed(req) {
   }
   const hostname = parsed.hostname.toLowerCase();
   const isLocal = hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1" || hostname === "[::1]";
-  const reqHost = (typeof req.headers["x-forwarded-host"] === "string" ? req.headers["x-forwarded-host"].split(",")[0] : req.headers.host || "").trim().toLowerCase().split(":")[0];
+  const reqHost = (req.headers.host || "").trim().toLowerCase().split(":")[0];
+  const vercelHost = (process.env.VERCEL_URL || "").trim().toLowerCase().split(":")[0];
+  const vercelProdHost = (process.env.VERCEL_PROJECT_PRODUCTION_URL || "").trim().toLowerCase().split(":")[0];
   const envAllowed = new Set(
     (process.env.ALLOWED_LLM_ORIGINS || "").split(",").map((s) => s.trim().toLowerCase().replace(/\/+$/, "")).filter(Boolean)
   );
   const normalizedOrigin = `${parsed.protocol}//${parsed.host}`.toLowerCase();
-  if (isLocal || hostname === "suksma-alpha.vercel.app" || reqHost && hostname === reqHost || envAllowed.has(normalizedOrigin)) {
+  if (isLocal || hostname === "suksma-alpha.vercel.app" || reqHost && hostname === reqHost || vercelHost && hostname === vercelHost || vercelProdHost && hostname === vercelProdHost || envAllowed.has(normalizedOrigin)) {
     return { allowed: true, echoOrigin: originHeader };
   }
   return { allowed: false, echoOrigin: null };
@@ -4817,10 +4849,12 @@ function createApiApp() {
   });
   app.get("/api/health", async (_req, res) => {
     const pyscf = await probePyscfHealth();
+    const oracleDoc = getOraclePublicKeyDocument();
     res.json({
       status: "ok",
       engine: pyscf.reachable ? "pyscf" : "builtin-ts",
       pyscf,
+      oracle_signed: Boolean(oracleDoc.configured),
       llm_provider: "gemini",
       default_model: DEFAULT_GEMINI_MODEL,
       gemini_proxy_ready: Boolean(process.env.GEMINI_API_KEY)
@@ -5060,6 +5094,9 @@ function createApiApp() {
       };
     }
     const cacheKey = computeCalcCacheKey({
+      molecule: resolvedSpec.id,
+      isSymmetricNonpolar: resolvedSpec.isSymmetricNonpolar,
+      experimentalDipoleD: resolvedSpec.experimentalDipoleD,
       atoms: resolvedSpec.atoms.map((a) => ({ element: a.element, coordsAng: a.coordsAng })),
       charge: resolvedSpec.charge,
       spin: resolvedSpec.spin,
@@ -5383,42 +5420,91 @@ function createApiApp() {
         requestedMethods.push({ type, basis });
       }
       if (pyscfConfig.baseUrl) {
-        const hasHeavyForBuiltinBasis = resolvedSpecs.some(
-          (sys) => requestedMethods.some(
-            (m) => shouldUseBuiltinForHeavyBasis(sys, m.type, m.basis, pyscfConfig.allowFallback)
-          )
-        );
-        if (!hasHeavyForBuiltinBasis) {
-          const items = [];
-          for (const sys of resolvedSpecs) {
-            for (const m of requestedMethods) {
-              items.push(toPyscfPayload(sys, m.type, m.basis));
-            }
-          }
-          const pyscfRes = await requestPyscfBenchmark(items, pyscfConfig);
-          if (pyscfRes.ok) {
-            lastPyscfBenchmarkResults = pyscfRes.data.results;
-            res.json(pyscfRes.data);
-            return;
-          }
-          const allBuiltinCompatible = requestedMethods.every(
-            (m) => ALLOWED_METHODS.has(m.type) && ALLOWED_BASES.has(m.basis)
-          );
-          if (!pyscfRes.fallbackAllowed || !allBuiltinCompatible) {
-            res.status(pyscfRes.status).json({
-              error: pyscfRes.error,
-              detail: pyscfRes.detail
-            });
-            return;
+        const pairs = [];
+        for (let si = 0; si < resolvedSpecs.length; si++) {
+          const sys = resolvedSpecs[si];
+          const target = fallbackTargets[si];
+          for (const m of requestedMethods) {
+            const forceBuiltin = shouldUseBuiltinForHeavyBasis(
+              sys,
+              m.type,
+              m.basis,
+              pyscfConfig.allowFallback
+            );
+            const maxZ = getMaxAtomicNumber(sys);
+            const builtinReason = maxZ > 86 ? `Element Z=${maxZ} exceeds PySCF def2-ECP coverage (Z=1..86); used qualitative non-relativistic built-in TS scalar ECP.` : `PySCF ${m.basis} lacks all-electron parameters for Z=${maxZ} (>36); used built-in TS scalar valence ECP. Choose def2-svp or def2-tzvp for PySCF Stuttgart-Dresden ECPs.`;
+            pairs.push({ idx: pairs.length, sys, target, m, forceBuiltin, builtinReason });
           }
         }
+        const pyscfPairs = pairs.filter((p) => !p.forceBuiltin);
+        const heavyPairs = pairs.filter((p) => p.forceBuiltin);
+        const orderedResults = new Array(pairs.length).fill(null);
+        let totalTime = 0;
+        let pyscfCount = 0;
+        let fallbackCount = 0;
+        if (pyscfPairs.length > 0) {
+          const pyscfItems = pyscfPairs.map((p) => toPyscfPayload(p.sys, p.m.type, p.m.basis));
+          const pyscfRes = await requestPyscfBenchmark(pyscfItems, pyscfConfig);
+          if (pyscfRes.ok) {
+            totalTime += pyscfRes.data.summary.total_time_seconds ?? 0;
+            for (let i = 0; i < pyscfPairs.length; i++) {
+              orderedResults[pyscfPairs[i].idx] = pyscfRes.data.results[i];
+              pyscfCount += 1;
+            }
+          } else {
+            const allBuiltinCompatible = pyscfPairs.every(
+              (p) => ALLOWED_METHODS.has(p.m.type) && ALLOWED_BASES.has(p.m.basis)
+            );
+            if (!pyscfRes.fallbackAllowed || !allBuiltinCompatible) {
+              res.status(pyscfRes.status).json({
+                error: pyscfRes.error,
+                detail: pyscfRes.detail
+              });
+              return;
+            }
+            const reason = `PySCF backend unavailable (${pyscfRes.error}); used built-in TS fallback solver.`;
+            for (const p of pyscfPairs) {
+              const fb = await benchmarkAsync([p.target], [{ type: p.m.type, basis: p.m.basis }]);
+              totalTime += fb.summary.total_time_seconds ?? 0;
+              orderedResults[p.idx] = annotateBuiltinFallback(
+                tagBuiltinFallback(fb.results[0]),
+                reason
+              );
+              fallbackCount += 1;
+            }
+          }
+        }
+        for (const p of heavyPairs) {
+          const fb = await benchmarkAsync([p.target], [{ type: p.m.type, basis: p.m.basis }]);
+          totalTime += fb.summary.total_time_seconds ?? 0;
+          orderedResults[p.idx] = annotateBuiltinFallback(
+            tagBuiltinFallback(fb.results[0]),
+            p.builtinReason
+          );
+          fallbackCount += 1;
+        }
+        const merged = orderedResults.filter((r) => r !== null);
+        res.json({
+          results: merged,
+          csv_url: "/api/results/csv",
+          json_url: "/api/results/json",
+          summary: {
+            total_calculations: merged.length,
+            passed: merged.filter((r) => r.validation?.status === "pass").length,
+            warned: merged.filter((r) => r.validation?.status === "warn").length,
+            failed: merged.filter((r) => r.validation?.status === "fail").length,
+            total_time_seconds: Number(totalTime.toFixed(4)),
+            pyscf_count: pyscfCount,
+            fallback_count: fallbackCount
+          }
+        });
+        return;
       }
       try {
         const result = await benchmarkAsync(
           fallbackTargets,
           requestedMethods
         );
-        lastPyscfBenchmarkResults = [];
         res.json({
           ...result,
           results: result.results.map(tagBuiltinFallback)
@@ -5431,29 +5517,26 @@ function createApiApp() {
       }
     }
   );
-  app.get("/api/results/csv", async (_req, res) => {
-    let results = lastPyscfBenchmarkResults.length > 0 ? lastPyscfBenchmarkResults : getCachedBenchmarkResults().map(tagBuiltinFallback);
-    if (!results.length) {
+  let canonicalPresetBenchmark = null;
+  const getCanonicalPresetBenchmark = async () => {
+    if (!canonicalPresetBenchmark) {
       const bench = await benchmarkAsync(BENCHMARK_MOLECULES, [
         { type: "HF", basis: "sto-3g" },
         { type: "B3LYP", basis: "6-31g*" }
       ]);
-      results = bench.results.map(tagBuiltinFallback);
+      canonicalPresetBenchmark = bench.results.map(tagBuiltinFallback);
     }
+    return canonicalPresetBenchmark;
+  };
+  app.get("/api/results/csv", async (_req, res) => {
+    const results = await getCanonicalPresetBenchmark();
     const csv = formatBenchmarkCsv(results);
     res.setHeader("Content-Type", "text/csv; charset=utf-8");
     res.setHeader("Content-Disposition", 'attachment; filename="quantum_chem_benchmark.csv"');
     res.send(csv);
   });
   app.get("/api/results/json", async (_req, res) => {
-    let results = lastPyscfBenchmarkResults.length > 0 ? lastPyscfBenchmarkResults : getCachedBenchmarkResults().map(tagBuiltinFallback);
-    if (!results.length) {
-      const bench = await benchmarkAsync(BENCHMARK_MOLECULES, [
-        { type: "HF", basis: "sto-3g" },
-        { type: "B3LYP", basis: "6-31g*" }
-      ]);
-      results = bench.results.map(tagBuiltinFallback);
-    }
+    const results = await getCanonicalPresetBenchmark();
     res.setHeader("Content-Type", "application/json; charset=utf-8");
     res.setHeader("Content-Disposition", 'attachment; filename="quantum_chem_benchmark.json"');
     res.send(JSON.stringify(results, null, 2));

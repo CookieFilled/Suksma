@@ -61,6 +61,8 @@ MAX_PDF_CACHE_ENTRIES = int(os.environ.get("PYSCF_PDF_CACHE_SIZE", "24"))
 MAX_MEMORY_MB = int(os.environ.get("PYSCF_MAX_MEMORY", "1500"))
 MAX_CONCURRENCY = max(1, int(os.environ.get("PYSCF_MAX_CONCURRENCY", "2")))
 SERVICE_TOKEN = os.environ.get("PYSCF_SERVICE_TOKEN", "").strip()
+REQUIRE_SERVICE_TOKEN = os.environ.get("PYSCF_REQUIRE_TOKEN", "").strip().lower() in {"1", "true", "yes"}
+ALLOW_PUBLIC_GRADIO_CALC = os.environ.get("ALLOW_PUBLIC_GRADIO_CALC", "").strip().lower() in {"1", "true", "yes"}
 
 ALLOWED_METHODS = ("HF", "B3LYP", "PBE", "PBE0")
 ALLOWED_BASES = ("sto-3g", "3-21g", "6-31g*", "def2-svp", "def2-tzvp", "cc-pvdz")
@@ -193,8 +195,13 @@ _compute_sem = threading.Semaphore(MAX_CONCURRENCY)
 
 
 def verify_token(authorization: Optional[str] = Header(default=None)) -> None:
-    """Enforce constant-time Bearer token auth whenever PYSCF_SERVICE_TOKEN is set."""
+    """Enforce constant-time Bearer token auth whenever PYSCF_SERVICE_TOKEN is set or required."""
     if not SERVICE_TOKEN:
+        if REQUIRE_SERVICE_TOKEN:
+            raise HTTPException(
+                status_code=503,
+                detail="Server misconfigured: PYSCF_REQUIRE_TOKEN is enabled but PYSCF_SERVICE_TOKEN is unset.",
+            )
         return
     if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(status_code=401, detail="Missing or invalid authorization token.")
@@ -964,6 +971,7 @@ def audit_wavefunction_with_iodata(
     expected_electrons: int,
     expected_mos: int,
     expected_energies_ha: list[float],
+    is_open: bool = False,
 ) -> tuple[bool, str, str]:
     """
     Round-trip the generated Molden wavefunction through qc-iodata (when installed),
@@ -1010,13 +1018,45 @@ def audit_wavefunction_with_iodata(
                 f"qc-iodata {iodata_ver}",
                 f"qc-iodata {iodata_ver} MO count mismatch ({len(parsed_enes)} != {expected_mos}).",
             )
-        max_diff = max(abs(a - b) for a, b in zip(sorted(parsed_enes), sorted(expected_energies_ha)))
-        if max_diff > 1e-4:
-            return (
-                False,
-                f"qc-iodata {iodata_ver}",
-                f"qc-iodata {iodata_ver} MO energy mismatch (max delta {max_diff:.2e} Ha > 1e-4 Ha).",
+        max_diff_ordered = max(abs(a - b) for a, b in zip(parsed_enes, expected_energies_ha))
+        if not is_open:
+            max_diff = max_diff_ordered
+            if max_diff > 1e-4:
+                return (
+                    False,
+                    f"qc-iodata {iodata_ver}",
+                    f"qc-iodata {iodata_ver} ordered MO energy mismatch (max delta {max_diff:.2e} Ha > 1e-4 Ha).",
+                )
+            order_note = "ordered"
+        else:
+            half = len(expected_energies_ha) // 2
+            alpha_diff = max(
+                abs(a - b) for a, b in zip(parsed_enes[:half], expected_energies_ha[:half])
             )
+            beta_diff = max(
+                abs(a - b) for a, b in zip(parsed_enes[half:], expected_energies_ha[half:])
+            )
+            if alpha_diff <= 1e-4 and beta_diff <= 1e-4:
+                max_diff = max(alpha_diff, beta_diff)
+                order_note = "spin-ordered"
+            else:
+                sorted_alpha = max(
+                    abs(a - b)
+                    for a, b in zip(sorted(parsed_enes[:half]), sorted(expected_energies_ha[:half]))
+                )
+                sorted_beta = max(
+                    abs(a - b)
+                    for a, b in zip(sorted(parsed_enes[half:]), sorted(expected_energies_ha[half:]))
+                )
+                if sorted_alpha > 1e-4 or sorted_beta > 1e-4:
+                    max_diff = max(sorted_alpha, sorted_beta)
+                    return (
+                        False,
+                        f"qc-iodata {iodata_ver}",
+                        f"qc-iodata {iodata_ver} spin-block MO energy mismatch (max delta {max_diff:.2e} Ha > 1e-4 Ha).",
+                    )
+                max_diff = max(sorted_alpha, sorted_beta)
+                order_note = "spin-block-matched"
         occ_sum = sum(parsed_occs)
         if abs(occ_sum - expected_electrons) >= 1e-2:
             return (
@@ -1027,7 +1067,7 @@ def audit_wavefunction_with_iodata(
         return (
             True,
             f"qc-iodata {iodata_ver}",
-            f"Wavefunction round-trip verified with qc-iodata {iodata_ver} (atoms={parsed_atoms}, MOs={len(parsed_enes)}, max |dE|={max_diff:.2e} Ha).",
+            f"Wavefunction round-trip verified with qc-iodata {iodata_ver} (atoms={parsed_atoms}, MOs={len(parsed_enes)}, {order_note}, max |dE|={max_diff:.2e} Ha).",
         )
     except Exception as exc:
         msg = str(exc)
@@ -1432,9 +1472,13 @@ def _execute_pyscf_job(
             else [float(x) for x in mf.mo_energy]
         )
         molden_ok, iodata_auditor, audit_note = audit_wavefunction_with_iodata(
-            molden_full, int(mol.natm), n_elec, expected_mos, expected_energies_ha
+            molden_full, int(mol.natm), n_elec, expected_mos, expected_energies_ha, is_open=is_open
         )
+        molden_full_bytes_raw = molden_full.encode("utf-8")
+        molden_sha256 = hashlib.sha256(molden_full_bytes_raw).hexdigest()
+        molden_full_bytes = len(molden_full_bytes_raw)
         molden_preview = molden_full[:4000]
+        molden_truncated = molden_full_bytes > len(molden_preview.encode("utf-8"))
 
         atom_charges = mol.atom_charges()
         full_z_list = [SYMBOL_TO_Z[atoms[i][0].lower()] for i in range(mol.natm)]
@@ -1553,6 +1597,9 @@ def _execute_pyscf_job(
         "mulliken_charges": mulliken_list,
         "scf_history": scf_history,
         "molden_preview": molden_preview,
+        "molden_sha256": molden_sha256,
+        "molden_full_bytes": molden_full_bytes,
+        "molden_truncated": molden_truncated,
         "frontier_orbitals": frontier_orbitals,
         "time_seconds": elapsed,
         "validation": {
@@ -1610,6 +1657,7 @@ def health() -> dict[str, Any]:
         "bases": list(ALLOWED_BASES),
         "ecp_bases": sorted(ECP_BASES),
         "max_atoms": MAX_ATOMS,
+        "auth_enforced": bool(SERVICE_TOKEN),
     }
 
 
@@ -1667,6 +1715,12 @@ def _gradio_health() -> dict[str, Any]:
 
 
 def _gradio_quick_calculate(molecule: str, method: str, basis: str) -> dict[str, Any]:
+    if SERVICE_TOKEN and not ALLOW_PUBLIC_GRADIO_CALC:
+        return {
+            "status": "auth_required",
+            "http_status": 401,
+            "detail": "Direct Gradio compute is disabled when PYSCF_SERVICE_TOKEN is set. Use authenticated POST /calculate.",
+        }
     payload = CalculatePayload(
         molecule=molecule or "water",
         method=method or "B3LYP",

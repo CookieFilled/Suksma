@@ -872,7 +872,7 @@ const KPI_TILES = [
     icon: Gauge,
     accent: '#EA4335',
     tag: 'Repo',
-    target: 69,
+    target: 72,
     decimals: 0,
     prefix: '',
     suffix: '',
@@ -1186,8 +1186,8 @@ export const LandingStoryBelow: React.FC<LandingStoryBelowProps> = ({
             </p>
           </div>
           <span className="inline-flex items-center gap-2 self-start lg:self-auto px-3 py-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 text-[11px] font-mono text-emerald-700 dark:text-emerald-300">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" aria-hidden="true" />
-            Core JS 102 kB gzip (−75% split)
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
+            Code-split Vite build · 4 lazy panels
           </span>
         </div>
 
@@ -1246,7 +1246,7 @@ export const LandingStoryBelow: React.FC<LandingStoryBelowProps> = ({
           <div className="px-5 py-3.5 border-b border-black/[0.08] dark:border-white/[0.09] flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-xs font-mono font-semibold text-[#0f172a] dark:text-white">
               <ShieldCheck className="w-4 h-4 text-emerald-500" aria-hidden="true" />
-              <span>Audited Live Production Runs</span>
+              <span>Verified Reference Runs (suksma-alpha.vercel.app)</span>
             </div>
             <span className="text-[11px] font-mono text-[#5c6370] dark:text-[#94a3b8]">
               Click any row to re-open its exact permalink in /workbench
@@ -1338,8 +1338,8 @@ export const LandingStoryBelow: React.FC<LandingStoryBelowProps> = ({
                 />
                 <div className="absolute bottom-3 left-3.5 right-3.5 flex flex-wrap items-center justify-between gap-2 text-[10.5px] font-mono text-white">
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full backdrop-blur-md bg-[#090e1b]/75 border border-white/15">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" aria-hidden="true" />
-                    4 Optical Lanes · TraceBus Live
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
+                    4 Agent Lanes · TraceBus Flow
                   </span>
                   <span className="px-2.5 py-1 rounded-full backdrop-blur-md bg-[#090e1b]/70 border border-white/15 text-sky-300">
                     3 Local + 1 Peer

@@ -17,7 +17,6 @@ import { parseMolden } from '../quantum/molden';
 import {
   benchmarkAsync,
   calculateAsync,
-  getCachedBenchmarkResults,
 } from '../quantum/worker-pool';
 import {
   PYSCF_SUPPORTED_BASES,
@@ -59,7 +58,6 @@ const ALLOWED_BASES = new Set<string>(['sto-3g', '6-31g*']);
 const PYSCF_METHODS_SET = new Set<string>(PYSCF_SUPPORTED_METHODS);
 const PYSCF_BASES_SET = new Set<string>(PYSCF_SUPPORTED_BASES);
 const MAX_XYZ_LENGTH = 4096;
-let lastPyscfBenchmarkResults: CalculationOutput[] = [];
 
 const ELEMENT_Z_MAP = new Map<string, number>(
   ELEMENTS.map((el) => [el.symbol.toLowerCase(), el.z])
@@ -79,10 +77,9 @@ function isLlmProxyOriginAllowed(req: Request): { allowed: boolean; echoOrigin: 
   }
   const hostname = parsed.hostname.toLowerCase();
   const isLocal = hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '::1' || hostname === '[::1]';
-  const reqHost = (typeof req.headers['x-forwarded-host'] === 'string'
-    ? req.headers['x-forwarded-host'].split(',')[0]
-    : req.headers.host || ''
-  )
+  const reqHost = (req.headers.host || '').trim().toLowerCase().split(':')[0];
+  const vercelHost = (process.env.VERCEL_URL || '').trim().toLowerCase().split(':')[0];
+  const vercelProdHost = (process.env.VERCEL_PROJECT_PRODUCTION_URL || '')
     .trim()
     .toLowerCase()
     .split(':')[0];
@@ -97,6 +94,8 @@ function isLlmProxyOriginAllowed(req: Request): { allowed: boolean; echoOrigin: 
     isLocal ||
     hostname === 'suksma-alpha.vercel.app' ||
     (reqHost && hostname === reqHost) ||
+    (vercelHost && hostname === vercelHost) ||
+    (vercelProdHost && hostname === vercelProdHost) ||
     envAllowed.has(normalizedOrigin)
   ) {
     return { allowed: true, echoOrigin: originHeader };
@@ -409,10 +408,12 @@ export function createApiApp(): express.Express {
 
   app.get('/api/health', async (_req, res) => {
     const pyscf = await probePyscfHealth();
+    const oracleDoc = getOraclePublicKeyDocument();
     res.json({
       status: 'ok',
       engine: pyscf.reachable ? 'pyscf' : 'builtin-ts',
       pyscf,
+      oracle_signed: Boolean(oracleDoc.configured),
       llm_provider: 'gemini',
       default_model: DEFAULT_GEMINI_MODEL,
       gemini_proxy_ready: Boolean(process.env.GEMINI_API_KEY),
@@ -687,6 +688,9 @@ export function createApiApp(): express.Express {
     }
 
     const cacheKey = computeCalcCacheKey({
+      molecule: resolvedSpec.id,
+      isSymmetricNonpolar: resolvedSpec.isSymmetricNonpolar,
+      experimentalDipoleD: resolvedSpec.experimentalDipoleD,
       atoms: resolvedSpec.atoms.map((a) => ({ element: a.element, coordsAng: a.coordsAng })),
       charge: resolvedSpec.charge,
       spin: resolvedSpec.spin,
@@ -1048,35 +1052,100 @@ export function createApiApp(): express.Express {
       }
 
       if (pyscfConfig.baseUrl) {
-        const hasHeavyForBuiltinBasis = resolvedSpecs.some((sys) =>
-          requestedMethods.some((m) =>
-            shouldUseBuiltinForHeavyBasis(sys, m.type, m.basis, pyscfConfig.allowFallback)
-          )
-        );
-        if (!hasHeavyForBuiltinBasis) {
-          const items: PyscfCalculatePayload[] = [];
-          for (const sys of resolvedSpecs) {
-            for (const m of requestedMethods) {
-              items.push(toPyscfPayload(sys, m.type, m.basis));
-            }
-          }
-          const pyscfRes = await requestPyscfBenchmark(items, pyscfConfig);
-          if (pyscfRes.ok) {
-            lastPyscfBenchmarkResults = pyscfRes.data.results;
-            res.json(pyscfRes.data);
-            return;
-          }
-          const allBuiltinCompatible = requestedMethods.every(
-            (m) => ALLOWED_METHODS.has(m.type) && ALLOWED_BASES.has(m.basis)
-          );
-          if (!pyscfRes.fallbackAllowed || !allBuiltinCompatible) {
-            res.status(pyscfRes.status).json({
-              error: pyscfRes.error,
-              detail: pyscfRes.detail,
-            });
-            return;
+        interface BenchPair {
+          idx: number;
+          sys: ReturnType<typeof resolveSystemSpec>;
+          target: (typeof fallbackTargets)[number];
+          m: { type: string; basis: string };
+          forceBuiltin: boolean;
+          builtinReason: string;
+        }
+        const pairs: BenchPair[] = [];
+        for (let si = 0; si < resolvedSpecs.length; si++) {
+          const sys = resolvedSpecs[si];
+          const target = fallbackTargets[si];
+          for (const m of requestedMethods) {
+            const forceBuiltin = shouldUseBuiltinForHeavyBasis(
+              sys,
+              m.type,
+              m.basis,
+              pyscfConfig.allowFallback
+            );
+            const maxZ = getMaxAtomicNumber(sys);
+            const builtinReason =
+              maxZ > 86
+                ? `Element Z=${maxZ} exceeds PySCF def2-ECP coverage (Z=1..86); used qualitative non-relativistic built-in TS scalar ECP.`
+                : `PySCF ${m.basis} lacks all-electron parameters for Z=${maxZ} (>36); used built-in TS scalar valence ECP. Choose def2-svp or def2-tzvp for PySCF Stuttgart-Dresden ECPs.`;
+            pairs.push({ idx: pairs.length, sys, target, m, forceBuiltin, builtinReason });
           }
         }
+
+        const pyscfPairs = pairs.filter((p) => !p.forceBuiltin);
+        const heavyPairs = pairs.filter((p) => p.forceBuiltin);
+        const orderedResults: Array<CalculationOutput | null> = new Array(pairs.length).fill(null);
+        let totalTime = 0;
+        let pyscfCount = 0;
+        let fallbackCount = 0;
+
+        if (pyscfPairs.length > 0) {
+          const pyscfItems = pyscfPairs.map((p) => toPyscfPayload(p.sys, p.m.type, p.m.basis));
+          const pyscfRes = await requestPyscfBenchmark(pyscfItems, pyscfConfig);
+          if (pyscfRes.ok) {
+            totalTime += pyscfRes.data.summary.total_time_seconds ?? 0;
+            for (let i = 0; i < pyscfPairs.length; i++) {
+              orderedResults[pyscfPairs[i].idx] = pyscfRes.data.results[i];
+              pyscfCount += 1;
+            }
+          } else {
+            const allBuiltinCompatible = pyscfPairs.every(
+              (p) => ALLOWED_METHODS.has(p.m.type) && ALLOWED_BASES.has(p.m.basis)
+            );
+            if (!pyscfRes.fallbackAllowed || !allBuiltinCompatible) {
+              res.status(pyscfRes.status).json({
+                error: pyscfRes.error,
+                detail: pyscfRes.detail,
+              });
+              return;
+            }
+            const reason = `PySCF backend unavailable (${pyscfRes.error}); used built-in TS fallback solver.`;
+            for (const p of pyscfPairs) {
+              const fb = await benchmarkAsync([p.target], [{ type: p.m.type, basis: p.m.basis } as MethodSpec]);
+              totalTime += fb.summary.total_time_seconds ?? 0;
+              orderedResults[p.idx] = annotateBuiltinFallback(
+                tagBuiltinFallback(fb.results[0]) as unknown as Record<string, unknown>,
+                reason
+              ) as unknown as CalculationOutput;
+              fallbackCount += 1;
+            }
+          }
+        }
+
+        for (const p of heavyPairs) {
+          const fb = await benchmarkAsync([p.target], [{ type: p.m.type, basis: p.m.basis } as MethodSpec]);
+          totalTime += fb.summary.total_time_seconds ?? 0;
+          orderedResults[p.idx] = annotateBuiltinFallback(
+            tagBuiltinFallback(fb.results[0]) as unknown as Record<string, unknown>,
+            p.builtinReason
+          ) as unknown as CalculationOutput;
+          fallbackCount += 1;
+        }
+
+        const merged = orderedResults.filter((r): r is CalculationOutput => r !== null);
+        res.json({
+          results: merged,
+          csv_url: '/api/results/csv',
+          json_url: '/api/results/json',
+          summary: {
+            total_calculations: merged.length,
+            passed: merged.filter((r) => r.validation?.status === 'pass').length,
+            warned: merged.filter((r) => r.validation?.status === 'warn').length,
+            failed: merged.filter((r) => r.validation?.status === 'fail').length,
+            total_time_seconds: Number(totalTime.toFixed(4)),
+            pyscf_count: pyscfCount,
+            fallback_count: fallbackCount,
+          },
+        });
+        return;
       }
 
       try {
@@ -1084,7 +1153,6 @@ export function createApiApp(): express.Express {
           fallbackTargets,
           requestedMethods as MethodSpec[]
         );
-        lastPyscfBenchmarkResults = [];
         res.json({
           ...result,
           results: result.results.map(tagBuiltinFallback),
@@ -1098,18 +1166,20 @@ export function createApiApp(): express.Express {
     }
   );
 
-  app.get('/api/results/csv', async (_req, res) => {
-    let results =
-      lastPyscfBenchmarkResults.length > 0
-        ? lastPyscfBenchmarkResults
-        : getCachedBenchmarkResults().map(tagBuiltinFallback);
-    if (!results.length) {
+  let canonicalPresetBenchmark: CalculationOutput[] | null = null;
+  const getCanonicalPresetBenchmark = async (): Promise<CalculationOutput[]> => {
+    if (!canonicalPresetBenchmark) {
       const bench = await benchmarkAsync(BENCHMARK_MOLECULES, [
         { type: 'HF', basis: 'sto-3g' },
         { type: 'B3LYP', basis: '6-31g*' },
       ]);
-      results = bench.results.map(tagBuiltinFallback);
+      canonicalPresetBenchmark = bench.results.map(tagBuiltinFallback);
     }
+    return canonicalPresetBenchmark;
+  };
+
+  app.get('/api/results/csv', async (_req, res) => {
+    const results = await getCanonicalPresetBenchmark();
     const csv = formatBenchmarkCsv(results);
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', 'attachment; filename="quantum_chem_benchmark.csv"');
@@ -1117,17 +1187,7 @@ export function createApiApp(): express.Express {
   });
 
   app.get('/api/results/json', async (_req, res) => {
-    let results =
-      lastPyscfBenchmarkResults.length > 0
-        ? lastPyscfBenchmarkResults
-        : getCachedBenchmarkResults().map(tagBuiltinFallback);
-    if (!results.length) {
-      const bench = await benchmarkAsync(BENCHMARK_MOLECULES, [
-        { type: 'HF', basis: 'sto-3g' },
-        { type: 'B3LYP', basis: '6-31g*' },
-      ]);
-      results = bench.results.map(tagBuiltinFallback);
-    }
+    const results = await getCanonicalPresetBenchmark();
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     res.setHeader('Content-Disposition', 'attachment; filename="quantum_chem_benchmark.json"');
     res.send(JSON.stringify(results, null, 2));

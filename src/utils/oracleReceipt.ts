@@ -14,6 +14,7 @@ export interface OracleReceiptPayload {
   input_sha256: string;
   xyz_sha256: string;
   molden_sha256: string;
+  molden_digest_scope?: 'full' | 'preview';
   molecule: string;
   formula: string;
   engine: string;
@@ -68,6 +69,7 @@ const PAYLOAD_KEYS: Array<keyof OracleReceiptPayload> = [
   'iodata_auditor',
   'key_id',
   'method',
+  'molden_digest_scope',
   'molden_sha256',
   'molecule',
   'receipt_id',
@@ -120,6 +122,15 @@ export async function verifyReceiptInBrowser(
       receipt_id: receipt.receipt_id,
       key_id: receipt.key_id,
       reason: receipt.unsigned_reason || 'Receipt contains SHA-256 hashes only (unsigned).',
+    };
+  }
+  if (receipt.version !== 1) {
+    return {
+      valid: false,
+      signed: true,
+      receipt_id: receipt.receipt_id,
+      key_id: receipt.key_id,
+      reason: `Unsupported receipt version "${String(receipt.version)}".`,
     };
   }
   if (receipt.signature_alg !== 'Ed25519') {

@@ -65,3 +65,28 @@ test('Ed25519 receipt signs on server, verifies in both Node and Web Crypto, and
   assert.equal(badNode.valid, false);
   assert.equal(badWeb.valid, false);
 });
+
+test('prefers full server molden_sha256 and enforces version, signature_alg, and key_id', async () => {
+  const { privateKey } = generateKeyPairSync('ed25519');
+  const pem = privateKey.export({ format: 'pem', type: 'pkcs8' }).toString();
+  const env = { SUKSMA_ORACLE_PRIVATE_KEY: pem, SUKSMA_ORACLE_KEY_ID: 'suksma-test-v2' } as NodeJS.ProcessEnv;
+  const pubDoc = getOraclePublicKeyDocument(env);
+
+  const fullHash = 'a'.repeat(64);
+  const fullReceipt = signCalculationReceipt({ ...SAMPLE_CALC, molden_sha256: fullHash }, env);
+  assert.equal(fullReceipt.molden_sha256, fullHash);
+  assert.equal(fullReceipt.molden_digest_scope, 'full');
+  assert.equal(verifyReceiptServerSide(fullReceipt, env).valid, true);
+
+  const previewReceipt = signCalculationReceipt({ ...SAMPLE_CALC, molden_truncated: true }, env);
+  assert.equal(previewReceipt.molden_digest_scope, 'preview');
+
+  const wrongKey = { ...fullReceipt, key_id: 'other-key' };
+  assert.equal(verifyReceiptServerSide(wrongKey, env).valid, false);
+  const wrongAlg = { ...fullReceipt, signature_alg: 'RS256' as unknown as 'Ed25519' };
+  assert.equal(verifyReceiptServerSide(wrongAlg, env).valid, false);
+  assert.equal((await verifyReceiptInBrowser(wrongAlg, pubDoc.public_key_jwk)).valid, false);
+  const wrongVersion = { ...fullReceipt, version: 2 as unknown as 1 };
+  assert.equal(verifyReceiptServerSide(wrongVersion, env).valid, false);
+  assert.equal((await verifyReceiptInBrowser(wrongVersion, pubDoc.public_key_jwk)).valid, false);
+});

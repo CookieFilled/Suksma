@@ -11,7 +11,7 @@
     "preview": "vite preview",
     "clean": "node -e \"import('node:fs').then(fs=>{for(const p of ['dist','api/index.mjs'])fs.rmSync(p,{recursive:true,force:true})})\"",
     "lint": "tsc --noEmit",
-    "test": "node --import tsx --test src/motion/physics.test.ts src/motion/trail.test.ts src/quantum/quantum.test.ts src/server/geminiProxy.test.ts src/server/manifestOrigin.test.ts src/server/mcpProtocol.test.ts src/server/pubchemResolver.test.ts src/server/pyscfClient.test.ts src/utils/agentTrace.test.ts src/utils/byokProviders.test.ts src/utils/molecule3d.test.ts src/utils/moleculeSvg.test.ts src/utils/oracleReceipt.test.ts src/utils/permalinks.test.ts src/utils/reportExport.test.ts",
+    "test": "node --import tsx --test src/motion/physics.test.ts src/motion/trail.test.ts src/quantum/quantum.test.ts src/server/geminiProxy.test.ts src/server/manifestOrigin.test.ts src/server/mcpProtocol.test.ts src/server/pubchemResolver.test.ts src/server/pyscfClient.test.ts src/utils/agentTrace.test.ts src/utils/byokProviders.test.ts src/utils/chartMath.test.ts src/utils/molecule3d.test.ts src/utils/moleculeSvg.test.ts src/utils/oracleReceipt.test.ts src/utils/permalinks.test.ts src/utils/reportExport.test.ts",
     "network:check": "node scripts/build_network.mjs public/quantum_chem.hocon --manifest public/agent-manifest.json --runtime public/runtime --out public/quantum_chem.network.json --check"
   },
   "dependencies": {
