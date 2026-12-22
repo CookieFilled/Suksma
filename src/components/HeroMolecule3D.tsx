@@ -178,6 +178,8 @@ const HERO_MOLECULES: HeroMol3D[] = [
 ];
 
 const UP_VEC = new THREE.Vector3(0, 1, 0);
+const tmpCylDir = new THREE.Vector3();
+const tmpCylPos = new THREE.Vector3();
 
 function orientCylinder(
   mesh: THREE.Mesh,
@@ -186,16 +188,17 @@ function orientCylinder(
   radius: number,
   opacity: number
 ) {
-  const dir = new THREE.Vector3().subVectors(end, start);
-  const len = dir.length();
+  tmpCylDir.subVectors(end, start);
+  const len = tmpCylDir.length();
   if (len < 0.02 || opacity < 0.02) {
     mesh.visible = false;
     return;
   }
   mesh.visible = true;
-  mesh.position.copy(start).add(end).multiplyScalar(0.5);
+  tmpCylPos.copy(start).add(end).multiplyScalar(0.5);
+  mesh.position.copy(tmpCylPos);
   mesh.scale.set(radius, len, radius);
-  mesh.quaternion.setFromUnitVectors(UP_VEC, dir.normalize());
+  mesh.quaternion.setFromUnitVectors(UP_VEC, tmpCylDir.normalize());
   (mesh.material as THREE.MeshPhysicalMaterial).opacity = opacity;
 }
 
@@ -203,20 +206,37 @@ export const HeroMolecule3D: React.FC = () => {
   const { reducedMotion } = useMotionEngine();
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
+  const [inView, setInView] = useState(true);
   const [webglFallback, setWebglFallback] = useState(false);
   const mountRef = useRef<HTMLDivElement | null>(null);
+  const cardRef = useRef<HTMLDivElement | null>(null);
   const indexRef = useRef(0);
   const pausedRef = useRef(false);
+  const inViewRef = useRef(true);
   indexRef.current = index;
   pausedRef.current = paused;
+  inViewRef.current = inView;
 
   useEffect(() => {
-    if (paused) return;
+    const el = cardRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        setInView(Boolean(entries[0]?.isIntersecting));
+      },
+      { threshold: 0.05 }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (paused || !inView) return;
     const id = window.setInterval(() => {
       setIndex((i) => (i + 1) % HERO_MOLECULES.length);
     }, 3600);
     return () => window.clearInterval(id);
-  }, [paused]);
+  }, [paused, inView]);
 
   useEffect(() => {
     const mount = mountRef.current;
@@ -269,10 +289,9 @@ export const HeroMolecule3D: React.FC = () => {
     });
     const ringA = new THREE.Mesh(ringGeoA, ringMatA);
     ringA.rotation.set(Math.PI * 0.38, Math.PI * 0.18, 0);
-    const electronA = new THREE.Mesh(
-      new THREE.SphereGeometry(0.085, 20, 20),
-      new THREE.MeshBasicMaterial({ color: 0x7dd3fc })
-    );
+    const electronAGeo = new THREE.SphereGeometry(0.085, 20, 20);
+    const electronAMat = new THREE.MeshBasicMaterial({ color: 0x7dd3fc });
+    const electronA = new THREE.Mesh(electronAGeo, electronAMat);
     electronA.position.set(2.95, 0, 0);
     ringA.add(electronA);
 
@@ -284,10 +303,9 @@ export const HeroMolecule3D: React.FC = () => {
     });
     const ringB = new THREE.Mesh(ringGeoB, ringMatB);
     ringB.rotation.set(-Math.PI * 0.32, Math.PI * 0.42, 0.4);
-    const electronB = new THREE.Mesh(
-      new THREE.SphereGeometry(0.075, 20, 20),
-      new THREE.MeshBasicMaterial({ color: 0x34d399 })
-    );
+    const electronBGeo = new THREE.SphereGeometry(0.075, 20, 20);
+    const electronBMat = new THREE.MeshBasicMaterial({ color: 0x34d399 });
+    const electronB = new THREE.Mesh(electronBGeo, electronBMat);
     electronB.position.set(-2.75, 0, 0);
     ringB.add(electronB);
 
@@ -420,8 +438,14 @@ export const HeroMolecule3D: React.FC = () => {
     const tmpPerp = new THREE.Vector3();
     const tmpA = new THREE.Vector3();
     const tmpB = new THREE.Vector3();
+    const tmpFillColor = new THREE.Color();
 
     const tick = (now: number) => {
+      if (!inViewRef.current) {
+        prevTime = now;
+        rafId = window.requestAnimationFrame(tick);
+        return;
+      }
       const dt = Math.min((now - prevTime) / 1000, 0.05);
       prevTime = now;
       const lerpAlpha = reducedMotion ? 1 : 1 - Math.exp(-5.8 * dt);
@@ -500,8 +524,9 @@ export const HeroMolecule3D: React.FC = () => {
         bondMeshes[i].visible = false;
       }
 
-      // Shift subtle accent fill light hue smoothly
-      fill.color.lerp(new THREE.Color(mol.accent), lerpAlpha * 0.7);
+      // Shift subtle accent fill light hue smoothly (no per-frame Color allocation)
+      tmpFillColor.set(mol.accent);
+      fill.color.lerp(tmpFillColor, lerpAlpha * 0.7);
       renderer.render(scene, camera);
       rafId = window.requestAnimationFrame(tick);
     };
@@ -517,8 +542,17 @@ export const HeroMolecule3D: React.FC = () => {
       sphereGeo.dispose();
       cylGeo.dispose();
       ringGeoA.dispose();
+      ringMatA.dispose();
+      electronAGeo.dispose();
+      electronAMat.dispose();
       ringGeoB.dispose();
+      ringMatB.dispose();
+      electronBGeo.dispose();
+      electronBMat.dispose();
       piRingGeo.dispose();
+      piRingMat.dispose();
+      for (const m of atomMeshes) (m.material as THREE.Material).dispose();
+      for (const m of bondMeshes) (m.material as THREE.Material).dispose();
       renderer.dispose();
       if (renderer.domElement.parentNode === mount) {
         mount.removeChild(renderer.domElement);
@@ -530,9 +564,10 @@ export const HeroMolecule3D: React.FC = () => {
 
   return (
     <div
+      ref={cardRef}
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
-      className="relative w-full max-w-[500px] mx-auto rounded-3xl border border-black/[0.1] dark:border-white/[0.14] bg-white/45 dark:bg-[#0d1220]/58 backdrop-blur-2xl shadow-[0_32px_90px_-24px_rgba(37,99,235,0.34)] overflow-hidden"
+      className="relative w-full max-w-[500px] mx-auto rounded-3xl border border-black/[0.1] dark:border-white/[0.14] bg-white/60 dark:bg-[#0d1220]/70 backdrop-blur-xl shadow-[0_28px_72px_-24px_rgba(37,99,235,0.28)] overflow-hidden"
     >
       {/* Dynamic subtle ambient aura matched to active molecule */}
       <div
@@ -564,7 +599,7 @@ export const HeroMolecule3D: React.FC = () => {
       <div className="relative h-[320px] sm:h-[348px] w-full">
         {webglFallback ? (
           <img
-            src="/images/orbital-glass.jpg"
+            src="/images/orbital-glass.webp"
             alt="Glowing 3D quantum orbital density cloud"
             className="w-full h-full object-cover opacity-90"
           />

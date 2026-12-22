@@ -11,10 +11,8 @@ import {
   CheckCircle2,
   Code2,
   Cpu,
-  Database,
   FileText,
   FlaskConical,
-  Gauge,
   GitBranch,
   Globe,
   GraduationCap,
@@ -61,10 +59,10 @@ const PopSection: React.FC<{
 }> = ({ id, className = '', delay = 0, children }) => (
   <motion.section
     id={id}
-    initial={{ opacity: 0, y: 54, scale: 0.965 }}
+    initial={{ opacity: 0, y: 24, scale: 0.99 }}
     whileInView={{ opacity: 1, y: 0, scale: 1 }}
     viewport={POP_VIEWPORT}
-    transition={{ duration: 0.85, delay, ease: REVEAL_EASE }}
+    transition={{ duration: 0.52, delay, ease: REVEAL_EASE }}
     className={className}
     style={{ willChange: 'transform, opacity' }}
   >
@@ -79,11 +77,11 @@ const PopCard: React.FC<{
   children: React.ReactNode;
 }> = ({ delay = 0, className = '', style, children }) => (
   <motion.div
-    initial={{ opacity: 0, y: 42, scale: 0.94 }}
+    initial={{ opacity: 0, y: 18, scale: 0.98 }}
     whileInView={{ opacity: 1, y: 0, scale: 1 }}
-    whileHover={{ y: -4, scale: 1.012, transition: { duration: 0.25, ease: REVEAL_EASE } }}
+    whileHover={{ y: -3, transition: { duration: 0.2, ease: REVEAL_EASE } }}
     viewport={POP_CARD_VIEWPORT}
-    transition={{ duration: 0.72, delay, ease: REVEAL_EASE }}
+    transition={{ duration: 0.45, delay, ease: REVEAL_EASE }}
     className={className}
     style={{ willChange: 'transform, opacity', ...style }}
   >
@@ -205,9 +203,8 @@ const HeroTitleMorph: React.FC = () => {
   return (
     <div className="space-y-1">
       <h1 className="text-5xl sm:text-7xl font-display font-bold tracking-[-0.035em] leading-[1.06] text-[#0f172a] dark:text-[#f8fafc]">
-        <span
-          tabIndex={0}
-          role="button"
+        <button
+          type="button"
           data-testid="hero-title-morph"
           data-title-state={active ? 'hindi' : 'english'}
           aria-label="Sūkṣma — Sanskrit सूक्ष्म, meaning subtle or atomic. Hover or focus to reveal Devanagari script."
@@ -215,11 +212,9 @@ const HeroTitleMorph: React.FC = () => {
           onMouseLeave={() => setActive(false)}
           onFocus={() => setActive(true)}
           onBlur={() => setActive(false)}
-          onPointerUp={(e) => {
-            if (e.pointerType === 'touch') setActive((v) => !v);
-          }}
+          onClick={() => setActive((v) => !v)}
           style={{ perspective: '900px' }}
-          className="relative inline-grid place-items-start py-1.5 pr-4 cursor-pointer select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4285F4]/60 rounded-xl"
+          className="relative inline-grid place-items-start py-1.5 pr-4 text-left bg-transparent border-0 cursor-pointer select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4285F4]/60 rounded-xl"
         >
           {/* Ambient radial prism glow that blooms during the quantum morph */}
           <motion.span
@@ -352,7 +347,7 @@ const HeroTitleMorph: React.FC = () => {
             }}
             className="pointer-events-none absolute top-0 bottom-0 left-0 w-16 blur-[3px]"
           />
-        </span>
+        </button>
       </h1>
 
       {/* Fixed-height Sanskrit etymology micro-caption (hidden at rest, zero layout shift) */}
@@ -638,6 +633,7 @@ interface PersonaSpec {
   image: string;
   imageAlt: string;
   imagePosition: string;
+  tagline: string;
   headline: string;
   summary: string;
   pills: string[];
@@ -654,9 +650,10 @@ const AUDIENCE_PERSONAS: PersonaSpec[] = [
     label: 'Undergrad Students',
     badge: 'Primary Audience',
     accent: '#4285F4',
-    image: '/images/audience-study.jpg',
+    image: '/images/audience-study.webp',
     imageAlt: 'Open matte-aluminum laptop displaying glowing cobalt and coral 3D molecular orbitals on a dark frosted-glass desk beside a glass molecular model',
     imagePosition: '54% 48%',
+    tagline: 'Zero-install browser lab for courses, labs, and problem sets.',
     headline: 'Learn Hartree-Fock & DFT without $5,000 licenses or broken Python installs.',
     summary:
       'Open any laptop or phone, ask for water, benzene, or glycine in plain English, rotate real 3D HOMO/LUMO lobes, and export study-ready PDF reports for free.',
@@ -680,9 +677,10 @@ const AUDIENCE_PERSONAS: PersonaSpec[] = [
     label: 'Small Research Labs',
     badge: 'Ab-Initio Verified',
     accent: '#10b981',
-    image: '/images/audience-lab.jpg',
+    image: '/images/audience-lab.webp',
     imageAlt: 'Borosilicate chemistry flasks and quartz cuvettes illuminated at twilight before a frosted molecular plate',
     imagePosition: '50% 50%',
+    tagline: 'Fast single-point DFT checks with Molden round-trip audits.',
     headline: 'Audited HF/DFT screening and Molden round-trips before spending cluster time.',
     summary:
       'Run rapid single-point calculations across 4 methods and 6 basis sets (including Stuttgart-Dresden ECPs for heavy metals like Au and Pt), with every run checked by qc-iodata.',
@@ -706,9 +704,10 @@ const AUDIENCE_PERSONAS: PersonaSpec[] = [
     label: 'Peer AI Agents',
     badge: 'OAW Oracle',
     accent: '#8b5cf6',
-    image: '/images/audience-agents.jpg',
+    image: '/images/audience-agents.webp',
     imageAlt: 'Smoked-glass geometric nodes communicating through a central glass prism oracle with prism filaments',
     imagePosition: '50% 50%',
+    tagline: 'Read-only MCP oracle with SHA-256 and Ed25519 receipts.',
     headline: 'A deterministic quantum oracle with MCP discovery and Ed25519 receipts.',
     summary:
       'External autonomous agents call /api/mcp over streamable HTTP to fetch capabilities, run audited single-point verifications, compare molecules, and cryptographically verify receipts.',
@@ -796,8 +795,7 @@ const VERIFIED_LIVE_RUNS: VerifiedRunRow[] = [
 const KPI_TILES = [
   {
     icon: Atom,
-    accent: '#4285F4',
-    tag: 'PySCF',
+    tag: 'Coverage',
     target: 118,
     decimals: 0,
     prefix: '',
@@ -807,7 +805,6 @@ const KPI_TILES = [
   },
   {
     icon: Zap,
-    accent: '#34A853',
     tag: 'Access',
     target: 0,
     decimals: 0,
@@ -818,19 +815,27 @@ const KPI_TILES = [
   },
   {
     icon: FlaskConical,
-    accent: '#10b981',
     tag: 'Solver',
     target: 24,
     decimals: 0,
     prefix: '',
     suffix: '',
     label: 'Method × Basis Grid',
-    sub: '4 methods × 6 bases · ≤25 PubChem 3D atoms',
+    sub: '4 methods (HF/B3LYP/PBE/PBE0) × 6 bases',
+  },
+  {
+    icon: Layers,
+    tag: 'Geometry',
+    target: 25,
+    decimals: 0,
+    prefix: '≤',
+    suffix: '',
+    label: 'Atoms via PubChem 3D',
+    sub: 'Auto-resolved CID coordinates or custom XYZ',
   },
   {
     icon: Globe,
-    accent: '#8b5cf6',
-    tag: 'Protocol',
+    tag: 'MCP',
     target: 6,
     decimals: 0,
     prefix: '',
@@ -840,44 +845,27 @@ const KPI_TILES = [
   },
   {
     icon: Bot,
-    accent: '#0ea5e9',
-    tag: 'OAW v1',
+    tag: 'Actions',
     target: 9,
     decimals: 0,
     prefix: '',
     suffix: '',
     label: 'Browser Site Actions',
-    sub: 'Agents control view, solver, PDF & benches',
-  },
-  {
-    icon: Database,
-    accent: '#f59e0b',
-    tag: 'Cache',
-    target: 256,
-    decimals: 0,
-    prefix: '',
-    suffix: '',
-    label: 'LRU Calc Cache Slots',
-    sub: '6h TTL · instant cache_hit repeat queries',
+    sub: 'View, solver, benchmark & PDF control',
   },
   {
     icon: KeyRound,
-    accent: '#ec4899',
-    tag: 'Integrity',
+    tag: 'Audit',
     staticValue: '10⁻⁴ Ha',
     label: 'Molden Audit Tolerance',
     sub: 'qc-iodata 1.0.1 · Δ⟨S²⟩ > 0.25 spin check',
   },
   {
-    icon: Gauge,
-    accent: '#EA4335',
-    tag: 'Repo',
-    target: 72,
-    decimals: 0,
-    prefix: '',
-    suffix: '',
-    label: 'Automated Tests Passing',
-    sub: 'CI checks network, tsc, unit suite & build',
+    icon: FileText,
+    tag: 'Reports',
+    staticValue: '2-Tier',
+    label: 'Vector Scientific PDFs',
+    sub: 'PySCF Matplotlib + offline client backup',
   },
 ] as const;
 
@@ -965,14 +953,14 @@ export const LandingStoryBelow: React.FC<LandingStoryBelowProps> = ({
                   data-persona-card={persona.id}
                   data-active={isActive ? 'true' : 'false'}
                   onClick={() => setActivePersonaId(persona.id)}
-                  className={`suksma-prism-frame group relative w-full h-full text-left rounded-2xl overflow-hidden bg-[#0a0f1c] border border-black/[0.1] dark:border-white/[0.12] flex flex-col cursor-pointer transition-shadow duration-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4285F4] ${
+                  className={`suksma-prism-frame group relative w-full h-full text-left rounded-2xl overflow-hidden bg-white/90 dark:bg-[#0b1120] border border-black/[0.09] dark:border-white/[0.12] flex flex-col cursor-pointer transition-shadow duration-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4285F4] ${
                     isActive
-                      ? 'suksma-photo-active shadow-[0_24px_60px_-20px_rgba(66,133,244,0.45)]'
-                      : 'shadow-[0_14px_38px_-18px_rgba(15,23,42,0.35)] hover:shadow-[0_20px_48px_-18px_rgba(66,133,244,0.32)]'
+                      ? 'suksma-photo-active shadow-[0_20px_50px_-20px_rgba(37,99,235,0.34)]'
+                      : 'shadow-[0_12px_30px_-16px_rgba(15,23,42,0.18)] dark:shadow-[0_14px_38px_-18px_rgba(0,0,0,0.55)] hover:shadow-[0_18px_42px_-18px_rgba(37,99,235,0.26)]'
                   }`}
                 >
-                  {/* Animated Photo Viewport */}
-                  <div className="relative h-60 sm:h-64 w-full overflow-hidden">
+                  {/* Photo Viewport */}
+                  <div className="relative h-56 sm:h-60 w-full overflow-hidden bg-[#0a0f1c]">
                     <img
                       src={persona.image}
                       alt={persona.imageAlt}
@@ -980,13 +968,12 @@ export const LandingStoryBelow: React.FC<LandingStoryBelowProps> = ({
                       className="suksma-photo-drift w-full h-full object-cover block"
                       style={{ objectPosition: persona.imagePosition }}
                     />
-                    <span className="suksma-photo-sheen" aria-hidden="true" />
                     <div
                       aria-hidden="true"
-                      className="absolute inset-0 bg-gradient-to-t from-[#080d19] via-[#080d19]/35 to-[#080d19]/20"
+                      className="absolute inset-0 bg-gradient-to-t from-[#080d19]/85 via-[#080d19]/20 to-transparent"
                     />
 
-                    {/* Top Floating Glass Badge */}
+                    {/* Top Badge */}
                     <div className="absolute top-3.5 left-3.5 right-3.5 flex items-center justify-between gap-2 z-10">
                       <span
                         className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full backdrop-blur-md bg-[#0b1020]/65 border border-white/15 text-[10.5px] font-mono text-white"
@@ -995,66 +982,55 @@ export const LandingStoryBelow: React.FC<LandingStoryBelowProps> = ({
                         {persona.badge}
                       </span>
                       <span
-                        className="w-2.5 h-2.5 rounded-full ring-4 ring-black/25 transition-transform duration-300 group-hover:scale-125"
+                        className="w-2 h-2 rounded-full transition-transform duration-200 group-hover:scale-125"
                         style={{
                           backgroundColor: persona.accent,
-                          boxShadow: isActive ? `0 0 14px ${persona.accent}` : 'none',
+                          boxShadow: isActive ? `0 0 10px ${persona.accent}` : 'none',
                         }}
                         aria-hidden="true"
                       />
                     </div>
 
-                    {/* Floating Animated Metric Pills */}
+                    {/* Crisp Static Stat Pills */}
                     <div className="absolute bottom-3 left-3 right-3 flex flex-wrap gap-1.5 z-10">
-                      {persona.pills.map((pill, pIdx) => (
-                        <motion.span
+                      {persona.pills.map((pill) => (
+                        <span
                           key={pill}
-                          animate={isActive ? { y: [0, -3.5, 0] } : { y: 0 }}
-                          transition={
-                            isActive
-                              ? {
-                                  duration: 2.8,
-                                  delay: pIdx * 0.25,
-                                  repeat: Infinity,
-                                  ease: 'easeInOut',
-                                }
-                              : { duration: 0.25 }
-                          }
-                          className="inline-flex items-center px-2.5 py-1 rounded-full backdrop-blur-md bg-[#090e1b]/75 border border-white/18 text-[10.5px] font-mono font-semibold text-white shadow-sm"
+                          className="inline-flex items-center px-2.5 py-1 rounded-full backdrop-blur-md bg-[#090e1b]/75 border border-white/15 text-[10.5px] font-mono font-semibold text-white"
                         >
                           {pill}
-                        </motion.span>
+                        </span>
                       ))}
                     </div>
                   </div>
 
-                  {/* Card Copy Area */}
-                  <div className="relative flex-1 p-5 flex flex-col justify-between gap-3 bg-gradient-to-b from-[#0b1120] to-[#0f172a]">
+                  {/* Theme-Aware Card Copy Area */}
+                  <div className="relative flex-1 p-5 flex flex-col justify-between gap-3 bg-white/95 dark:bg-[#0d1424]">
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between gap-2">
-                        <h3 className="text-lg font-display font-bold text-white tracking-[-0.015em]">
+                        <h3 className="text-lg font-display font-bold text-[#0f172a] dark:text-white tracking-[-0.015em]">
                           {persona.label}
                         </h3>
                         <ArrowUpRight
-                          className={`w-4 h-4 transition-transform duration-300 ${
+                          className={`w-4 h-4 transition-transform duration-200 ${
                             isActive
-                              ? 'text-sky-300 translate-x-0.5 -translate-y-0.5'
-                              : 'text-slate-400 group-hover:text-white group-hover:translate-x-0.5 group-hover:-translate-y-0.5'
+                              ? 'text-[#005fb8] dark:text-sky-300 translate-x-0.5 -translate-y-0.5'
+                              : 'text-[#64748b] dark:text-slate-400 group-hover:text-[#0f172a] dark:group-hover:text-white group-hover:translate-x-0.5 group-hover:-translate-y-0.5'
                           }`}
                           aria-hidden="true"
                         />
                       </div>
-                      <p className="text-xs text-slate-300 leading-relaxed line-clamp-3">
-                        {persona.headline}
+                      <p className="text-xs text-[#475569] dark:text-slate-300 leading-relaxed">
+                        {persona.tagline}
                       </p>
                     </div>
 
-                    <div className="flex items-center justify-between pt-2 border-t border-white/[0.08] text-[10.5px] font-mono">
-                      <span style={{ color: isActive ? '#e2e8f0' : '#94a3b8' }}>
-                        {isActive ? 'Inspecting details below' : 'Click to inspect workflow'}
+                    <div className="flex items-center justify-between pt-2 border-t border-black/[0.07] dark:border-white/[0.08] text-[10.5px] font-mono">
+                      <span className={isActive ? 'text-[#0f172a] dark:text-slate-200 font-medium' : 'text-[#64748b] dark:text-slate-400'}>
+                        {isActive ? 'Viewing details below' : 'Inspect workflow'}
                       </span>
                       <span
-                        className="font-semibold"
+                        className="font-semibold tabular-nums"
                         style={{ color: persona.accent }}
                       >
                         {persona.kpis[0].value}
@@ -1174,44 +1150,34 @@ export const LandingStoryBelow: React.FC<LandingStoryBelowProps> = ({
       <PopSection id="metrics-story" className="space-y-7 scroll-mt-20">
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
           <div className="max-w-3xl space-y-2">
-            <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-sky-600 dark:text-sky-400">
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-[#005fb8] dark:text-[#7dd3fc]">
               <BarChart3 className="w-3.5 h-3.5" aria-hidden="true" />
-              Proof In Real Numbers
+              Specifications &amp; Reference Runs
             </div>
             <h2 className="text-2xl sm:text-4xl font-display font-bold tracking-[-0.025em] text-[#0f172a] dark:text-[#f8fafc]">
-              Verified metrics, not marketing vibes.
+              Measured benchmarks, deterministic tolerances, published limits.
             </h2>
             <p className="text-sm sm:text-[15px] text-[#475569] dark:text-[#94a3b8] leading-relaxed">
-              Every figure below comes directly from live production responses on <code className="font-mono text-[12px] text-[#005fb8] dark:text-[#7dd3fc]">suksma-alpha.vercel.app</code>, the <code className="font-mono text-[12px]">PySCF 2.9.0</code> backend, or our CI suite.
+              Every figure below reflects exact backend capabilities, <code className="font-mono text-[12px]">qc-iodata</code> audit thresholds, or recorded runs you can re-open directly in <code className="font-mono text-[12px]">/workbench</code>.
             </p>
           </div>
-          <span className="inline-flex items-center gap-2 self-start lg:self-auto px-3 py-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 text-[11px] font-mono text-emerald-700 dark:text-emerald-300">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
-            Code-split Vite build · 4 lazy panels
-          </span>
         </div>
 
-        {/* 8 Animated Count-Up KPI Tiles */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+        {/* 8 Clean Hairline KPI Tiles (Unified Cobalt Accent) */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           {KPI_TILES.map((tile, idx) => {
             const Icon = tile.icon;
             return (
               <PopCard
                 key={tile.label}
-                delay={idx * 0.05}
-                className="relative overflow-hidden rounded-2xl border border-black/[0.08] dark:border-white/[0.11] bg-white/60 dark:bg-white/[0.035] backdrop-blur-xl p-4 sm:p-5 space-y-2"
-                style={{ borderTopWidth: '3px', borderTopColor: tile.accent }}
+                delay={idx * 0.04}
+                className="relative overflow-hidden rounded-xl border border-black/[0.08] dark:border-white/[0.1] bg-white/75 dark:bg-white/[0.03] p-4 sm:p-5 space-y-2"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <div
-                    className="w-8 h-8 rounded-lg flex items-center justify-center border border-black/[0.06] dark:border-white/[0.1]"
-                    style={{ backgroundColor: `${tile.accent}1A` }}
-                  >
-                    <Icon className="w-4 h-4" style={{ color: tile.accent }} aria-hidden="true" />
+                  <div className="w-8 h-8 rounded-lg flex items-center justify-center border border-[#2563eb]/20 bg-[#2563eb]/[0.08] dark:bg-[#38bdf8]/[0.1]">
+                    <Icon className="w-4 h-4 text-[#005fb8] dark:text-[#7dd3fc]" aria-hidden="true" />
                   </div>
-                  <span
-                    className="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded-full border border-black/[0.07] dark:border-white/[0.1] text-[#475569] dark:text-[#cbd5e1]"
-                  >
+                  <span className="text-[10px] font-mono uppercase tracking-wider text-[#64748b] dark:text-[#94a3b8]">
                     {tile.tag}
                   </span>
                 </div>
@@ -1326,12 +1292,11 @@ export const LandingStoryBelow: React.FC<LandingStoryBelowProps> = ({
             <div className="suksma-prism-frame group relative rounded-2xl overflow-hidden bg-[#0a0f1c] border border-black/[0.1] dark:border-white/[0.12] shadow-[0_20px_50px_-20px_rgba(66,133,244,0.38)]">
               <div className="relative h-52 sm:h-60 w-full overflow-hidden">
                 <img
-                  src="/images/agents-mesh.jpg"
+                  src="/images/agents-mesh.webp"
                   alt="Four frosted quartz optical cubes linked by cobalt, emerald, amber, and violet laser filaments converging through a glass prism"
                   loading="lazy"
                   className="suksma-photo-drift w-full h-full object-cover object-center block"
                 />
-                <span className="suksma-photo-sheen" aria-hidden="true" />
                 <div
                   aria-hidden="true"
                   className="absolute inset-0 bg-gradient-to-t from-[#080d19]/90 via-transparent to-[#080d19]/15"
@@ -1441,12 +1406,11 @@ export const LandingStoryBelow: React.FC<LandingStoryBelowProps> = ({
           <div className="suksma-prism-frame group relative rounded-2xl border border-black/[0.1] dark:border-white/[0.14] overflow-hidden shadow-[0_18px_48px_-18px_rgba(37,99,235,0.35)] bg-[#0b0f1a]">
             <div className="relative h-44 sm:h-48 w-full overflow-hidden">
               <img
-                src="/images/orbital-glass.jpg"
+                src="/images/orbital-glass.webp"
                 alt="Frosted glass 3D quantum p-orbital electron density lobes"
                 loading="lazy"
                 className="suksma-photo-drift w-full h-full object-cover block"
               />
-              <span className="suksma-photo-sheen" aria-hidden="true" />
             </div>
             <div className="px-3.5 py-2 flex items-center justify-between text-[10px] font-mono text-[#94a3b8] border-t border-white/[0.08]">
               <span>2p orbital phase density</span>
@@ -1555,12 +1519,11 @@ export const LandingStoryBelow: React.FC<LandingStoryBelowProps> = ({
             <div className="suksma-prism-frame group relative rounded-2xl overflow-hidden bg-[#0a0f1c] border border-black/[0.1] dark:border-white/[0.12] shadow-[0_18px_46px_-20px_rgba(234,67,53,0.28)]">
               <div className="relative h-52 sm:h-60 w-full overflow-hidden">
                 <img
-                  src="/images/reports-plates.jpg"
+                  src="/images/reports-plates.webp"
                   alt="Archival slate scientific plates and frosted vellum sheet displaying cobalt and coral quantum orbital contour rings beside a steel caliper and prism"
                   loading="lazy"
                   className="suksma-photo-drift w-full h-full object-cover object-center block"
                 />
-                <span className="suksma-photo-sheen" aria-hidden="true" />
                 <div
                   aria-hidden="true"
                   className="absolute inset-0 bg-gradient-to-t from-[#080d19]/88 via-transparent to-[#080d19]/15"
@@ -1663,12 +1626,11 @@ export const LandingStoryBelow: React.FC<LandingStoryBelowProps> = ({
             <div className="suksma-prism-frame group relative rounded-2xl overflow-hidden bg-[#0a0f1c] border border-black/[0.1] dark:border-white/[0.12] shadow-[0_20px_50px_-20px_rgba(139,92,246,0.34)]">
               <div className="relative h-52 sm:h-60 w-full overflow-hidden">
                 <img
-                  src="/images/protocol-vault.jpg"
+                  src="/images/protocol-vault.webp"
                   alt="Smoked-glass hexagonal optical crystal suspended in a brushed titanium gimbal ring refracting rainbow caustics onto machined aluminum"
                   loading="lazy"
                   className="suksma-photo-drift w-full h-full object-cover object-center block"
                 />
-                <span className="suksma-photo-sheen" aria-hidden="true" />
                 <div
                   aria-hidden="true"
                   className="absolute inset-0 bg-gradient-to-t from-[#080d19]/88 via-transparent to-[#080d19]/15"

@@ -708,55 +708,16 @@ body.is-resizing-row * {
   stroke-width: 1.9;
 }
 
-/* Landing editorial photo cards: GPU-composited Ken Burns drift, sheen & prism frame */
-@keyframes suksma-ken-burns {
-  0% { transform: scale(1.02) translate3d(0%, 0%, 0); }
-  50% { transform: scale(1.09) translate3d(-1.4%, -1.0%, 0); }
-  100% { transform: scale(1.02) translate3d(0%, 0%, 0); }
-}
-
-@keyframes suksma-prism-border-shift {
-  0% { background-position: 0% 50%; }
-  50% { background-position: 100% 50%; }
-  100% { background-position: 0% 50%; }
-}
-
-@keyframes suksma-sheen-sweep {
-  0% { transform: translateX(-140%) skewX(-18deg); opacity: 0; }
-  25% { opacity: 0.55; }
-  100% { transform: translateX(260%) skewX(-18deg); opacity: 0; }
-}
-
+/* Landing editorial photo cards: calm GPU-composited hover zoom & restrained prism frame */
 .suksma-photo-drift {
-  transform: scale(1.02);
-  transition: transform 650ms cubic-bezier(0.22, 1, 0.36, 1);
+  transform: scale(1.0);
+  transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
   will-change: transform;
 }
 
 .group:hover .suksma-photo-drift,
 .suksma-photo-active .suksma-photo-drift {
-  animation: suksma-ken-burns 14s ease-in-out infinite;
-}
-
-.suksma-photo-sheen {
-  pointer-events: none;
-  position: absolute;
-  inset: 0;
-  width: 48%;
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(255, 255, 255, 0.08) 32%,
-    rgba(255, 255, 255, 0.34) 50%,
-    rgba(125, 211, 252, 0.16) 68%,
-    transparent 100%
-  );
-  opacity: 0;
-  transform: translateX(-140%) skewX(-18deg);
-}
-
-.group:hover .suksma-photo-sheen {
-  animation: suksma-sheen-sweep 1.05s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  transform: scale(1.035);
 }
 
 .suksma-prism-frame {
@@ -768,21 +729,17 @@ body.is-resizing-row * {
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  padding: 1.5px;
+  padding: 1px;
   pointer-events: none;
   z-index: 2;
   background: linear-gradient(
-    120deg,
-    rgba(66, 133, 244, 0.85),
-    rgba(139, 92, 246, 0.78),
-    rgba(234, 67, 53, 0.65),
-    rgba(251, 188, 5, 0.7),
-    rgba(52, 168, 83, 0.82),
-    rgba(66, 133, 244, 0.85)
+    125deg,
+    rgba(66, 133, 244, 0.55),
+    rgba(139, 92, 246, 0.42),
+    rgba(52, 168, 83, 0.42)
   );
-  background-size: 260% 260%;
-  opacity: 0.28;
-  transition: opacity 280ms ease;
+  opacity: 0.2;
+  transition: opacity 220ms ease;
   -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   -webkit-mask-composite: xor;
   mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
@@ -791,8 +748,7 @@ body.is-resizing-row * {
 
 .suksma-prism-frame:hover::before,
 .suksma-prism-frame[data-active='true']::before {
-  opacity: 1;
-  animation: suksma-prism-border-shift 6.5s ease-in-out infinite;
+  opacity: 0.9;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -801,13 +757,12 @@ body.is-resizing-row * {
   .suksma-orbit-c,
   .suksma-electron-glow,
   .suksma-bond-idle,
-  .suksma-bond-active,
-  .group:hover .suksma-photo-drift,
-  .suksma-photo-active .suksma-photo-drift,
-  .group:hover .suksma-photo-sheen,
-  .suksma-prism-frame:hover::before,
-  .suksma-prism-frame[data-active='true']::before {
+  .suksma-bond-active {
     animation: none !important;
+  }
+  .suksma-photo-drift {
+    transition: none !important;
+    transform: none !important;
   }
 }
 

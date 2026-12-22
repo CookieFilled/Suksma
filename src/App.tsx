@@ -891,7 +891,7 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       <div aria-hidden="true" className="suksma-glass-backdrop" />
-      <AmbientFieldCanvas />
+      {isLanding && <AmbientFieldCanvas />}
       <CursorTrailCanvas />
       <div
         ref={pageRef}
@@ -2411,9 +2411,9 @@ export default function App() {
                   <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
               </div>
-              <div className="rounded-xl border border-sky-500/20 bg-sky-500/[0.04] dark:bg-sky-500/[0.06] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
-                <span className="text-[11px] font-mono uppercase tracking-wider text-[#005fb8] dark:text-[#7dd3fc] font-semibold">
-                  90s Judge Tour
+              <div className="rounded-xl border border-black/[0.08] dark:border-white/[0.1] bg-white/60 dark:bg-white/[0.03] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+                <span className="text-[11px] font-mono uppercase tracking-wider text-[#475569] dark:text-[#cbd5e1] font-semibold">
+                  Quick Examples
                 </span>
                 <div className="flex flex-wrap items-center gap-2">
                   <button
