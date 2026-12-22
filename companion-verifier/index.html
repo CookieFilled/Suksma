@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Quantum Fact-Checker · Companion Peer for Sūkṣma</title>
+    <style>
+      :root { color-scheme: dark; font-family: ui-sans-serif, system-ui, sans-serif; }
+      body { margin: 0; background: #090d16; color: #e2e8f0; min-height: 100vh; display: grid; place-items: center; padding: 24px; }
+      main { max-width: 720px; width: 100%; background: #0f172a; border: 1px solid rgba(255,255,255,.12); border-radius: 16px; padding: 24px; box-shadow: 0 24px 60px -24px rgba(0,0,0,.7); }
+      h1 { margin: 0 0 6px; font-size: 1.4rem; }
+      p { color: #94a3b8; font-size: 0.9rem; line-height: 1.5; }
+      textarea, input { width: 100%; box-sizing: border-box; background: #070b14; color: #f8fafc; border: 1px solid rgba(255,255,255,.14); border-radius: 10px; padding: 10px 12px; font-family: ui-monospace, monospace; font-size: 0.84rem; }
+      .row { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0; align-items: center; }
+      button { background: #2563eb; color: #fff; border: 0; border-radius: 8px; padding: 9px 16px; font-weight: 600; cursor: pointer; }
+      button.secondary { background: rgba(255,255,255,.08); font-weight: 500; font-size: 0.8rem; padding: 6px 10px; }
+      pre { background: #070b14; border: 1px solid rgba(255,255,255,.1); border-radius: 10px; padding: 12px; overflow: auto; font-size: 0.8rem; }
+      .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; font-family: ui-monospace, monospace; font-size: 0.78rem; font-weight: 700; }
+      .refuted { background: rgba(244,63,94,.18); color: #fda4af; }
+      .verified { background: rgba(16,185,129,.18); color: #6ee7b7; }
+      .warn { background: rgba(245,158,11,.18); color: #fcd34d; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Quantum Fact-Checker (Cross-Origin MCP Peer)</h1>
+      <p>Calls Sūkṣma's public Streamable HTTP MCP oracle (<code>POST /api/mcp</code> → <code>verify_molecule_properties</code>) and checks Ed25519 receipts directly in your browser using Web Crypto.</p>
+      <div class="row">
+        <label style="flex:1;min-width:220px;font-size:0.78rem;color:#94a3b8;">Oracle Origin
+          <input id="oracleOrigin" value="https://suksma-alpha.vercel.app" />
+        </label>
+      </div>
+      <div class="row">
+        <button type="button" class="secondary" data-sample="water-bad">Water (wrong energy/dipole)</button>
+        <button type="button" class="secondary" data-sample="methane-bad">Methane (fake dipole)</button>
+        <button type="button" class="secondary" data-sample="water-ok">Water (accurate)</button>
+      </div>
+      <textarea id="claimText" rows="3">At HF/STO-3G, water has total energy -76.42 Ha and dipole moment 2.95 D.</textarea>
+      <div class="row">
+        <button id="verifyBtn" type="button">Verify via MCP Oracle</button>
+        <span id="verdict"></span>
+      </div>
+      <pre id="out">Ready. Paste a chemistry claim and click Verify via MCP Oracle.</pre>
+    </main>
+    <script src="./app.js"></script>
+  </body>
+</html>

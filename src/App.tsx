@@ -45,6 +45,7 @@ import { CursorTrailCanvas } from './components/CursorTrailCanvas';
 import { BrandMark } from './components/BrandMark';
 import { Magnetic } from './components/Magnetic';
 import { ReceiptBadgeCard } from './components/ReceiptBadgeCard';
+import { AiClaimVerifierModal } from './components/AiClaimVerifierModal';
 import {
   GITHUB_REPO_URL,
   LandingHero,
@@ -158,6 +159,7 @@ export default function App() {
   const [leftPanelWidth, setLeftPanelWidth] = useState<number>(272);
   const [rightPanelWidth, setRightPanelWidth] = useState<number>(380);
   const [bottomPanelRatio, setBottomPanelRatio] = useState<number>(0.42);
+  const [claimVerifierOpen, setClaimVerifierOpen] = useState<boolean>(false);
   const [activeSplitter, setActiveSplitter] = useState<'left' | 'right' | 'bottom' | null>(null);
   const [secSystemOpen, setSecSystemOpen] = useState<boolean>(true);
   const [secChargeOpen, setSecChargeOpen] = useState<boolean>(true);
@@ -2437,6 +2439,14 @@ export default function App() {
                   >
                     3. CiteGuard Peer Flow
                   </button>
+                  <button
+                    type="button"
+                    data-testid="open-claim-verifier-btn"
+                    onClick={() => setClaimVerifierOpen(true)}
+                    className="qb-interactive px-2.5 py-1 rounded-md border border-rose-500/35 bg-white/70 dark:bg-white/[0.05] text-[11px] font-mono text-rose-700 dark:text-rose-300 hover:bg-rose-500/10 cursor-pointer"
+                  >
+                    Check AI Answer
+                  </button>
                 </div>
               </div>
             </div>
@@ -2544,6 +2554,11 @@ export default function App() {
             </motion.div>
           )}
         </AnimatePresence>
+
+        <AiClaimVerifierModal
+          open={claimVerifierOpen}
+          onClose={() => setClaimVerifierOpen(false)}
+        />
 
         {periodicOpen && (
           <Suspense fallback={null}>

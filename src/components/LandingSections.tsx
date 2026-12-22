@@ -31,6 +31,7 @@ import { Magnetic } from './Magnetic';
 import { MaskedText } from './MaskedText';
 import { HeroMolecule3D } from './HeroMolecule3D';
 import { QuantumContourCanvas } from './QuantumContourCanvas';
+import { RealPdfSpread } from './RealPdfSpread';
 
 export const GITHUB_REPO_URL = 'https://github.com/CookieFilled/Suksma';
 
@@ -1516,30 +1517,7 @@ export const LandingStoryBelow: React.FC<LandingStoryBelowProps> = ({
             </button>
           </div>
           <div className="lg:col-span-6">
-            <div className="suksma-prism-frame group relative rounded-2xl overflow-hidden bg-[#0a0f1c] border border-black/[0.1] dark:border-white/[0.12] shadow-[0_18px_46px_-20px_rgba(234,67,53,0.28)]">
-              <div className="relative h-52 sm:h-60 w-full overflow-hidden">
-                <img
-                  src="/images/reports-plates.webp"
-                  alt="Archival slate scientific plates and frosted vellum sheet displaying cobalt and coral quantum orbital contour rings beside a steel caliper and prism"
-                  loading="lazy"
-                  className="suksma-photo-drift w-full h-full object-cover object-center block"
-                />
-                <div
-                  aria-hidden="true"
-                  className="absolute inset-0 bg-gradient-to-t from-[#080d19]/88 via-transparent to-[#080d19]/15"
-                />
-                <div className="absolute bottom-3 left-3.5 right-3.5 flex flex-wrap gap-1.5 text-[10.5px] font-mono text-white">
-                  {['Page 1 · 3D Card', 'Page 2 · 2×2 Grid', 'Page 3 · 2D Contours'].map((label) => (
-                    <span
-                      key={label}
-                      className="px-2.5 py-1 rounded-full backdrop-blur-md bg-[#090e1b]/75 border border-white/15"
-                    >
-                      {label}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            </div>
+            <RealPdfSpread />
           </div>
         </div>
 

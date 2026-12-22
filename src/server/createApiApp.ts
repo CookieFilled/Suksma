@@ -29,7 +29,7 @@ import {
   tagBuiltinFallback,
   type PyscfCalculatePayload,
 } from './pyscfClient';
-import { handleMcpJsonRpc } from './mcpProtocol';
+import { MCP_PROTOCOL_VERSION, SUPPORTED_MCP_VERSIONS, handleMcpJsonRpc } from './mcpProtocol';
 import {
   computeCalcCacheKey,
   getOraclePublicKeyDocument,
@@ -1236,6 +1236,18 @@ export function createApiApp(): express.Express {
   );
 
   const mcpPostHandler = async (req: Request, res: Response) => {
+    const protoHeaderRaw = req.headers['mcp-protocol-version'];
+    const protoHeader = typeof protoHeaderRaw === 'string' ? protoHeaderRaw.trim() : '';
+    if (protoHeader && !SUPPORTED_MCP_VERSIONS.has(protoHeader)) {
+      res.status(400).json({
+        error: 'Unsupported MCP-Protocol-Version',
+        received: protoHeader,
+        supported: Array.from(SUPPORTED_MCP_VERSIONS),
+      });
+      return;
+    }
+    res.setHeader('MCP-Protocol-Version', protoHeader || MCP_PROTOCOL_VERSION);
+
     const resolveAndCalculate = async (args: Record<string, unknown>) => {
       let calcInput = { ...args };
       let pubchemMeta: Record<string, unknown> | null = null;
@@ -1348,6 +1360,7 @@ export function createApiApp(): express.Express {
                 dipole_debye: d.dipole_debye,
                 validation_status: valObj?.status ?? 'unknown',
                 validation: valObj ?? { status: 'unknown', checks: {}, notes: [] },
+                receipt: d.receipt ?? null,
                 ok: true,
               });
             }

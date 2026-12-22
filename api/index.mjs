@@ -3343,15 +3343,25 @@ var MCP_TOOLS = [
   {
     name: "get_quantum_capabilities",
     description: "Read-only discovery of \u0938\u0942\u0915\u094D\u0937\u094D\u092E \xB7 S\u016Bk\u1E63ma deterministic quantum chemistry capabilities, active solver engine (PySCF vs builtin-ts), supported molecules, methods, basis sets, and validation contract.",
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     inputSchema: {
       type: "object",
       properties: {},
       additionalProperties: false
+    },
+    outputSchema: {
+      type: "object",
+      properties: {
+        supported_methods: { type: "array" },
+        supported_bases: { type: "array" },
+        max_atoms: { type: "integer" }
+      }
     }
   },
   {
     name: "list_supported_elements",
     description: "Read-only periodic table catalog across all 118 elements (Z=1..118). Returns atomic number, symbol, name, category, neutral ground-state spin (2S), and ECP basis guidance (def2-svp / def2-tzvp for Z=37..86). Supports optional filters by period, category, or ecp_only.",
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     inputSchema: {
       type: "object",
       additionalProperties: false,
@@ -3376,6 +3386,7 @@ var MCP_TOOLS = [
   {
     name: "resolve_molecule_geometry",
     description: "Read-only lookup of verified 3D Cartesian XYZ coordinates (Angstroms), molecular formula, formal charge, and PubChem CID for any named compound (e.g. glycine, aspirin, caffeine) up to 25 atoms.",
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
     inputSchema: {
       type: "object",
       additionalProperties: false,
@@ -3391,6 +3402,7 @@ var MCP_TOOLS = [
   {
     name: "verify_molecule_properties",
     description: "Deterministic read-only quantum chemistry oracle. Computes verified SCF/DFT total energy (Hartree), HOMO/LUMO gap (eV), dipole moment (Debye), Mulliken charges, and validation checks for any preset molecule, periodic element (H..Og), PubChem compound name (<=25 atoms, auto-resolved), or custom XYZ geometry.",
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     inputSchema: {
       type: "object",
       additionalProperties: false,
@@ -3435,6 +3447,7 @@ var MCP_TOOLS = [
   {
     name: "compare_molecules",
     description: "Strictly capped read-only comparison matrix (max 3 molecules \xD7 2 method/basis pairs = 6 runs total) computing deterministic energies (Ha), HOMO/LUMO gaps (eV), dipoles (D), and validation statuses side by side.",
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     inputSchema: {
       type: "object",
       additionalProperties: false,
@@ -3468,6 +3481,15 @@ var MCP_TOOLS = [
   {
     name: "verify_receipt",
     description: "Read-only cryptographic verification of a S\u016Bk\u1E63ma calculation receipt (.suksma-receipt.json) using the active Ed25519 oracle public key published at /.well-known/suksma-oracle-key.json.",
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    outputSchema: {
+      type: "object",
+      properties: {
+        valid: { type: "boolean" },
+        signed: { type: "boolean" },
+        reason: { type: "string" }
+      }
+    },
     inputSchema: {
       type: "object",
       additionalProperties: false,
@@ -5576,6 +5598,17 @@ function createApiApp() {
     "/mcp"
   );
   const mcpPostHandler = async (req, res) => {
+    const protoHeaderRaw = req.headers["mcp-protocol-version"];
+    const protoHeader = typeof protoHeaderRaw === "string" ? protoHeaderRaw.trim() : "";
+    if (protoHeader && !SUPPORTED_MCP_VERSIONS.has(protoHeader)) {
+      res.status(400).json({
+        error: "Unsupported MCP-Protocol-Version",
+        received: protoHeader,
+        supported: Array.from(SUPPORTED_MCP_VERSIONS)
+      });
+      return;
+    }
+    res.setHeader("MCP-Protocol-Version", protoHeader || MCP_PROTOCOL_VERSION);
     const resolveAndCalculate = async (args) => {
       let calcInput = { ...args };
       let pubchemMeta = null;
@@ -5669,6 +5702,7 @@ function createApiApp() {
                 dipole_debye: d.dipole_debye,
                 validation_status: valObj?.status ?? "unknown",
                 validation: valObj ?? { status: "unknown", checks: {}, notes: [] },
+                receipt: d.receipt ?? null,
                 ok: true
               });
             }

@@ -123,6 +123,10 @@
   ],
   "rewrites": [
     {
+      "source": "/agent-manifest.json",
+      "destination": "/api"
+    },
+    {
       "source": "/.well-known/suksma-oracle-key.json",
       "destination": "/api"
     },

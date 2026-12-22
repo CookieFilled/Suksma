@@ -1,7 +1,7 @@
 {
   "name": "सूक्ष्म · Sūkṣma Agent",
   "description": "Deterministic ab-initio quantum chemistry computation node (HF, B3LYP, PBE, PBE0; RHF/UHF/RKS/UKS) across all 118 elements (H..Og), PubChem 3D lookups, and custom XYZ geometries with Molden wavefunction validation, plus read-only MCP (/api/mcp) and peer link to CiteGuard Desk.",
-  "url": "/",
+  "url": "https://suksma-alpha.vercel.app/",
   "version": "0.3.0",
   "capabilities": {
     "streaming": true,
@@ -28,9 +28,9 @@
   ],
   "defaultInputModes": ["text", "application/json"],
   "defaultOutputModes": ["text", "application/json"],
-  "agenticWebManifest": "/agent-manifest.json",
-  "networkDefinition": "/quantum_chem.network.json",
-  "mcpEndpoint": "/api/mcp",
-  "oracleKeyUrl": "/.well-known/suksma-oracle-key.json",
+  "agenticWebManifest": "https://suksma-alpha.vercel.app/agent-manifest.json",
+  "networkDefinition": "https://suksma-alpha.vercel.app/quantum_chem.network.json",
+  "mcpEndpoint": "https://suksma-alpha.vercel.app/api/mcp",
+  "oracleKeyUrl": "https://suksma-alpha.vercel.app/.well-known/suksma-oracle-key.json",
   "linkedPeers": ["https://citeguard-desk.netlify.app/citeguard_desk"]
 }
