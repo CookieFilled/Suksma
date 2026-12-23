@@ -1,5 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion, useInView, useScroll, useSpring } from 'motion/react';
+import {
+  AnimatePresence,
+  motion,
+  useInView,
+  useMotionValueEvent,
+  useScroll,
+  useSpring,
+} from 'motion/react';
 import {
   AlertTriangle,
   ArrowDown,
@@ -879,14 +886,424 @@ const DISCOVERY_LINKS = [
   { label: 'llms.txt', href: '/llms.txt', note: 'Plain-text crawler & agent summary' },
 ];
 
+const MissionParallelogramShowcase: React.FC<{
+  onPersonaCta: (kind: PersonaSpec['primaryCta']['kind']) => void;
+}> = ({ onPersonaCta }) => {
+  const trackRef = useRef<HTMLDivElement | null>(null);
+  const [activeIdx, setActiveIdx] = useState(0);
+  const manualLockUntilRef = useRef(0);
+
+  const { scrollYProgress } = useScroll({
+    target: trackRef,
+    offset: ['start start', 'end end'],
+  });
+  const smoothProgress = useSpring(scrollYProgress, {
+    stiffness: 180,
+    damping: 30,
+    restDelta: 0.001,
+  });
+
+  useMotionValueEvent(scrollYProgress, 'change', (latest) => {
+    if (Date.now() < manualLockUntilRef.current) return;
+    const nextIdx = latest < 0.34 ? 0 : latest < 0.68 ? 1 : 2;
+    setActiveIdx((prev) => (prev === nextIdx ? prev : nextIdx));
+  });
+
+  const handleSelectPersona = (idx: number) => {
+    manualLockUntilRef.current = Date.now() + 700;
+    setActiveIdx(idx);
+    const el = trackRef.current;
+    if (!el || typeof window === 'undefined') return;
+    const scrollable = el.offsetHeight - window.innerHeight;
+    if (scrollable > 40) {
+      const targetProgress = idx === 0 ? 0.04 : idx === 1 ? 0.5 : 0.96;
+      const top = el.getBoundingClientRect().top + window.scrollY + scrollable * targetProgress;
+      window.scrollTo({ top, behavior: 'smooth' });
+    }
+  };
+
+  const activePersona = AUDIENCE_PERSONAS[activeIdx] ?? AUDIENCE_PERSONAS[0];
+
+  return (
+    <section id="mission-story" className="scroll-mt-20">
+      {/* Desktop Sticky Interlocking Parallelogram Scroll Sequence */}
+      <div ref={trackRef} className="hidden lg:block relative h-[260vh]">
+        <div className="sticky top-[4.5rem] h-[min(600px,calc(100vh-5.75rem))] flex items-center">
+          <div className="relative w-full h-full rounded-2xl overflow-hidden border border-black/[0.09] dark:border-white/[0.12] bg-white/95 dark:bg-[#0b1120] shadow-[0_24px_70px_-28px_rgba(15,23,42,0.34)]">
+            {/* RIGHT PARALLELOGRAM: Cross-fading Images & Details */}
+            <div
+              className="absolute inset-y-0 right-0 z-10 overflow-hidden bg-[#0a0f1c]"
+              style={{
+                left: '38.64%',
+                clipPath: 'polygon(11.99% 0, 100% 0, 100% 100%, 0 100%)',
+              }}
+            >
+              {AUDIENCE_PERSONAS.map((persona, idx) => {
+                const isActive = idx === activeIdx;
+                return (
+                  <motion.div
+                    key={persona.id}
+                    initial={false}
+                    animate={{
+                      opacity: isActive ? 1 : 0,
+                      scale: isActive ? 1 : 1.05,
+                    }}
+                    transition={{ duration: 0.62, ease: REVEAL_EASE }}
+                    aria-hidden={!isActive}
+                    className="absolute inset-0"
+                    style={{
+                      pointerEvents: isActive ? 'auto' : 'none',
+                      willChange: 'opacity, transform',
+                    }}
+                  >
+                    <img
+                      src={persona.image}
+                      alt={persona.imageAlt}
+                      className="w-full h-full object-cover block"
+                      style={{ objectPosition: persona.imagePosition }}
+                    />
+                    <div
+                      aria-hidden="true"
+                      className="absolute inset-0 bg-gradient-to-t from-[#060a14]/96 via-[#060a14]/56 to-[#060a14]/15"
+                    />
+                  </motion.div>
+                );
+              })}
+
+              {/* Top-Right Active Slide Badge & Pills */}
+              <div className="absolute top-5 right-6 left-[15%] flex items-center justify-between gap-2 z-20">
+                <span
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10.5px] font-mono font-semibold text-white shadow-sm transition-colors duration-300"
+                  style={{ backgroundColor: activePersona.accent }}
+                >
+                  {activePersona.badge}
+                </span>
+                <div className="flex flex-wrap justify-end gap-1.5">
+                  {activePersona.pills.map((pill) => (
+                    <span
+                      key={pill}
+                      className="px-2.5 py-1 rounded-full backdrop-blur-md bg-[#090e1b]/75 border border-white/15 text-[10.5px] font-mono font-semibold text-white"
+                    >
+                      {pill}
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              {/* Bottom Overlaid Detail Panel (Cross-fades with active slide) */}
+              <div className="absolute bottom-0 inset-x-0 pl-[11%] pr-7 pb-6 pt-10 z-20">
+                <AnimatePresence mode="wait">
+                  <motion.div
+                    key={activePersona.id}
+                    id={`persona-panel-${activePersona.id}`}
+                    role="tabpanel"
+                    data-testid="persona-spotlight-panel"
+                    initial={{ opacity: 0, y: 14 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -10 }}
+                    transition={{ duration: 0.32, ease: REVEAL_EASE }}
+                    className="space-y-3.5"
+                  >
+                    <h3 className="text-xl xl:text-2xl font-display font-bold tracking-[-0.02em] text-white leading-snug max-w-xl">
+                      {activePersona.headline}
+                    </h3>
+
+                    <div className="grid grid-cols-3 gap-2.5">
+                      {activePersona.kpis.map((kpi) => (
+                        <div
+                          key={kpi.label}
+                          className="rounded-lg border border-white/15 bg-[#090e1b]/78 backdrop-blur-md px-3 py-2"
+                        >
+                          <div
+                            className="text-base xl:text-lg font-display font-bold tabular-nums leading-tight"
+                            style={{ color: activePersona.accent }}
+                          >
+                            {kpi.value}
+                          </div>
+                          <div className="text-[10px] font-mono text-slate-300 leading-snug mt-0.5">
+                            {kpi.label}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    <ul className="space-y-1.5 text-[12px] text-slate-200 leading-snug">
+                      {activePersona.bullets.map((bullet) => (
+                        <li key={bullet} className="flex items-start gap-2">
+                          <CheckCircle2
+                            className="w-3.5 h-3.5 shrink-0 mt-0.5"
+                            style={{ color: activePersona.accent }}
+                            aria-hidden="true"
+                          />
+                          <span>{bullet}</span>
+                        </li>
+                      ))}
+                    </ul>
+
+                    <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => onPersonaCta(activePersona.primaryCta.kind)}
+                        className="qb-interactive rainbow-cta-btn inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium cursor-pointer"
+                      >
+                        <span>{activePersona.primaryCta.label}</span>
+                        <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                      {activePersona.secondaryLink && (
+                        <a
+                          href={activePersona.secondaryLink.href}
+                          className="qb-interactive inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md border border-white/20 bg-white/10 hover:bg-white/15 backdrop-blur-md text-xs font-mono text-white transition-colors"
+                        >
+                          {activePersona.secondaryLink.label}
+                        </a>
+                      )}
+                    </div>
+                  </motion.div>
+                </AnimatePresence>
+              </div>
+            </div>
+
+            {/* LEFT PARALLELOGRAM: Sticky Heading, Summary & Step Tabs */}
+            <div
+              className="relative z-10 h-full w-[46%] bg-white/95 dark:bg-[#0d1424] pl-8 pr-16 xl:pr-20 py-7 flex flex-col justify-between gap-4"
+              style={{ clipPath: 'polygon(0 0, 100% 0, 84% 100%, 0 100%)' }}
+            >
+              <div className="space-y-3">
+                <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-rose-600 dark:text-rose-400">
+                  <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+                  Who Sūkṣma Is Built For
+                </div>
+                <h2 className="text-[26px] xl:text-[34px] font-display font-bold tracking-[-0.028em] leading-[1.12] text-[#0f172a] dark:text-[#f8fafc]">
+                  Undergrads shouldn&apos;t choose between {'$5,000'} software and hallucinated AI.
+                </h2>
+                <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] font-mono text-[#475569] dark:text-slate-300">
+                  <span>
+                    <strong className="text-[#EA4335]">Barrier:</strong> $5k+ suites
+                  </span>
+                  <span>
+                    <strong className="text-[#d97706] dark:text-[#FBBC05]">Risk:</strong> LLM fake math
+                  </span>
+                  <span>
+                    <strong className="text-[#16a34a] dark:text-[#34A853]">Fix:</strong> Audited browser lab
+                  </span>
+                </div>
+              </div>
+
+              {/* Interactive Scroll-Synced Persona Steps */}
+              <div
+                role="tablist"
+                aria-label="Sūkṣma target audiences"
+                className="space-y-1.5 pr-4"
+              >
+                {AUDIENCE_PERSONAS.map((persona, idx) => {
+                  const isActive = idx === activeIdx;
+                  const Icon = persona.icon;
+                  return (
+                    <button
+                      key={persona.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={isActive}
+                      aria-controls={`persona-panel-${persona.id}`}
+                      data-persona-card={persona.id}
+                      data-active={isActive ? 'true' : 'false'}
+                      onClick={() => handleSelectPersona(idx)}
+                      className={`group relative w-full text-left rounded-xl px-3.5 py-2.5 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4285F4] ${
+                        isActive
+                          ? 'bg-slate-100/90 dark:bg-white/[0.065]'
+                          : 'hover:bg-slate-100/60 dark:hover:bg-white/[0.035]'
+                      }`}
+                    >
+                      {isActive && (
+                        <motion.span
+                          layoutId="mission-step-accent"
+                          transition={{ type: 'spring', stiffness: 360, damping: 32 }}
+                          className="absolute left-0 top-2 bottom-2 w-[3px] rounded-full"
+                          style={{ backgroundColor: persona.accent }}
+                        />
+                      )}
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-2">
+                          <span
+                            className="text-[11px] font-mono font-semibold tabular-nums"
+                            style={{ color: isActive ? persona.accent : undefined }}
+                          >
+                            0{idx + 1}
+                          </span>
+                          <Icon
+                            className="w-3.5 h-3.5 shrink-0"
+                            style={{ color: isActive ? persona.accent : '#64748b' }}
+                            aria-hidden="true"
+                          />
+                          <span
+                            className={`text-sm font-display font-semibold ${
+                              isActive
+                                ? 'text-[#0f172a] dark:text-white'
+                                : 'text-[#475569] dark:text-slate-300'
+                            }`}
+                          >
+                            {persona.label}
+                          </span>
+                        </span>
+                        <span
+                          className="text-[10.5px] font-mono font-semibold tabular-nums"
+                          style={{ color: isActive ? persona.accent : '#64748b' }}
+                        >
+                          {persona.kpis[0].value}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 pl-6 text-[11px] text-[#5c6370] dark:text-slate-400 leading-snug line-clamp-1">
+                        {persona.tagline}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Scroll Progress Footer */}
+              <div className="space-y-1.5 pr-6">
+                <div className="flex items-center justify-between text-[10.5px] font-mono text-[#64748b] dark:text-slate-400">
+                  <span>Scroll to transition</span>
+                  <span className="tabular-nums font-semibold" style={{ color: activePersona.accent }}>
+                    0{activeIdx + 1} / 0{AUDIENCE_PERSONAS.length}
+                  </span>
+                </div>
+                <div className="h-[2px] w-full rounded-full bg-black/[0.08] dark:bg-white/[0.1] overflow-hidden">
+                  <motion.div
+                    className="h-full rounded-full"
+                    style={{
+                      scaleX: smoothProgress,
+                      transformOrigin: '0% 50%',
+                      backgroundColor: activePersona.accent,
+                    }}
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Razor-Sharp Diagonal Accent Seam Between Interlocking Parallelograms */}
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 100 100"
+              preserveAspectRatio="none"
+              className="pointer-events-none absolute inset-0 w-full h-full z-20"
+            >
+              <line
+                x1="46"
+                y1="0"
+                x2="38.64"
+                y2="100"
+                stroke={activePersona.accent}
+                strokeWidth="2.5"
+                vectorEffect="non-scaling-stroke"
+                style={{ transition: 'stroke 320ms ease' }}
+              />
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      {/* Mobile & Tablet Clean Vertical Stack (< lg) */}
+      <div className="lg:hidden space-y-6">
+        <div className="space-y-2.5">
+          <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-rose-600 dark:text-rose-400">
+            <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+            Who Sūkṣma Is Built For
+          </div>
+          <h2 className="text-2xl sm:text-3xl font-display font-bold tracking-[-0.025em] text-[#0f172a] dark:text-[#f8fafc]">
+            Undergrads shouldn&apos;t have to choose between {'$5,000'} software and hallucinated AI.
+          </h2>
+          <p className="text-sm text-[#475569] dark:text-[#94a3b8] leading-relaxed">
+            Built for students lacking paid suites or HPC clusters, small research labs, and peer AI agents.
+          </p>
+        </div>
+
+        <div className="space-y-4">
+          {AUDIENCE_PERSONAS.map((persona, idx) => {
+            const Icon = persona.icon;
+            return (
+              <div
+                key={persona.id}
+                className="rounded-2xl overflow-hidden border border-black/[0.09] dark:border-white/[0.12] bg-white/95 dark:bg-[#0d1424] shadow-sm"
+              >
+                <div className="relative h-48 w-full overflow-hidden bg-[#0a0f1c]">
+                  <img
+                    src={persona.image}
+                    alt={persona.imageAlt}
+                    loading="lazy"
+                    className="w-full h-full object-cover block"
+                    style={{ objectPosition: persona.imagePosition }}
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="absolute inset-0 bg-gradient-to-t from-[#080d19]/85 via-transparent to-transparent"
+                  />
+                  <div className="absolute top-3 left-3">
+                    <span
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10.5px] font-mono font-semibold text-white"
+                      style={{ backgroundColor: persona.accent }}
+                    >
+                      <Icon className="w-3 h-3" aria-hidden="true" />
+                      0{idx + 1} · {persona.label}
+                    </span>
+                  </div>
+                  <div className="absolute bottom-2.5 left-3 right-3 flex flex-wrap gap-1.5">
+                    {persona.pills.map((pill) => (
+                      <span
+                        key={pill}
+                        className="px-2 py-0.5 rounded-full bg-[#090e1b]/80 border border-white/15 text-[10px] font-mono text-white"
+                      >
+                        {pill}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+                <div className="p-4 space-y-3">
+                  <h3 className="text-base font-display font-bold text-[#0f172a] dark:text-white leading-snug">
+                    {persona.headline}
+                  </h3>
+                  <div className="grid grid-cols-3 gap-2">
+                    {persona.kpis.map((kpi) => (
+                      <div
+                        key={kpi.label}
+                        className="rounded-lg border border-black/[0.08] dark:border-white/[0.1] bg-slate-50 dark:bg-white/[0.04] px-2.5 py-2"
+                      >
+                        <div
+                          className="text-sm font-display font-bold tabular-nums"
+                          style={{ color: persona.accent }}
+                        >
+                          {kpi.value}
+                        </div>
+                        <div className="text-[9.5px] font-mono text-[#5c6370] dark:text-slate-400 leading-tight mt-0.5">
+                          {kpi.label}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => onPersonaCta(persona.primaryCta.kind)}
+                      className="rainbow-cta-btn inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium cursor-pointer"
+                    >
+                      <span>{persona.primaryCta.label}</span>
+                      <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </section>
+  );
+};
+
 export const LandingStoryBelow: React.FC<LandingStoryBelowProps> = ({
   onOpenWorkbench,
   onScrollToPlayground,
 }) => {
-  const [activePersonaId, setActivePersonaId] = useState<PersonaSpec['id']>('undergrad');
-  const activePersona =
-    AUDIENCE_PERSONAS.find((p) => p.id === activePersonaId) ?? AUDIENCE_PERSONAS[0];
-
   const handlePersonaCta = (kind: PersonaSpec['primaryCta']['kind']) => {
     if (kind === 'playground') {
       onScrollToPlayground();
@@ -897,255 +1314,7 @@ export const LandingStoryBelow: React.FC<LandingStoryBelowProps> = ({
 
   return (
     <div className="max-w-[1320px] w-full mx-auto px-4 sm:px-6 pb-20 space-y-24">
-      {/* Who Sūkṣma Is Built For — Animated Editorial Imagery + Interactive Persona Spotlight */}
-      <PopSection id="mission-story" className="space-y-8 scroll-mt-20">
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
-          <div className="max-w-3xl space-y-2.5">
-            <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-rose-600 dark:text-rose-400">
-              <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-              Who Sūkṣma Is Built For
-            </div>
-            <h2 className="text-2xl sm:text-4xl font-display font-bold tracking-[-0.025em] text-[#0f172a] dark:text-[#f8fafc]">
-              Undergrads shouldn&apos;t have to choose between {'$5,000'} software and hallucinated AI.
-            </h2>
-            <p className="text-sm sm:text-[15px] text-[#475569] dark:text-[#94a3b8] leading-relaxed">
-              Quantum chemistry courses teach Hartree-Fock, DFT, and frontier orbitals — yet most students lack paid Gaussian seats or Linux/HPC clusters. Click any card below to explore how Sūkṣma serves students, small labs, and peer AI agents.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap gap-2 shrink-0">
-            {[
-              { step: 'Barrier', color: '#EA4335', text: '$5k+ suites' },
-              { step: 'Risk', color: '#FBBC05', text: 'LLM fake math' },
-              { step: 'Fix', color: '#34A853', text: 'Audited browser lab' },
-            ].map((pill) => (
-              <div
-                key={pill.step}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-black/[0.08] dark:border-white/[0.11] bg-white/55 dark:bg-white/[0.04] backdrop-blur-md text-[11px] font-mono"
-              >
-                <span
-                  className="w-1.5 h-1.5 rounded-full shrink-0"
-                  style={{ backgroundColor: pill.color }}
-                  aria-hidden="true"
-                />
-                <span className="font-semibold text-[#0f172a] dark:text-white">{pill.step}:</span>
-                <span className="text-[#475569] dark:text-[#cbd5e1]">{pill.text}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* 3 Animated Photographic Persona Cards */}
-        <div
-          role="tablist"
-          aria-label="Sūkṣma target audiences"
-          className="grid grid-cols-1 lg:grid-cols-3 gap-5"
-        >
-          {AUDIENCE_PERSONAS.map((persona, idx) => {
-            const Icon = persona.icon;
-            const isActive = persona.id === activePersonaId;
-            return (
-              <PopCard key={persona.id} delay={idx * 0.1} className="h-full">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={isActive}
-                  aria-controls={`persona-panel-${persona.id}`}
-                  data-persona-card={persona.id}
-                  data-active={isActive ? 'true' : 'false'}
-                  onClick={() => setActivePersonaId(persona.id)}
-                  className={`suksma-prism-frame group relative w-full h-full text-left rounded-2xl overflow-hidden bg-white/90 dark:bg-[#0b1120] border border-black/[0.09] dark:border-white/[0.12] flex flex-col cursor-pointer transition-shadow duration-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4285F4] ${
-                    isActive
-                      ? 'suksma-photo-active shadow-[0_20px_50px_-20px_rgba(37,99,235,0.34)]'
-                      : 'shadow-[0_12px_30px_-16px_rgba(15,23,42,0.18)] dark:shadow-[0_14px_38px_-18px_rgba(0,0,0,0.55)] hover:shadow-[0_18px_42px_-18px_rgba(37,99,235,0.26)]'
-                  }`}
-                >
-                  {/* Photo Viewport */}
-                  <div className="relative h-56 sm:h-60 w-full overflow-hidden bg-[#0a0f1c]">
-                    <img
-                      src={persona.image}
-                      alt={persona.imageAlt}
-                      loading="lazy"
-                      className="suksma-photo-drift w-full h-full object-cover block"
-                      style={{ objectPosition: persona.imagePosition }}
-                    />
-                    <div
-                      aria-hidden="true"
-                      className="absolute inset-0 bg-gradient-to-t from-[#080d19]/85 via-[#080d19]/20 to-transparent"
-                    />
-
-                    {/* Top Badge */}
-                    <div className="absolute top-3.5 left-3.5 right-3.5 flex items-center justify-between gap-2 z-10">
-                      <span
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full backdrop-blur-md bg-[#0b1020]/65 border border-white/15 text-[10.5px] font-mono text-white"
-                      >
-                        <Icon className="w-3 h-3" style={{ color: persona.accent }} aria-hidden="true" />
-                        {persona.badge}
-                      </span>
-                      <span
-                        className="w-2 h-2 rounded-full transition-transform duration-200 group-hover:scale-125"
-                        style={{
-                          backgroundColor: persona.accent,
-                          boxShadow: isActive ? `0 0 10px ${persona.accent}` : 'none',
-                        }}
-                        aria-hidden="true"
-                      />
-                    </div>
-
-                    {/* Crisp Static Stat Pills */}
-                    <div className="absolute bottom-3 left-3 right-3 flex flex-wrap gap-1.5 z-10">
-                      {persona.pills.map((pill) => (
-                        <span
-                          key={pill}
-                          className="inline-flex items-center px-2.5 py-1 rounded-full backdrop-blur-md bg-[#090e1b]/75 border border-white/15 text-[10.5px] font-mono font-semibold text-white"
-                        >
-                          {pill}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Theme-Aware Card Copy Area */}
-                  <div className="relative flex-1 p-5 flex flex-col justify-between gap-3 bg-white/95 dark:bg-[#0d1424]">
-                    <div className="space-y-1.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <h3 className="text-lg font-display font-bold text-[#0f172a] dark:text-white tracking-[-0.015em]">
-                          {persona.label}
-                        </h3>
-                        <ArrowUpRight
-                          className={`w-4 h-4 transition-transform duration-200 ${
-                            isActive
-                              ? 'text-[#005fb8] dark:text-sky-300 translate-x-0.5 -translate-y-0.5'
-                              : 'text-[#64748b] dark:text-slate-400 group-hover:text-[#0f172a] dark:group-hover:text-white group-hover:translate-x-0.5 group-hover:-translate-y-0.5'
-                          }`}
-                          aria-hidden="true"
-                        />
-                      </div>
-                      <p className="text-xs text-[#475569] dark:text-slate-300 leading-relaxed">
-                        {persona.tagline}
-                      </p>
-                    </div>
-
-                    <div className="flex items-center justify-between pt-2 border-t border-black/[0.07] dark:border-white/[0.08] text-[10.5px] font-mono">
-                      <span className={isActive ? 'text-[#0f172a] dark:text-slate-200 font-medium' : 'text-[#64748b] dark:text-slate-400'}>
-                        {isActive ? 'Viewing details below' : 'Inspect workflow'}
-                      </span>
-                      <span
-                        className="font-semibold tabular-nums"
-                        style={{ color: persona.accent }}
-                      >
-                        {persona.kpis[0].value}
-                      </span>
-                    </div>
-
-                    {isActive && (
-                      <motion.div
-                        layoutId="persona-active-rail"
-                        transition={{ type: 'spring', stiffness: 360, damping: 32 }}
-                        className="absolute bottom-0 left-0 right-0 h-[3px]"
-                        style={{ backgroundColor: persona.accent }}
-                      />
-                    )}
-                  </div>
-                </button>
-              </PopCard>
-            );
-          })}
-        </div>
-
-        {/* Interactive AnimatePresence Spotlight Drawer */}
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={activePersona.id}
-            id={`persona-panel-${activePersona.id}`}
-            role="tabpanel"
-            data-testid="persona-spotlight-panel"
-            initial={{ opacity: 0, y: 18, scale: 0.985 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -12, scale: 0.99 }}
-            transition={{ duration: 0.36, ease: REVEAL_EASE }}
-            className="rounded-2xl border border-black/[0.09] dark:border-white/[0.12] bg-white/65 dark:bg-white/[0.04] backdrop-blur-xl p-5 sm:p-7 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center shadow-[0_18px_46px_-22px_rgba(15,23,42,0.28)]"
-          >
-            <div className="lg:col-span-7 space-y-4">
-              <div className="flex flex-wrap items-center gap-2">
-                <span
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10.5px] font-mono font-semibold text-white"
-                  style={{ backgroundColor: activePersona.accent }}
-                >
-                  {activePersona.badge}
-                </span>
-                <span className="text-xs font-mono text-[#5c6370] dark:text-[#94a3b8]">
-                  {activePersona.label} Workflow
-                </span>
-              </div>
-
-              <h3 className="text-xl sm:text-2xl font-display font-bold tracking-[-0.02em] text-[#0f172a] dark:text-[#f8fafc]">
-                {activePersona.headline}
-              </h3>
-
-              <p className="text-sm text-[#475569] dark:text-[#cbd5e1] leading-relaxed">
-                {activePersona.summary}
-              </p>
-
-              <ul className="space-y-2 text-xs sm:text-[13px] text-[#334155] dark:text-[#cbd5e1]">
-                {activePersona.bullets.map((bullet) => (
-                  <li key={bullet} className="flex items-start gap-2.5">
-                    <CheckCircle2
-                      className="w-4 h-4 shrink-0 mt-0.5"
-                      style={{ color: activePersona.accent }}
-                      aria-hidden="true"
-                    />
-                    <span>{bullet}</span>
-                  </li>
-                ))}
-              </ul>
-
-              <div className="flex flex-wrap items-center gap-3 pt-1">
-                <Magnetic strength={0.14} maxOffset={3}>
-                  <button
-                    type="button"
-                    onClick={() => handlePersonaCta(activePersona.primaryCta.kind)}
-                    className="qb-interactive rainbow-cta-btn inline-flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-medium cursor-pointer"
-                  >
-                    <span>{activePersona.primaryCta.label}</span>
-                    <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                  </button>
-                </Magnetic>
-                {activePersona.secondaryLink && (
-                  <a
-                    href={activePersona.secondaryLink.href}
-                    className="qb-interactive ide-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-mono"
-                  >
-                    <span>{activePersona.secondaryLink.label}</span>
-                  </a>
-                )}
-              </div>
-            </div>
-
-            <div className="lg:col-span-5 grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 gap-3">
-              {activePersona.kpis.map((kpi, idx) => (
-                <motion.div
-                  key={kpi.label}
-                  initial={{ opacity: 0, x: 16 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  transition={{ duration: 0.32, delay: idx * 0.06, ease: REVEAL_EASE }}
-                  className="rounded-xl border border-black/[0.08] dark:border-white/[0.11] bg-white/70 dark:bg-[#0d1322]/80 px-4 py-3.5 flex items-center justify-between gap-3"
-                >
-                  <span className="text-xs font-mono text-[#475569] dark:text-[#94a3b8]">
-                    {kpi.label}
-                  </span>
-                  <span
-                    className="text-lg sm:text-xl font-display font-bold tabular-nums shrink-0"
-                    style={{ color: activePersona.accent }}
-                  >
-                    {kpi.value}
-                  </span>
-                </motion.div>
-              ))}
-            </div>
-          </motion.div>
-        </AnimatePresence>
-      </PopSection>
+      <MissionParallelogramShowcase onPersonaCta={handlePersonaCta} />
 
       {/* Dedicated Verified Numbers Band */}
       <PopSection id="metrics-story" className="space-y-7 scroll-mt-20">
