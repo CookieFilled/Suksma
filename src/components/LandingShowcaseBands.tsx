@@ -1,0 +1,1341 @@
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  AnimatePresence,
+  motion,
+  useInView,
+  useScroll,
+  useTransform,
+} from 'motion/react';
+import {
+  AlertTriangle,
+  ArrowRight,
+  ArrowUpRight,
+  Atom,
+  BarChart3,
+  Bot,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  Code2,
+  Copy,
+  Cpu,
+  FlaskConical,
+  GitBranch,
+  Globe,
+  Pause,
+  Play,
+  RotateCcw,
+  ShieldCheck,
+  Terminal,
+  Zap,
+} from 'lucide-react';
+import type { VerifiedRunDetail } from './LandingInteractiveBands';
+
+const EASE = [0.22, 1, 0.36, 1] as const;
+
+const MonumentalNumber: React.FC<{ target: number; suffix?: string; prefix?: string }> = ({
+  target,
+  suffix = '',
+  prefix = '',
+}) => {
+  const ref = useRef<HTMLSpanElement | null>(null);
+  const inView = useInView(ref, { once: true, amount: 'some' });
+  const [val, setVal] = useState(target);
+  const ranRef = useRef(false);
+
+  useEffect(() => {
+    if (!inView || ranRef.current) return;
+    ranRef.current = true;
+    const reduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (reduced || target === 0) {
+      setVal(target);
+      return;
+    }
+    let raf = 0;
+    const start = performance.now();
+    const tick = (now: number) => {
+      const p = Math.min(1, (now - start) / 1000);
+      const eased = 1 - Math.pow(1 - p, 3);
+      setVal(Math.round(target * eased));
+      if (p < 1) raf = requestAnimationFrame(tick);
+      else setVal(target);
+    };
+    setVal(0);
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [inView, target]);
+
+  return (
+    <span ref={ref} className="tabular-nums">
+      {prefix}
+      {val.toLocaleString('en-US')}
+      {suffix}
+    </span>
+  );
+};
+
+/* ==========================================================================
+   BAND 1: #metrics-story — Monumental Swiss Typographic Poster + Diagonal Runs
+   ========================================================================== */
+
+const SPEC_ROWS = [
+  { num: '$0', label: 'Required license or API key', detail: 'vs $5,000+ commercial suites · MIT · site-funded Gemini proxy' },
+  { num: '24', label: 'Method × Basis matrix', detail: 'HF, B3LYP, PBE, PBE0 × sto-3g, 3-21g, 6-31g*, def2-svp, def2-tzvp, cc-pvdz' },
+  { num: '≤25', label: 'Atoms via PubChem 3D', detail: 'Auto-resolved CID coordinates or custom XYZ up to 25 atoms' },
+  { num: '6', label: 'Read-only MCP oracle tools', detail: 'Streamable HTTP /api/mcp (2025-06-18) incl. verify_receipt' },
+  { num: '9', label: 'Live browser site actions', detail: 'Agent-driven solver, molecule view, benchmarks, and PDF export' },
+  { num: '10⁻⁴', label: 'Molden audit tolerance (Ha)', detail: 'qc-iodata 1.0.1 round-trip + Δ⟨S²⟩ > 0.25 spin warning' },
+  { num: '2-Tier', label: 'Vector scientific PDFs', detail: 'PySCF Matplotlib primary + automatic offline client backup' },
+];
+
+const RUN_FILTERS = ['all', 'pass', 'warn', 'pyscf', 'fallback'] as const;
+type RunFilter = (typeof RUN_FILTERS)[number];
+
+export const MetricsPosterBand: React.FC<{ runs: VerifiedRunDetail[] }> = ({ runs }) => {
+  const [hoveredSpec, setHoveredSpec] = useState<string | null>(SPEC_ROWS[0].label);
+  const [filter, setFilter] = useState<RunFilter>('all');
+  const [expandedLabel, setExpandedLabel] = useState<string | null>(null);
+
+  const visibleRuns = runs.filter((run) => {
+    if (filter === 'all') return true;
+    if (filter === 'pass' || filter === 'warn') return run.status === filter;
+    return run.engineKind === filter;
+  });
+
+  return (
+    <section id="metrics-story" className="scroll-mt-20 space-y-12">
+      {/* Top Split: Monumental 118 Anchor + Open Hairline Swiss Spec Wall */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
+        <div className="lg:col-span-5 lg:sticky lg:top-24 space-y-5">
+          <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-[#005fb8] dark:text-[#7dd3fc]">
+            <BarChart3 className="w-3.5 h-3.5" aria-hidden="true" />
+            Specifications &amp; Reference Runs
+          </div>
+
+          <div className="relative">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-6 -left-4 w-44 h-44 rounded-full blur-3xl opacity-20 bg-[#2563eb]"
+            />
+            <div className="relative font-hero font-extrabold text-[6.2rem] sm:text-[8.2rem] leading-[0.82] tracking-[-0.04em] brand-suksma-gradient bg-clip-text text-transparent">
+              <MonumentalNumber target={118} />
+            </div>
+            <div className="mt-2 flex flex-wrap items-center gap-2 text-xs font-mono text-[#475569] dark:text-slate-300">
+              <span className="font-semibold text-[#0f172a] dark:text-white">Elements (H → Og)</span>
+              <span className="opacity-40">·</span>
+              <span>86 on PySCF (Rb–Rn ECP)</span>
+            </div>
+          </div>
+
+          <h2 className="text-2xl sm:text-3xl font-display font-bold tracking-[-0.025em] text-[#0f172a] dark:text-[#f8fafc] leading-tight">
+            Measured benchmarks, deterministic tolerances, published limits.
+          </h2>
+
+          {/* Editorial Typographic Cost Split */}
+          <div className="pt-4 border-t border-black/[0.1] dark:border-white/[0.12] flex items-end gap-6">
+            <div>
+              <div className="text-[10px] font-mono uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                Sūkṣma
+              </div>
+              <div className="font-hero font-bold text-4xl text-[#0f172a] dark:text-white leading-none">
+                $0
+              </div>
+            </div>
+            <div className="text-xs font-mono text-[#64748b] dark:text-slate-400 pb-1">vs</div>
+            <div className="opacity-55">
+              <div className="text-[10px] font-mono uppercase tracking-wider text-[#64748b] dark:text-slate-400">
+                Commercial suites
+              </div>
+              <div className="font-hero font-bold text-3xl line-through decoration-rose-500/70 text-[#475569] dark:text-slate-400 leading-none">
+                $5,000+
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Right: Open Hairline-Ruled Spec Rows (Zero Nested Box Soup!) */}
+        <div className="lg:col-span-7 border-t border-black/[0.12] dark:border-white/[0.14]">
+          {SPEC_ROWS.map((row) => {
+            const active = hoveredSpec === row.label;
+            return (
+              <div
+                key={row.label}
+                onMouseEnter={() => setHoveredSpec(row.label)}
+                onClick={() => setHoveredSpec(row.label)}
+                className={`group relative border-b border-black/[0.09] dark:border-white/[0.1] py-4 sm:py-5 px-2 transition-colors cursor-pointer ${
+                  active ? 'bg-[#2563eb]/[0.05] dark:bg-[#38bdf8]/[0.06]' : 'hover:bg-black/[0.02] dark:hover:bg-white/[0.025]'
+                }`}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="spec-wall-bar"
+                    transition={{ type: 'spring', stiffness: 360, damping: 32 }}
+                    className="absolute left-0 top-0 bottom-0 w-[3px] bg-[#2563eb] dark:bg-[#38bdf8]"
+                  />
+                )}
+                <div className="flex items-baseline justify-between gap-4 pl-2">
+                  <div className="space-y-1 min-w-0">
+                    <div className="text-sm sm:text-base font-display font-semibold text-[#0f172a] dark:text-white">
+                      {row.label}
+                    </div>
+                    <AnimatePresence initial={false}>
+                      {active && (
+                        <motion.p
+                          initial={{ opacity: 0, height: 0 }}
+                          animate={{ opacity: 1, height: 'auto' }}
+                          exit={{ opacity: 0, height: 0 }}
+                          transition={{ duration: 0.2 }}
+                          className="text-xs font-mono text-[#475569] dark:text-slate-300 overflow-hidden"
+                        >
+                          {row.detail}
+                        </motion.p>
+                      )}
+                    </AnimatePresence>
+                  </div>
+                  <div className="shrink-0 font-hero font-extrabold text-3xl sm:text-4xl tracking-[-0.02em] text-[#0f172a] dark:text-[#f8fafc] tabular-nums leading-none">
+                    {row.num}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Bottom: Angled Status-Ribbon Reference Run Strip */}
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-black/[0.09] dark:border-white/[0.1]">
+          <div className="flex items-center gap-2 text-xs font-mono font-semibold text-[#0f172a] dark:text-white">
+            <ShieldCheck className="w-4 h-4 text-emerald-500" aria-hidden="true" />
+            <span>Verified Reference Runs (suksma-alpha.vercel.app)</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-1" role="tablist" aria-label="Filter reference runs">
+            {RUN_FILTERS.map((f) => {
+              const active = filter === f;
+              const label =
+                f === 'all' ? `All (${runs.length})` : f === 'pyscf' ? 'PySCF' : f[0].toUpperCase() + f.slice(1);
+              return (
+                <button
+                  key={f}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  data-testid={`run-filter-${f}`}
+                  onClick={() => {
+                    setFilter(f);
+                    setExpandedLabel(null);
+                  }}
+                  className={`relative px-2.5 py-1 rounded-md text-[10.5px] font-mono transition-colors cursor-pointer ${
+                    active
+                      ? 'text-[#0f172a] dark:text-white font-semibold'
+                      : 'text-[#64748b] dark:text-slate-400 hover:text-[#0f172a] dark:hover:text-white'
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="run-filter-ribbon-pill"
+                      transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+                      className="absolute inset-0 rounded-md bg-[#2563eb]/12 dark:bg-[#38bdf8]/16 border border-[#2563eb]/25 dark:border-[#38bdf8]/30 -z-10"
+                    />
+                  )}
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="space-y-2.5">
+          <AnimatePresence initial={false}>
+            {visibleRuns.map((run) => {
+              const isPass = run.status === 'pass';
+              const expanded = expandedLabel === run.label;
+              const ribbonColor = isPass ? '#10b981' : '#f59e0b';
+              return (
+                <motion.div
+                  key={run.label}
+                  layout
+                  initial={{ opacity: 0, x: -10 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: 10 }}
+                  transition={{ duration: 0.22, ease: EASE }}
+                  className="overflow-hidden border-b border-black/[0.08] dark:border-white/[0.08] bg-white/55 dark:bg-white/[0.025]"
+                >
+                  <button
+                    type="button"
+                    data-testid="verified-run-row"
+                    aria-expanded={expanded}
+                    onClick={() => setExpandedLabel(expanded ? null : run.label)}
+                    className="group relative w-full text-left flex flex-col md:flex-row md:items-center justify-between gap-2 md:gap-6 pr-4 py-3.5 hover:bg-[#2563eb]/[0.04] dark:hover:bg-white/[0.04] transition-colors cursor-pointer"
+                  >
+                    {/* Angled Parallelogram Status Ribbon */}
+                    <div
+                      className="hidden md:flex shrink-0 items-center justify-center w-24 py-2.5 text-[10.5px] font-mono font-bold uppercase text-white tracking-wider"
+                      style={{
+                        backgroundColor: ribbonColor,
+                        clipPath: 'polygon(0 0, 100% 0, 84% 100%, 0 100%)',
+                      }}
+                    >
+                      {isPass ? 'PASS' : 'WARN'}
+                    </div>
+                    <div className="pl-4 md:pl-0 flex-1 grid grid-cols-1 sm:grid-cols-4 gap-2 sm:gap-4 items-center">
+                      <div>
+                        <div className="text-sm font-display font-bold text-[#0f172a] dark:text-white group-hover:text-[#005fb8] dark:group-hover:text-[#7dd3fc] transition-colors">
+                          {run.label}
+                        </div>
+                        <div className="text-[10.5px] font-mono text-[#64748b] dark:text-slate-400">
+                          {run.subtitle}
+                        </div>
+                      </div>
+                      <div className="text-xs font-mono text-[#334155] dark:text-slate-300">
+                        <div>{run.theory}</div>
+                        <div className="text-[10.5px] opacity-75">{run.engine}</div>
+                      </div>
+                      <div className="text-xs font-mono tabular-nums">
+                        <div className="font-semibold text-[#0f172a] dark:text-white">{run.primaryMetric}</div>
+                        <div className="text-[10.5px] text-[#64748b] dark:text-slate-400">{run.secondaryMetric}</div>
+                      </div>
+                      <div className="flex items-center sm:justify-end gap-2">
+                        <span
+                          className={`md:hidden inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase text-white`}
+                          style={{ backgroundColor: ribbonColor }}
+                        >
+                          {run.status}
+                        </span>
+                        <span className="text-[11px] font-mono text-[#64748b] dark:text-slate-400">
+                          {run.timing}
+                        </span>
+                        <ChevronDown
+                          className={`w-4 h-4 text-[#64748b] transition-transform duration-200 ${
+                            expanded ? 'rotate-180 text-[#005fb8] dark:text-[#7dd3fc]' : ''
+                          }`}
+                          aria-hidden="true"
+                        />
+                      </div>
+                    </div>
+                  </button>
+
+                  <AnimatePresence initial={false}>
+                    {expanded && (
+                      <motion.div
+                        initial={{ height: 0, opacity: 0 }}
+                        animate={{ height: 'auto', opacity: 1 }}
+                        exit={{ height: 0, opacity: 0 }}
+                        transition={{ duration: 0.24, ease: EASE }}
+                        className="overflow-hidden"
+                      >
+                        <div className="px-5 py-3.5 bg-[#0a0f1c] text-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-white/10">
+                          <p className="text-xs font-mono leading-relaxed">
+                            <span className="text-sky-400 font-semibold">Audit:</span>{' '}
+                            {run.auditDetail}
+                          </p>
+                          <a
+                            href={run.href}
+                            className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-sky-400/35 bg-sky-500/10 text-[11px] font-mono text-sky-300 hover:bg-sky-500/20 transition-colors"
+                          >
+                            Open in Workbench
+                            <ArrowUpRight className="w-3 h-3" aria-hidden="true" />
+                          </a>
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </motion.div>
+              );
+            })}
+          </AnimatePresence>
+        </div>
+      </div>
+    </section>
+  );
+};
+
+/* ==========================================================================
+   BAND 2: #agents-story — Interactive Curved SVG Constellation Topology
+   ========================================================================== */
+
+interface NodeDef {
+  id: string;
+  label: string;
+  tag: string;
+  color: string;
+  x: number; // percent (viewBox 0..1000 x 0..420)
+  y: number;
+  detail: string;
+}
+
+const CONSTELLATION_NODES: NodeDef[] = [
+  {
+    id: 'coordinator',
+    label: 'Quantum Coordinator',
+    tag: 'Front Agent',
+    color: '#4285F4',
+    x: 190,
+    y: 210,
+    detail: 'Parses intent, enforces fail-closed physics boundaries, gates partner consent, and synthesizes final observables verbatim.',
+  },
+  {
+    id: 'calc',
+    label: 'Calculation Specialist',
+    tag: 'Local Specialist',
+    color: '#10b981',
+    x: 500,
+    y: 95,
+    detail: 'Resolves PubChem 3D coordinates, runs HF/B3LYP/PBE/PBE0 with ECPs (Z=37..86), verifies Molden round-trips, prepares PDFs.',
+  },
+  {
+    id: 'bench',
+    label: 'Benchmark Specialist',
+    tag: 'Local Specialist',
+    color: '#f59e0b',
+    x: 500,
+    y: 325,
+    detail: 'Executes confirmation-gated multi-molecule matrices and exports structured CSV/JSON energy, gap, and dipole trends.',
+  },
+  {
+    id: 'citeguard',
+    label: 'CiteGuard Desk',
+    tag: 'External Peer',
+    color: '#8b5cf6',
+    x: 810,
+    y: 210,
+    detail: 'Cross-origin Open Agentic Web partner at citeguard-desk.netlify.app for DOI retraction checks and Open Access audits.',
+  },
+];
+
+const CONSTELLATION_EDGES: Array<{ from: number; to: number; path: string; color: string }> = [
+  { from: 0, to: 1, path: 'M 190 210 Q 320 95 500 95', color: '#10b981' },
+  { from: 0, to: 2, path: 'M 190 210 Q 320 325 500 325', color: '#f59e0b' },
+  { from: 0, to: 3, path: 'M 190 210 Q 500 210 810 210', color: '#8b5cf6' },
+  { from: 1, to: 3, path: 'M 500 95 Q 680 95 810 210', color: '#38bdf8' },
+  { from: 2, to: 3, path: 'M 500 325 Q 680 325 810 210', color: '#a78bfa' },
+];
+
+interface ScenarioStep {
+  node: number;
+  edgeIdx: number | null;
+  label: string;
+  ms: string;
+  payload: string;
+}
+
+const CONSTELLATION_SCENARIOS: Array<{
+  id: string;
+  label: string;
+  summary: string;
+  steps: ScenarioStep[];
+}> = [
+  {
+    id: 'glycine',
+    label: 'Glycine B3LYP',
+    summary: 'Auto-resolves PubChem CID 750 → PySCF DFT → Molden audit → PDF button.',
+    steps: [
+      { node: 0, edgeIdx: null, label: 'Parse request', ms: '120 ms', payload: '{ intent: "calculate", target: "glycine", method: "B3LYP", basis: "6-31g*" }' },
+      { node: 1, edgeIdx: 0, label: 'PubChem 3D + PySCF', ms: '2,439 ms', payload: '{ cid: 750, energy_hartree: -284.413885, gap_ev: 6.614, status: "pass" }' },
+      { node: 0, edgeIdx: 0, label: 'PDF & response', ms: '80 ms', payload: 'website_prepare_report_pdf({ molecule: "glycine", format: "matplotlib" })' },
+    ],
+  },
+  {
+    id: 'bench',
+    label: '5×2 Benchmark',
+    summary: 'Confirmation-gated batch across HF and B3LYP with CSV/JSON exports.',
+    steps: [
+      { node: 0, edgeIdx: null, label: 'Confirm dialog', ms: 'gated', payload: 'Dialog: "Run Quantum Chemistry Benchmark? [Confirm] [Cancel]"' },
+      { node: 2, edgeIdx: 1, label: 'Execute matrix', ms: '4,820 ms', payload: '{ runs: 10, methods: ["HF/sto-3g", "B3LYP/6-31g*"], csv: "/api/results/csv" }' },
+      { node: 0, edgeIdx: 1, label: 'Trend summary', ms: '60 ms', payload: 'Returned ranked HOMO–LUMO gaps and dipole deviations verbatim.' },
+    ],
+  },
+  {
+    id: 'citeguard',
+    label: 'CiteGuard Peer',
+    summary: 'Cross-origin A2A handoff behind visitor consent to audit DOI citations.',
+    steps: [
+      { node: 0, edgeIdx: null, label: 'Consent gate', ms: 'paused', payload: 'Dialog: "Contact CiteGuard Desk on your behalf? [Allow] [Decline]"' },
+      { node: 3, edgeIdx: 2, label: 'DOI audit', ms: '890 ms', payload: '{ peer: "citeguard-desk.netlify.app", check: "retraction + OpenAlex OA" }' },
+      { node: 1, edgeIdx: 3, label: 'Cross-check calc', ms: '620 ms', payload: 'Re-verified referenced molecule observables on PySCF 2.9.0.' },
+    ],
+  },
+  {
+    id: 'refusal',
+    label: 'CCSD(T) Refusal',
+    summary: 'Stops unsupported post-HF methods fail-closed without hallucinating.',
+    steps: [
+      { node: 0, edgeIdx: null, label: 'Boundary check', ms: '14 ms', payload: 'supported_methods = ["HF", "B3LYP", "PBE", "PBE0"] -> CCSD(T) rejected' },
+      { node: 0, edgeIdx: null, label: 'Honest fallback', ms: '45 ms', payload: '{ refused: true, alternatives: ["B3LYP/6-31g*", "PBE0/def2-svp"] }' },
+    ],
+  },
+];
+
+export const AgentsConstellationBand: React.FC = () => {
+  const [scenarioId, setScenarioId] = useState('glycine');
+  const [stepIdx, setStepIdx] = useState(1);
+  const [playing, setPlaying] = useState(false);
+
+  const scenario = CONSTELLATION_SCENARIOS.find((s) => s.id === scenarioId) ?? CONSTELLATION_SCENARIOS[0];
+  const currentStep = scenario.steps[stepIdx] ?? scenario.steps[0];
+  const activeNode = CONSTELLATION_NODES[currentStep.node] ?? CONSTELLATION_NODES[0];
+
+  useEffect(() => {
+    if (!playing) return;
+    const id = window.setInterval(() => {
+      setStepIdx((prev) => {
+        if (prev + 1 >= scenario.steps.length) {
+          setPlaying(false);
+          return prev;
+        }
+        return prev + 1;
+      });
+    }, 1700);
+    return () => window.clearInterval(id);
+  }, [playing, scenario.steps.length]);
+
+  return (
+    <section id="agents-story" className="scroll-mt-20 space-y-6">
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+        <div className="max-w-2xl space-y-2">
+          <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-[#4285F4]">
+            <Bot className="w-3.5 h-3.5" aria-hidden="true" />
+            01 · Visible Multi-Agent Orchestration
+          </div>
+          <h2 className="text-3xl sm:text-5xl font-hero font-extrabold tracking-[-0.02em] leading-[1.06] text-[#0f172a] dark:text-[#f8fafc]">
+            Four specialists wired in the open.
+          </h2>
+          <p className="text-sm text-[#475569] dark:text-slate-300">
+            Click any node or replay a recorded trace to watch real handoffs fire across Sūkṣma&apos;s topology — zero hidden prompts, zero fabricated thoughts.
+          </p>
+        </div>
+
+        {/* Scenario Controls */}
+        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+          {CONSTELLATION_SCENARIOS.map((sc) => {
+            const on = sc.id === scenarioId;
+            return (
+              <button
+                key={sc.id}
+                type="button"
+                data-testid={`trace-scenario-${sc.id}`}
+                onClick={() => {
+                  setScenarioId(sc.id);
+                  setStepIdx(0);
+                  setPlaying(true);
+                }}
+                className={`px-3 py-1.5 rounded-md text-[11px] font-mono border cursor-pointer transition-colors ${
+                  on
+                    ? 'border-[#2563eb] bg-[#2563eb] text-white font-semibold'
+                    : 'border-black/[0.1] dark:border-white/[0.14] bg-white/70 dark:bg-white/[0.04] text-[#334155] dark:text-slate-200 hover:border-[#2563eb]/60'
+                }`}
+              >
+                {sc.label}
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            data-testid="trace-play-btn"
+            aria-label={playing ? 'Pause replay' : 'Play replay'}
+            onClick={() => {
+              if (!playing && stepIdx >= scenario.steps.length - 1) setStepIdx(0);
+              setPlaying((p) => !p);
+            }}
+            className="p-1.5 rounded-md border border-black/[0.12] dark:border-white/[0.16] bg-white dark:bg-[#0d1424] text-[#0f172a] dark:text-white cursor-pointer"
+          >
+            {playing ? <Pause className="w-3.5 h-3.5" aria-hidden="true" /> : <Play className="w-3.5 h-3.5" aria-hidden="true" />}
+          </button>
+          <button
+            type="button"
+            aria-label="Reset trace"
+            onClick={() => {
+              setPlaying(false);
+              setStepIdx(0);
+            }}
+            className="p-1.5 rounded-md border border-black/[0.12] dark:border-white/[0.16] bg-white dark:bg-[#0d1424] text-[#0f172a] dark:text-white cursor-pointer"
+          >
+            <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+
+      {/* Full-Width Interactive Obsidian Constellation Stage */}
+      <div className="relative rounded-3xl overflow-hidden border border-black/[0.12] dark:border-white/[0.14] bg-[#070b14] shadow-[0_28px_80px_-30px_rgba(37,99,235,0.45)]">
+        {/* Subtle optical mesh backdrop photo at low opacity for true depth */}
+        <img
+          src="/images/agents-mesh.webp"
+          alt=""
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 w-full h-full object-cover opacity-22 mix-blend-screen"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_50%,rgba(56,189,248,0.09),transparent_65%)]"
+        />
+
+        {/* Desktop Interactive SVG Graph */}
+        <div className="relative hidden md:block h-[390px] w-full">
+          <svg viewBox="0 0 1000 420" className="w-full h-full">
+            <defs>
+              <filter id="suksma-glow" x="-40%" y="-40%" width="180%" height="180%">
+                <feGaussianBlur stdDeviation="4.5" result="blur" />
+                <feMerge>
+                  <feMergeNode in="blur" />
+                  <feMergeNode in="SourceGraphic" />
+                </feMerge>
+              </filter>
+            </defs>
+
+            {/* Curved Bezier Links + Active Racing Photon Pulse */}
+            {CONSTELLATION_EDGES.map((edge, idx) => {
+              const isEdgeActive = currentStep.edgeIdx === idx;
+              return (
+                <g key={edge.path}>
+                  <path
+                    d={edge.path}
+                    fill="none"
+                    stroke={isEdgeActive ? edge.color : 'rgba(148,163,184,0.22)'}
+                    strokeWidth={isEdgeActive ? 2.6 : 1.4}
+                    strokeDasharray={isEdgeActive ? 'none' : '5 6'}
+                    style={{ transition: 'stroke 300ms ease, stroke-width 300ms ease' }}
+                  />
+                  {isEdgeActive && (
+                    <circle r="5.5" fill={edge.color} filter="url(#suksma-glow)">
+                      <animateMotion dur="1.35s" repeatCount="indefinite" path={edge.path} />
+                    </circle>
+                  )}
+                </g>
+              );
+            })}
+
+            {/* Interactive Nodes */}
+            {CONSTELLATION_NODES.map((node, idx) => {
+              const active = idx === currentStep.node;
+              return (
+                <g
+                  key={node.id}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => {
+                    setPlaying(false);
+                    const matchIdx = scenario.steps.findIndex((s) => s.node === idx);
+                    if (matchIdx >= 0) setStepIdx(matchIdx);
+                    else {
+                      setScenarioId(idx === 2 ? 'bench' : idx === 3 ? 'citeguard' : 'glycine');
+                      setStepIdx(idx === 0 ? 0 : 1);
+                    }
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setPlaying(false);
+                      setScenarioId(idx === 2 ? 'bench' : idx === 3 ? 'citeguard' : 'glycine');
+                      setStepIdx(idx === 0 ? 0 : 1);
+                    }
+                  }}
+                  className="cursor-pointer focus:outline-none"
+                >
+                  {active && (
+                    <circle
+                      cx={node.x}
+                      cy={node.y}
+                      r="44"
+                      fill={node.color}
+                      opacity="0.18"
+                      filter="url(#suksma-glow)"
+                    />
+                  )}
+                  <circle
+                    cx={node.x}
+                    cy={node.y}
+                    r={active ? 28 : 22}
+                    fill="#0b1224"
+                    stroke={node.color}
+                    strokeWidth={active ? 3 : 1.75}
+                    style={{ transition: 'all 260ms ease' }}
+                  />
+                  <circle cx={node.x} cy={node.y} r="6.5" fill={node.color} />
+                  <text
+                    x={node.x}
+                    y={node.y + 46}
+                    textAnchor="middle"
+                    fill="#f8fafc"
+                    fontSize="14"
+                    fontWeight="700"
+                    fontFamily="Plus Jakarta Sans, system-ui, sans-serif"
+                  >
+                    {node.label}
+                  </text>
+                  <text
+                    x={node.x}
+                    y={node.y + 64}
+                    textAnchor="middle"
+                    fill={node.color}
+                    fontSize="10.5"
+                    fontFamily="IBM Plex Mono, monospace"
+                  >
+                    {node.tag}
+                  </text>
+                </g>
+              );
+            })}
+          </svg>
+        </div>
+
+        {/* Mobile Node Strip */}
+        <div className="relative md:hidden p-4 grid grid-cols-2 gap-2">
+          {CONSTELLATION_NODES.map((node, idx) => {
+            const active = idx === currentStep.node;
+            return (
+              <button
+                key={node.id}
+                type="button"
+                onClick={() => {
+                  setPlaying(false);
+                  setScenarioId(idx === 2 ? 'bench' : idx === 3 ? 'citeguard' : 'glycine');
+                  setStepIdx(idx === 0 ? 0 : 1);
+                }}
+                className={`text-left rounded-xl p-3 border transition-colors ${
+                  active ? 'bg-white/[0.1] border-white/30' : 'bg-white/[0.03] border-white/10'
+                }`}
+              >
+                <div className="text-[10px] font-mono" style={{ color: node.color }}>
+                  {node.tag}
+                </div>
+                <div className="text-xs font-display font-bold text-white mt-0.5">{node.label}</div>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Bottom Docked Glass HUD Inspector */}
+        <div className="relative border-t border-white/10 bg-[#050912]/90 backdrop-blur-md px-5 py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="space-y-1 max-w-xl">
+            <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
+              <span
+                className="px-2 py-0.5 rounded-full text-white font-semibold"
+                style={{ backgroundColor: activeNode.color }}
+              >
+                {activeNode.label}
+              </span>
+              <span className="text-slate-400">
+                Recorded step {stepIdx + 1}/{scenario.steps.length} · {currentStep.ms}
+              </span>
+            </div>
+            <p className="text-xs text-slate-300 leading-relaxed">{activeNode.detail}</p>
+          </div>
+          <code className="lg:max-w-[46%] rounded-lg border border-white/10 bg-black/50 px-3.5 py-2.5 text-[11px] font-mono text-emerald-300 overflow-x-auto break-all">
+            {currentStep.payload}
+          </code>
+        </div>
+      </div>
+    </section>
+  );
+};
+
+/* ==========================================================================
+   BAND 3: #physics-story — Reversed Sticky Orbital Ladder + Watermarked Chapters
+   ========================================================================== */
+
+const WATER_COMPARE = {
+  'hf-sto3g': {
+    label: 'HF / sto-3g',
+    energy: '-74.962947 Ha',
+    homo: -10.65,
+    lumo: 16.48,
+    gap: 27.125,
+    dipole: 1.726,
+    deltaExp: '-0.124 D vs exp',
+    time: '0.034 s',
+  },
+  'b3lyp-631gs': {
+    label: 'B3LYP / 6-31g*',
+    energy: '-76.375013 Ha',
+    homo: -7.12,
+    lumo: 2.61,
+    gap: 9.727,
+    dipole: 2.062,
+    deltaExp: '+0.212 D vs exp',
+    time: '0.291 s',
+  },
+} as const;
+
+const PHYSICS_CHAPTERS = [
+  {
+    num: '01',
+    icon: Cpu,
+    title: 'PySCF 2.9.0 Primary Engine',
+    body: 'Genuine libcint / libxc Gaussian-basis RHF, UHF, B3LYP, PBE, and PBE0 across sto-3g, 3-21g, 6-31g*, def2-svp, def2-tzvp, and cc-pvdz — including Stuttgart-Dresden ECPs for Z=37..86 (Ag, Au, Pt).',
+  },
+  {
+    num: '02',
+    icon: ShieldCheck,
+    title: 'qc-iodata 1.0.1 Wavefunction Audit',
+    body: 'Every PySCF calculation hashes the full Molden wavefunction (SHA-256) and checks AO normalization and ordered MO eigenvalues (max |ΔE| ≤ 1e-4 Ha).',
+  },
+  {
+    num: '03',
+    icon: Atom,
+    title: 'All 118 Elements + PubChem 3D',
+    body: 'Preset molecules, periodic atoms H → Og, auto-resolved PubChem 3D compounds up to 25 atoms with CID provenance, or pasted custom XYZ geometries.',
+  },
+  {
+    num: '04',
+    icon: CheckCircle2,
+    title: 'Fail-Closed Scientific Boundaries',
+    body: 'Built-in TS solver backs up HF/B3LYP offline, while unsupported theories (MP2, CCSD(T), geometry optimization, >25 atoms) refuse clearly instead of guessing.',
+  },
+];
+
+export const PhysicsEditorialBand: React.FC<{
+  onOpenWorkbench: (tab?: 'workbench' | 'benchmarks' | 'pipeline' | 'protocol') => void;
+}> = ({ onOpenWorkbench }) => {
+  const [mode, setMode] = useState<keyof typeof WATER_COMPARE>('hf-sto3g');
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const { scrollYProgress } = useScroll({
+    target: stageRef,
+    offset: ['start end', 'end start'],
+  });
+  const orbY = useTransform(scrollYProgress, [0, 1], [-18, 18]);
+
+  const active = WATER_COMPARE[mode];
+  const minEv = -14;
+  const maxEv = 20;
+  const toPct = (ev: number) => ((maxEv - ev) / (maxEv - minEv)) * 100;
+  const homoTop = toPct(active.homo);
+  const lumoTop = toPct(active.lumo);
+  const expPct = (1.85 / 2.4) * 100;
+  const dipPct = (active.dipole / 2.4) * 100;
+
+  return (
+    <section id="physics-story" className="scroll-mt-20 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
+      {/* Left: Monumental Watermarked Numbered Chapters (Zero 2×2 Box Soup!) */}
+      <div className="lg:col-span-6 space-y-6">
+        <div className="space-y-2.5">
+          <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+            <FlaskConical className="w-3.5 h-3.5" aria-hidden="true" />
+            02 · Deterministic Electronic Structure
+          </div>
+          <h2 className="text-3xl sm:text-5xl font-hero font-extrabold tracking-[-0.02em] leading-[1.05] text-[#0f172a] dark:text-[#f8fafc]">
+            Real SCF &amp; DFT. Never guessed.
+          </h2>
+          <div className="flex flex-wrap gap-2.5 pt-2">
+            <button
+              type="button"
+              onClick={() => onOpenWorkbench('pipeline')}
+              className="qb-interactive ide-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-mono cursor-pointer"
+            >
+              <GitBranch className="w-3.5 h-3.5 text-[#2563eb] dark:text-[#7dd3fc]" aria-hidden="true" />
+              Inspect Solver Pipeline
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenWorkbench('benchmarks')}
+              className="qb-interactive ide-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-mono cursor-pointer"
+            >
+              <BarChart3 className="w-3.5 h-3.5 text-emerald-500" aria-hidden="true" />
+              Open Benchmarks
+            </button>
+          </div>
+        </div>
+
+        <div className="border-t border-black/[0.12] dark:border-white/[0.12]">
+          {PHYSICS_CHAPTERS.map((ch) => {
+            const Icon = ch.icon;
+            return (
+              <div
+                key={ch.num}
+                className="relative py-6 border-b border-black/[0.09] dark:border-white/[0.1] overflow-hidden"
+              >
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none select-none absolute -right-2 -top-3 font-hero font-extrabold text-[5.2rem] leading-none text-black/[0.045] dark:text-white/[0.045]"
+                >
+                  {ch.num}
+                </span>
+                <div className="relative flex items-start gap-4 pr-14">
+                  <div className="w-9 h-9 rounded-lg shrink-0 flex items-center justify-center border border-emerald-500/25 bg-emerald-500/10">
+                    <Icon className="w-4 h-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                  </div>
+                  <div className="space-y-1">
+                    <h3 className="text-base font-display font-bold text-[#0f172a] dark:text-white">
+                      {ch.title}
+                    </h3>
+                    <p className="text-xs sm:text-[13px] text-[#475569] dark:text-slate-300 leading-relaxed">
+                      {ch.body}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Right: Sticky Live HOMO–LUMO Energy Ladder + Parallax Orbital Plate */}
+      <div ref={stageRef} className="lg:col-span-6 lg:sticky lg:top-20 space-y-4">
+        <div className="rounded-3xl overflow-hidden border border-black/[0.12] dark:border-white/[0.14] bg-[#080d19] shadow-[0_26px_70px_-28px_rgba(16,185,129,0.34)]">
+          {/* Parallax 2p orbital plate */}
+          <div className="relative h-48 sm:h-56 w-full overflow-hidden">
+            <motion.img
+              src="/images/orbital-glass.webp"
+              alt="Frosted glass 3D quantum p-orbital electron density lobes"
+              style={{ y: orbY, scale: 1.12, willChange: 'transform' }}
+              className="w-full h-full object-cover block"
+            />
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 bg-gradient-to-t from-[#080d19] via-[#080d19]/25 to-transparent"
+            />
+            <div className="absolute top-4 left-4 right-4 flex flex-wrap items-center justify-between gap-2">
+              <span className="px-2.5 py-1 rounded-full bg-[#090e1b]/80 border border-white/15 text-[10.5px] font-mono text-sky-300">
+                Water (H₂O) · Live Gap Switcher
+              </span>
+              <div className="inline-flex p-0.5 rounded-lg bg-[#090e1b]/85 border border-white/15">
+                {(['hf-sto3g', 'b3lyp-631gs'] as const).map((id) => {
+                  const on = mode === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      data-testid={`physics-toggle-${id}`}
+                      onClick={() => setMode(id)}
+                      className={`relative px-2.5 py-1 rounded-md text-[10.5px] font-mono cursor-pointer transition-colors ${
+                        on ? 'text-white font-semibold' : 'text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      {on && (
+                        <motion.span
+                          layoutId="physics-ladder-pill"
+                          transition={{ type: 'spring', stiffness: 400, damping: 32 }}
+                          className="absolute inset-0 rounded-md bg-emerald-500/30 border border-emerald-400/50 -z-10"
+                        />
+                      )}
+                      {WATER_COMPARE[id].label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          {/* Animated Physical HOMO–LUMO Energy Ladder */}
+          <div className="p-5 sm:p-6 space-y-5">
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-5 items-center">
+              <div className="sm:col-span-7">
+                <div className="relative h-52 rounded-xl border border-white/10 bg-[#050912] p-4">
+                  {/* Zero-eV dashed line */}
+                  <div
+                    className="absolute left-3 right-3 border-t border-dashed border-white/15 text-[9.5px] font-mono text-slate-500"
+                    style={{ top: `${toPct(0)}%` }}
+                  >
+                    <span className="-top-3.5 right-0 absolute">0 eV</span>
+                  </div>
+
+                  {/* Shaded HOMO–LUMO Gap Band that physically compresses */}
+                  <motion.div
+                    className="absolute left-12 right-12 rounded-sm bg-gradient-to-b from-amber-500/20 via-sky-500/10 to-sky-500/25 border-x border-sky-400/25 flex items-center justify-center"
+                    animate={{
+                      top: `${lumoTop}%`,
+                      height: `${Math.max(4, homoTop - lumoTop)}%`,
+                    }}
+                    transition={{ type: 'spring', stiffness: 200, damping: 24 }}
+                  >
+                    <span className="text-[11px] font-mono font-bold text-white bg-[#050912]/80 px-2 py-0.5 rounded tabular-nums">
+                      ΔE = {active.gap.toFixed(3)} eV
+                    </span>
+                  </motion.div>
+
+                  {/* LUMO rung */}
+                  <motion.div
+                    className="absolute left-6 right-6 h-[2.5px] bg-amber-400 rounded-full shadow-[0_0_10px_rgba(251,191,36,0.7)]"
+                    animate={{ top: `${lumoTop}%` }}
+                    transition={{ type: 'spring', stiffness: 200, damping: 24 }}
+                  >
+                    <span className="absolute -top-4 left-0 text-[10px] font-mono font-semibold text-amber-300 tabular-nums">
+                      LUMO {active.lumo.toFixed(2)} eV
+                    </span>
+                  </motion.div>
+
+                  {/* HOMO rung */}
+                  <motion.div
+                    className="absolute left-6 right-6 h-[2.5px] bg-sky-400 rounded-full shadow-[0_0_10px_rgba(56,189,248,0.7)]"
+                    animate={{ top: `${homoTop}%` }}
+                    transition={{ type: 'spring', stiffness: 200, damping: 24 }}
+                  >
+                    <span className="absolute top-1.5 left-0 text-[10px] font-mono font-semibold text-sky-300 tabular-nums">
+                      HOMO {active.homo.toFixed(2)} eV
+                    </span>
+                  </motion.div>
+                </div>
+              </div>
+
+              <div className="sm:col-span-5 space-y-3">
+                <div>
+                  <div className="text-[10px] font-mono uppercase text-slate-400">Total Energy</div>
+                  <div className="font-hero font-bold text-2xl text-white tabular-nums">{active.energy}</div>
+                </div>
+                <div>
+                  <div className="text-[10px] font-mono uppercase text-slate-400">Dipole Moment</div>
+                  <div className="font-hero font-bold text-2xl text-sky-300 tabular-nums">{active.dipole.toFixed(3)} D</div>
+                  <div className="text-[10px] font-mono text-emerald-400">{active.deltaExp}</div>
+                </div>
+                <div className="text-[10px] font-mono text-slate-400">
+                  Built-in TS reference · {active.time}
+                </div>
+              </div>
+            </div>
+
+            {/* Dipole Scale vs Experiment */}
+            <div className="space-y-1.5 pt-2 border-t border-white/10">
+              <div className="relative h-2 rounded-full bg-white/10">
+                <div
+                  className="absolute -top-1 -bottom-1 w-[2px] bg-emerald-400 rounded-full"
+                  style={{ left: `${expPct}%` }}
+                />
+                <motion.div
+                  className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full bg-sky-400 border-2 border-white shadow"
+                  animate={{ left: `${dipPct}%` }}
+                  transition={{ type: 'spring', stiffness: 240, damping: 22 }}
+                />
+              </div>
+              <div className="flex justify-between text-[10px] font-mono text-slate-400 tabular-nums">
+                <span>0.00 D</span>
+                <span className="text-emerald-400">Exp: 1.85 D</span>
+                <span>2.40 D</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+};
+
+/* ==========================================================================
+   BAND 4: #protocol-story — Split-Screen IDE Oracle Console (Syntax Colored!)
+   ========================================================================== */
+
+interface DiscoveryItem {
+  label: string;
+  href: string;
+  note: string;
+}
+
+const renderHighlightedJson = (raw: string): React.ReactNode => {
+  const lines = raw.split('\n');
+  return lines.map((line, i) => {
+    const m = line.match(/^(\s*)"([^"]+)":\s*(.*)$/);
+    if (!m) {
+      return (
+        <div key={i} className="whitespace-pre">
+          {line}
+        </div>
+      );
+    }
+    const [, indent, key, rest] = m;
+    const isStr = rest.startsWith('"');
+    const isBool = /^(true|false|null)/.test(rest);
+    const isNum = /^-?\d/.test(rest);
+    const valClass = isStr
+      ? 'text-emerald-300'
+      : isBool
+        ? 'text-amber-300'
+        : isNum
+          ? 'text-violet-300'
+          : 'text-slate-200';
+    return (
+      <div key={i} className="whitespace-pre">
+        {indent}
+        <span className="text-sky-300">&quot;{key}&quot;</span>
+        <span className="text-slate-400">: </span>
+        <span className={valClass}>{rest}</span>
+      </div>
+    );
+  });
+};
+
+export const ProtocolConsoleBand: React.FC<{
+  items: DiscoveryItem[];
+  githubUrl: string;
+  onOpenProtocol: () => void;
+}> = ({ items, githubUrl, onOpenProtocol }) => {
+  const [selected, setSelected] = useState<DiscoveryItem>(items[2] ?? items[0]);
+  const [preview, setPreview] = useState<string>('');
+  const [loading, setLoading] = useState<boolean>(false);
+  const [copied, setCopied] = useState<boolean>(false);
+  const [mcpPing, setMcpPing] = useState<{ ms: number; tools: string[]; error?: string } | null>(null);
+  const [pinging, setPinging] = useState(false);
+
+  const loadItem = async (item: DiscoveryItem) => {
+    setSelected(item);
+    setLoading(true);
+    try {
+      const resp = await fetch(item.href);
+      const text = await resp.text();
+      if (item.href.endsWith('.json')) {
+        try {
+          setPreview(JSON.stringify(JSON.parse(text), null, 2).slice(0, 2600));
+        } catch {
+          setPreview(text.slice(0, 2600));
+        }
+      } else {
+        setPreview(text.slice(0, 2600));
+      }
+    } catch (err) {
+      setPreview(`Failed to fetch ${item.href}: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadItem(selected);
+    // Load initial endpoint preview once on mount
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const pingMcp = async () => {
+    setPinging(true);
+    const t0 = performance.now();
+    try {
+      const resp = await fetch('/api/mcp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'MCP-Protocol-Version': '2025-06-18' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
+      });
+      const data = await resp.json();
+      const tools = Array.isArray(data?.result?.tools)
+        ? data.result.tools.map((t: { name: string }) => t.name)
+        : [];
+      setMcpPing({ ms: Math.round(performance.now() - t0), tools });
+    } catch (err) {
+      setMcpPing({ ms: Math.round(performance.now() - t0), tools: [], error: String(err) });
+    } finally {
+      setPinging(false);
+    }
+  };
+
+  const copyCurl = async () => {
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://suksma-alpha.vercel.app';
+    await navigator.clipboard?.writeText(`curl -sS ${origin}${selected.href}`).catch(() => {});
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1600);
+  };
+
+  return (
+    <section id="protocol-story" className="scroll-mt-20 space-y-6">
+      {/* Unified Split Console Window with Angled Crystal Masthead */}
+      <div className="rounded-3xl overflow-hidden border border-black/[0.12] dark:border-white/[0.14] bg-[#070b14] shadow-[0_30px_80px_-30px_rgba(139,92,246,0.36)]">
+        {/* Diagonal Masthead Strip */}
+        <div className="relative overflow-hidden border-b border-white/10 min-h-[175px] flex items-end">
+          <img
+            src="/images/protocol-vault.webp"
+            alt="Smoked-glass hexagonal optical crystal in a brushed titanium gimbal ring"
+            loading="lazy"
+            className="absolute inset-0 w-full h-full object-cover object-center opacity-55"
+          />
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-gradient-to-r from-[#070b14] via-[#070b14]/88 to-[#070b14]/35"
+          />
+          <div className="relative z-10 w-full p-6 sm:p-8 flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+            <div className="space-y-2 max-w-2xl">
+              <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-violet-300">
+                <Globe className="w-3.5 h-3.5" aria-hidden="true" />
+                04 · Open Agentic Web Oracle Console
+              </div>
+              <h2 className="text-3xl sm:text-5xl font-hero font-extrabold tracking-[-0.02em] leading-[1.04] text-white">
+                Inspect every public contract live.
+              </h2>
+            </div>
+            <div className="flex flex-wrap gap-2 shrink-0">
+              <button
+                type="button"
+                data-testid="ping-mcp-btn"
+                onClick={pingMcp}
+                disabled={pinging}
+                className="qb-interactive inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-500 text-[#052e16] text-xs font-mono font-bold cursor-pointer disabled:opacity-60"
+              >
+                <Zap className="w-3.5 h-3.5" aria-hidden="true" />
+                {pinging ? 'Pinging...' : 'Ping /api/mcp'}
+              </button>
+              <button
+                type="button"
+                onClick={onOpenProtocol}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-white/20 bg-white/10 text-xs font-mono text-white hover:bg-white/15 cursor-pointer"
+              >
+                <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
+                Inspector
+              </button>
+              <a
+                href={githubUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-white/20 bg-white/10 text-xs font-mono text-white hover:bg-white/15"
+              >
+                <Code2 className="w-3.5 h-3.5 text-sky-400" aria-hidden="true" />
+                GitHub
+              </a>
+            </div>
+          </div>
+        </div>
+
+        {/* Live MCP Ping Bar */}
+        <AnimatePresence>
+          {mcpPing && (
+            <motion.div
+              data-testid="mcp-ping-result"
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+              className="overflow-hidden border-b border-white/10 bg-[#0b1320]"
+            >
+              <div className="px-6 py-3 flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+                {mcpPing.error ? (
+                  <span className="text-rose-400">Error ({mcpPing.ms} ms): {mcpPing.error}</span>
+                ) : (
+                  <>
+                    <span className="text-emerald-400 font-semibold">
+                      200 OK · {mcpPing.ms} ms · {mcpPing.tools.length} read-only tools
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {mcpPing.tools.map((name) => (
+                        <span
+                          key={name}
+                          className="px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-400/25 text-[10px] text-emerald-200"
+                        >
+                          {name}
+                        </span>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Split Explorer Tree + Live Syntax-Highlighted Terminal */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 min-h-[340px]">
+          <div className="lg:col-span-4 border-b lg:border-b-0 lg:border-r border-white/10 bg-[#090f1d] p-3 space-y-1">
+            <div className="px-3 py-1.5 text-[10px] font-mono uppercase tracking-wider text-slate-400">
+              Published Endpoints
+            </div>
+            {items.map((item) => {
+              const active = selected.label === item.label;
+              return (
+                <button
+                  key={item.label}
+                  type="button"
+                  data-testid={`protocol-card-${item.label}`}
+                  onClick={() => loadItem(item)}
+                  className={`relative w-full text-left rounded-lg px-3 py-2.5 transition-colors cursor-pointer ${
+                    active ? 'bg-violet-500/15 text-white' : 'text-slate-300 hover:bg-white/[0.05]'
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="oracle-file-rail"
+                      className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-full bg-violet-400"
+                    />
+                  )}
+                  <div className="flex items-center justify-between gap-2 text-xs font-mono">
+                    <span className="truncate font-semibold">{item.label}</span>
+                    <span className="text-[9.5px] px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300 shrink-0">
+                      GET
+                    </span>
+                  </div>
+                  <div className="text-[10.5px] text-slate-400 mt-0.5 line-clamp-1">{item.note}</div>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="lg:col-span-8 flex flex-col bg-[#050811]">
+            <div className="px-4 py-2.5 border-b border-white/10 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
+              <div className="flex items-center gap-2 text-slate-300 min-w-0">
+                <Terminal className="w-3.5 h-3.5 text-violet-400 shrink-0" aria-hidden="true" />
+                <span className="truncate text-sky-300">GET {selected.href}</span>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={copyCurl}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded border border-white/15 text-slate-300 hover:text-white cursor-pointer"
+                >
+                  {copied ? <Check className="w-3 h-3 text-emerald-400" aria-hidden="true" /> : <Copy className="w-3 h-3" aria-hidden="true" />}
+                  {copied ? 'Copied' : 'Copy curl'}
+                </button>
+                <a
+                  href={selected.href}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded border border-white/15 text-slate-300 hover:text-white"
+                >
+                  Raw
+                  <ArrowUpRight className="w-3 h-3" aria-hidden="true" />
+                </a>
+              </div>
+            </div>
+            <pre
+              data-testid="protocol-preview-pane"
+              className="flex-1 p-5 text-[11.5px] leading-relaxed font-mono text-slate-200 max-h-[360px] overflow-auto"
+            >
+              {loading
+                ? 'Fetching live endpoint...'
+                : selected.href.endsWith('.json')
+                  ? renderHighlightedJson(preview)
+                  : preview}
+            </pre>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+};
+
+/* ==========================================================================
+   CLOSING HORIZON CTA
+   ========================================================================== */
+
+export const ClosingHorizonCta: React.FC<{
+  githubUrl: string;
+  onOpenWorkbench: () => void;
+}> = ({ githubUrl, onOpenWorkbench }) => (
+  <section className="relative overflow-hidden rounded-3xl border border-black/[0.1] dark:border-white/[0.12] bg-[#070b14] text-center px-6 py-16 sm:py-20 space-y-6">
+    <div
+      aria-hidden="true"
+      className="pointer-events-none absolute -bottom-28 left-1/2 -translate-x-1/2 w-[680px] h-[260px] rounded-full blur-[110px] opacity-40 bg-gradient-to-r from-[#2563eb] via-[#8b5cf6] to-[#10b981]"
+    />
+    <div className="relative space-y-3 max-w-2xl mx-auto">
+      <div className="text-[11px] font-mono uppercase tracking-[0.2em] text-sky-300">
+        Zero Installs · Zero Hallucinations
+      </div>
+      <h2 className="font-hero font-extrabold text-4xl sm:text-6xl leading-[1.02] tracking-[-0.02em] text-white">
+        Open one tab. Run real physics.
+      </h2>
+      <p className="text-sm text-slate-300 max-w-lg mx-auto">
+        Jump straight into <code className="font-mono text-sky-300">/workbench</code> with your conversation, 3D molecule, and verification tools ready.
+      </p>
+    </div>
+    <div className="relative flex flex-wrap items-center justify-center gap-3">
+      <button
+        type="button"
+        onClick={onOpenWorkbench}
+        className="qb-interactive rainbow-cta-btn inline-flex items-center gap-2 px-6 py-3 text-sm font-semibold cursor-pointer"
+      >
+        <span>Launch Full Workbench</span>
+        <ArrowRight className="w-4 h-4" aria-hidden="true" />
+      </button>
+      <a
+        href={githubUrl}
+        target="_blank"
+        rel="noreferrer"
+        className="inline-flex items-center gap-1.5 px-5 py-3 rounded-lg border border-white/20 bg-white/10 text-sm font-mono text-white hover:bg-white/15 transition-colors"
+      >
+        <Code2 className="w-4 h-4 text-sky-400" aria-hidden="true" />
+        <span>Star on GitHub</span>
+        <ArrowUpRight className="w-3.5 h-3.5 opacity-75" aria-hidden="true" />
+      </a>
+    </div>
+  </section>
+);

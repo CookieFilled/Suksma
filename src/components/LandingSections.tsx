@@ -40,12 +40,15 @@ import { HeroMolecule3D } from './HeroMolecule3D';
 import { QuantumContourCanvas } from './QuantumContourCanvas';
 import { RealPdfSpread } from './RealPdfSpread';
 import {
-  InteractiveRunExplorer,
-  LiveProtocolInspector,
-  PhysicsCompareWidget,
-  RecordedTraceReplay,
   type VerifiedRunDetail,
 } from './LandingInteractiveBands';
+import {
+  AgentsConstellationBand,
+  ClosingHorizonCta,
+  MetricsPosterBand,
+  PhysicsEditorialBand,
+  ProtocolConsoleBand,
+} from './LandingShowcaseBands';
 
 export const GITHUB_REPO_URL = 'https://github.com/CookieFilled/Suksma';
 
@@ -1358,13 +1361,6 @@ export const LandingStoryBelow: React.FC<LandingStoryBelowProps> = ({
   onOpenWorkbench,
   onScrollToPlayground,
 }) => {
-  const physicsFrameRef = useRef<HTMLDivElement | null>(null);
-  const { scrollYProgress: physicsScroll } = useScroll({
-    target: physicsFrameRef,
-    offset: ['start end', 'end start'],
-  });
-  const orbitalY = useTransform(physicsScroll, [0, 1], [-18, 18]);
-
   const handlePersonaCta = (kind: PersonaSpec['primaryCta']['kind']) => {
     if (kind === 'playground') {
       onScrollToPlayground();
@@ -1374,232 +1370,19 @@ export const LandingStoryBelow: React.FC<LandingStoryBelowProps> = ({
   };
 
   return (
-    <div className="max-w-[1320px] w-full mx-auto px-4 sm:px-6 pb-20 space-y-24">
+    <div className="max-w-[1320px] w-full mx-auto px-4 sm:px-6 pb-20 space-y-28">
       <MissionParallelogramShowcase onPersonaCta={handlePersonaCta} />
 
-      {/* Dedicated Verified Numbers Band */}
-      <PopSection id="metrics-story" className="space-y-7 scroll-mt-20">
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
-          <div className="max-w-3xl space-y-2">
-            <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-[#005fb8] dark:text-[#7dd3fc]">
-              <BarChart3 className="w-3.5 h-3.5" aria-hidden="true" />
-              Specifications &amp; Reference Runs
-            </div>
-            <h2 className="text-2xl sm:text-4xl font-display font-bold tracking-[-0.025em] text-[#0f172a] dark:text-[#f8fafc]">
-              Measured benchmarks, deterministic tolerances, published limits.
-            </h2>
-            <p className="text-sm sm:text-[15px] text-[#475569] dark:text-[#94a3b8] leading-relaxed">
-              Every figure below reflects exact backend capabilities, <code className="font-mono text-[12px]">qc-iodata</code> audit thresholds, or recorded runs you can re-open directly in <code className="font-mono text-[12px]">/workbench</code>.
-            </p>
-          </div>
-        </div>
+      <MetricsPosterBand runs={VERIFIED_LIVE_RUNS} />
 
-        {/* 8 Clean Hairline KPI Tiles (Unified Cobalt Accent) */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          {KPI_TILES.map((tile, idx) => {
-            const Icon = tile.icon;
-            return (
-              <PopCard
-                key={tile.label}
-                delay={idx * 0.04}
-                className="relative overflow-hidden rounded-xl border border-black/[0.08] dark:border-white/[0.1] bg-white/75 dark:bg-white/[0.03] p-4 sm:p-5 space-y-2"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="w-8 h-8 rounded-lg flex items-center justify-center border border-[#2563eb]/20 bg-[#2563eb]/[0.08] dark:bg-[#38bdf8]/[0.1]">
-                    <Icon className="w-4 h-4 text-[#005fb8] dark:text-[#7dd3fc]" aria-hidden="true" />
-                  </div>
-                  <span className="text-[10px] font-mono uppercase tracking-wider text-[#64748b] dark:text-[#94a3b8]">
-                    {tile.tag}
-                  </span>
-                </div>
-                <div className="text-3xl sm:text-4xl font-display font-bold tracking-[-0.03em] text-[#0f172a] dark:text-[#f8fafc] leading-none pt-1">
-                  {'staticValue' in tile ? (
-                    <span className="tabular-nums">{tile.staticValue}</span>
-                  ) : (
-                    <AnimatedCounter
-                      target={tile.target}
-                      decimals={tile.decimals}
-                      prefix={tile.prefix}
-                      suffix={tile.suffix}
-                      durationMs={1050 + idx * 75}
-                    />
-                  )}
-                </div>
-                <div className="space-y-0.5">
-                  <div className="text-xs sm:text-[13px] font-display font-semibold text-[#0f172a] dark:text-[#f1f5f9]">
-                    {tile.label}
-                  </div>
-                  <div className="text-[11px] font-mono text-[#5c6370] dark:text-[#94a3b8] leading-snug">
-                    {tile.sub}
-                  </div>
-                </div>
-              </PopCard>
-            );
-          })}
-        </div>
+      <AgentsConstellationBand />
 
-        {/* Interactive Filterable & Expandable Reference Run Explorer */}
-        <InteractiveRunExplorer runs={VERIFIED_LIVE_RUNS} />
-      </PopSection>
-
-      {/* Beat 1: Multi-Agent Story */}
-      <PopSection id="agents-story" className="relative space-y-6 scroll-mt-20">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-          <div className="lg:col-span-6 space-y-3">
-            <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-[#4285F4]">
-              <Bot className="w-3.5 h-3.5" aria-hidden="true" />
-              01 · Visible Multi-Agent Orchestration
-            </div>
-            <h2 className="text-2xl sm:text-4xl font-display font-bold tracking-[-0.025em] text-[#0f172a] dark:text-[#f8fafc]">
-              Four specialists working in the open — every handoff traced live.
-            </h2>
-            <p className="text-sm sm:text-[15px] text-[#475569] dark:text-[#94a3b8] leading-relaxed">
-              Switch to the <strong className="text-[#0f172a] dark:text-white">Agents</strong> tab right inside the Copilot to watch real <code className="font-mono text-[12px]">TraceBus</code> spans, parent-child tool calls, timings, and consent gates as they happen — never fabricated chain-of-thought.
-            </p>
-          </div>
-          <div className="lg:col-span-6">
-            <div className="suksma-prism-frame group relative rounded-2xl overflow-hidden bg-[#0a0f1c] border border-black/[0.1] dark:border-white/[0.12] shadow-[0_20px_50px_-20px_rgba(66,133,244,0.38)]">
-              <div className="relative h-52 sm:h-60 w-full overflow-hidden">
-                <img
-                  src="/images/agents-mesh.webp"
-                  alt="Four frosted quartz optical cubes linked by cobalt, emerald, amber, and violet laser filaments converging through a glass prism"
-                  loading="lazy"
-                  className="suksma-photo-drift w-full h-full object-cover object-center block"
-                />
-                <div
-                  aria-hidden="true"
-                  className="absolute inset-0 bg-gradient-to-t from-[#080d19]/90 via-transparent to-[#080d19]/15"
-                />
-                <div className="absolute bottom-3 left-3.5 right-3.5 flex flex-wrap items-center justify-between gap-2 text-[10.5px] font-mono text-white">
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full backdrop-blur-md bg-[#090e1b]/75 border border-white/15">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
-                    4 Agent Lanes · TraceBus Flow
-                  </span>
-                  <span className="px-2.5 py-1 rounded-full backdrop-blur-md bg-[#090e1b]/70 border border-white/15 text-sky-300">
-                    3 Local + 1 Peer
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <RecordedTraceReplay agentCards={AGENT_CARDS} />
-      </PopSection>
-
-      {/* Beat 2: Grounded Physics */}
-      <PopSection
-        id="physics-story"
-        className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start scroll-mt-20"
-      >
-        <div className="lg:col-span-5 flex flex-col justify-center space-y-4">
-          <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-            <FlaskConical className="w-3.5 h-3.5" aria-hidden="true" />
-            02 · Deterministic Electronic Structure
-          </div>
-          <h2 className="text-2xl sm:text-4xl font-display font-bold tracking-[-0.025em] text-[#0f172a] dark:text-[#f8fafc]">
-            Zero hallucinated energies. Real SCF/DFT &amp; wavefunction audits.
-          </h2>
-          <p className="text-sm sm:text-[15px] text-[#475569] dark:text-[#94a3b8] leading-relaxed">
-            The LLM never guesses quantum observables. Every total energy, HOMO/LUMO eigenvalue, dipole moment, and spin expectation comes from deterministic compute — cross-checked through a Molden round-trip audit powered by <code className="font-mono text-[12px]">qc-iodata</code>.
-          </p>
-          <div
-            ref={physicsFrameRef}
-            className="suksma-prism-frame group relative rounded-2xl border border-black/[0.1] dark:border-white/[0.14] overflow-hidden shadow-[0_18px_48px_-18px_rgba(37,99,235,0.35)] bg-[#0b0f1a]"
-          >
-            <div className="relative h-44 sm:h-48 w-full overflow-hidden">
-              <motion.img
-                src="/images/orbital-glass.webp"
-                alt="Frosted glass 3D quantum p-orbital electron density lobes"
-                loading="lazy"
-                style={{ y: orbitalY, scale: 1.12, willChange: 'transform' }}
-                className="w-full h-full object-cover block"
-              />
-            </div>
-            <div className="px-3.5 py-2 flex items-center justify-between text-[10px] font-mono text-[#94a3b8] border-t border-white/[0.08]">
-              <span>2p orbital phase density</span>
-              <span className="text-sky-400">+ψ cobalt · −ψ coral</span>
-            </div>
-          </div>
-
-          <PhysicsCompareWidget />
-
-          <div className="flex flex-wrap gap-2.5 pt-1">
-            <button
-              type="button"
-              onClick={() => onOpenWorkbench('pipeline')}
-              className="qb-interactive ide-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-mono cursor-pointer"
-            >
-              <GitBranch className="w-3.5 h-3.5 text-[#FBBC05]" aria-hidden="true" />
-              Inspect Solver Pipeline
-            </button>
-            <button
-              type="button"
-              onClick={() => onOpenWorkbench('benchmarks')}
-              className="qb-interactive ide-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-mono cursor-pointer"
-            >
-              <BarChart3 className="w-3.5 h-3.5 text-[#EA4335]" aria-hidden="true" />
-              Open Benchmarks
-            </button>
-          </div>
-        </div>
-
-        <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-3.5 lg:self-center">
-          {[
-            {
-              icon: Cpu,
-              accent: '#4285F4',
-              title: 'PySCF 2.9.0 Primary Engine',
-              body: 'RHF/UHF, B3LYP, PBE, and PBE0 with sto-3g, 3-21g, 6-31g*, def2-svp, def2-tzvp, and cc-pvdz — including Stuttgart-Dresden ECPs for Z=37..86 (Ag, Au, Pt).',
-            },
-            {
-              icon: ShieldCheck,
-              accent: '#34A853',
-              title: 'qc-iodata 1.0.1 Wavefunction Audit',
-              body: 'Every PySCF run exports full Molden data and verifies AO overlap normalization (threshold 1e-2) and orbital energy consistency (max |ΔE| ≤ 1e-4 Ha).',
-            },
-            {
-              icon: Atom,
-              accent: '#FBBC05',
-              title: 'All 118 Elements + PubChem 3D',
-              body: 'Query water, methane, benzene, any element from H to Og, named compounds like glycine or aspirin (PubChem CID cited), or paste custom XYZ geometries.',
-            },
-            {
-              icon: CheckCircle2,
-              accent: '#EA4335',
-              title: 'Fail-Closed Scientific Boundaries',
-              body: 'Built-in TypeScript solver covers HF/B3LYP offline, while unsupported theories (MP2, CCSD(T), geometry optimization, >25 atoms) refuse clearly instead of guessing.',
-            },
-          ].map((item, idx) => {
-            const Icon = item.icon;
-            return (
-              <PopCard
-                key={item.title}
-                delay={0.08 + idx * 0.1}
-                className="rounded-xl border border-black/[0.08] dark:border-white/[0.1] bg-white/60 dark:bg-white/[0.035] backdrop-blur-lg p-4 space-y-2"
-              >
-                <div
-                  className="w-8 h-8 rounded-lg flex items-center justify-center border border-black/[0.06] dark:border-white/[0.1]"
-                  style={{ backgroundColor: `${item.accent}18` }}
-                >
-                  <Icon className="w-4 h-4" style={{ color: item.accent }} aria-hidden="true" />
-                </div>
-                <h3 className="text-sm font-display font-semibold text-[#0f172a] dark:text-[#f8fafc]">
-                  {item.title}
-                </h3>
-                <p className="text-xs text-[#475569] dark:text-[#cbd5e1] leading-relaxed">
-                  {item.body}
-                </p>
-              </PopCard>
-            );
-          })}
-        </div>
-      </PopSection>
+      <PhysicsEditorialBand onOpenWorkbench={onOpenWorkbench} />
 
       {/* Beat 3: Two-Tier Publication PDF Reports */}
       <PopSection
         id="reports-story"
-        className="rounded-2xl border border-black/[0.09] dark:border-white/[0.12] bg-white/55 dark:bg-white/[0.03] backdrop-blur-xl p-6 sm:p-8 space-y-6 scroll-mt-20"
+        className="rounded-3xl border border-black/[0.09] dark:border-white/[0.12] bg-white/60 dark:bg-white/[0.03] backdrop-blur-xl p-6 sm:p-10 space-y-6 scroll-mt-20"
       >
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
           <div className="lg:col-span-6 space-y-4">
@@ -1607,11 +1390,11 @@ export const LandingStoryBelow: React.FC<LandingStoryBelowProps> = ({
               <FileText className="w-3.5 h-3.5" aria-hidden="true" />
               03 · Two-Tier Scientific Report PDFs
             </div>
-            <h2 className="text-2xl sm:text-3xl font-display font-bold tracking-[-0.025em] text-[#0f172a] dark:text-[#f8fafc]">
-              Ask for the PDF right in chat — get Matplotlib figures and real 2D orbital contours.
+            <h2 className="text-3xl sm:text-5xl font-hero font-extrabold tracking-[-0.02em] leading-[1.05] text-[#0f172a] dark:text-[#f8fafc]">
+              Publication-grade PDFs on demand.
             </h2>
             <p className="text-sm text-[#475569] dark:text-[#94a3b8] leading-relaxed">
-              Every calculation exports as a crisp publication-grade packet — primary vector plots rendered by PySCF Matplotlib on Hugging Face Spaces, plus an automatic client-side backup whenever offline.
+              Every calculation exports as a crisp packet — primary vector plots rendered by PySCF Matplotlib on Hugging Face Spaces, plus an automatic client-side backup whenever offline.
             </p>
             <button
               type="button"
@@ -1628,147 +1411,58 @@ export const LandingStoryBelow: React.FC<LandingStoryBelowProps> = ({
 
         <div className="flex flex-col lg:flex-row gap-4 items-stretch">
           <div className="flex-1 grid grid-cols-1 md:grid-cols-2 gap-4">
-          <PopCard
-            delay={0.12}
-            className="rounded-xl border border-emerald-500/25 bg-emerald-500/[0.05] p-5 space-y-3"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-display font-semibold text-[#0f172a] dark:text-white">
-                Primary · PySCF Matplotlib PdfPages
-              </span>
-              <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
-                Server Vector PDF
-              </span>
-            </div>
-            <ul className="space-y-1.5 text-xs text-[#334155] dark:text-[#cbd5e1]">
-              <li>• Page 1: KPI grid, WebGL 3D molecule snapshot card (white-bg), and geometry/charge table.</li>
-              <li>• Page 2: 2×2 scientific grid — Frontier MO ladder, dual-axis SCF curve, DOS, and Mulliken charges.</li>
-              <li>• Page 3: Real 2D HOMO &amp; LUMO contour slices evaluated directly from PySCF atomic orbitals.</li>
-            </ul>
-          </PopCard>
+            <PopCard
+              delay={0.08}
+              className="rounded-xl border border-emerald-500/25 bg-emerald-500/[0.05] p-5 space-y-3"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-display font-semibold text-[#0f172a] dark:text-white">
+                  Primary · PySCF Matplotlib PdfPages
+                </span>
+                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+                  Server Vector PDF
+                </span>
+              </div>
+              <ul className="space-y-1.5 text-xs text-[#334155] dark:text-[#cbd5e1]">
+                <li>• Page 1: KPI grid, WebGL 3D molecule snapshot card (white-bg), and geometry/charge table.</li>
+                <li>• Page 2: 2×2 scientific grid — Frontier MO ladder, dual-axis SCF curve, DOS, and Mulliken charges.</li>
+                <li>• Page 3: Real 2D HOMO &amp; LUMO contour slices evaluated directly from PySCF atomic orbitals.</li>
+              </ul>
+            </PopCard>
 
-          <PopCard
-            delay={0.24}
-            className="rounded-xl border border-sky-500/25 bg-sky-500/[0.05] p-5 space-y-3"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-display font-semibold text-[#0f172a] dark:text-white">
-                Automatic Backup · Client Vector PDF
-              </span>
-              <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-700 dark:text-sky-300">
-                100% Offline Ready
-              </span>
-            </div>
-            <ul className="space-y-1.5 text-xs text-[#334155] dark:text-[#cbd5e1]">
-              <li>• Pure client-side PDF 1.4 writer triggers automatically whenever Hugging Face Spaces is unreachable.</li>
-              <li>• Page 1 embeds a clean projected vector molecule diagram alongside full KPIs and Molden audit metrics.</li>
-              <li>• Page 2 renders vector MO, SCF, DOS, and Mulliken charge plots with zero server dependency.</li>
-            </ul>
-          </PopCard>
+            <PopCard
+              delay={0.16}
+              className="rounded-xl border border-sky-500/25 bg-sky-500/[0.05] p-5 space-y-3"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-display font-semibold text-[#0f172a] dark:text-white">
+                  Automatic Backup · Client Vector PDF
+                </span>
+                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-700 dark:text-sky-300">
+                  100% Offline Ready
+                </span>
+              </div>
+              <ul className="space-y-1.5 text-xs text-[#334155] dark:text-[#cbd5e1]">
+                <li>• Pure client-side PDF 1.4 writer triggers automatically whenever Hugging Face Spaces is unreachable.</li>
+                <li>• Page 1 embeds a clean projected vector molecule diagram alongside full KPIs and Molden audit metrics.</li>
+                <li>• Page 2 renders vector MO, SCF, DOS, and Mulliken charge plots with zero server dependency.</li>
+              </ul>
+            </PopCard>
           </div>
           <QuantumContourCanvas className="w-full lg:w-[290px] shrink-0 self-center" />
         </div>
       </PopSection>
 
-      {/* Beat 4: Open Agentic Web Protocol & Source Code */}
-      <PopSection id="protocol-story" className="relative space-y-6 scroll-mt-20">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-          <div className="lg:col-span-6 space-y-4">
-            <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-violet-600 dark:text-violet-400">
-              <Globe className="w-3.5 h-3.5" aria-hidden="true" />
-              04 · Open Agentic Web Infrastructure
-            </div>
-            <h2 className="text-2xl sm:text-4xl font-display font-bold tracking-[-0.025em] text-[#0f172a] dark:text-[#f8fafc]">
-              Discoverable, strict-CSP, MCP-enabled, and open source.
-            </h2>
-            <p className="text-sm text-[#475569] dark:text-[#94a3b8] leading-relaxed">
-              Every published endpoint carries CORS headers, zero embedded API keys, canonical SHA-256 Molden digests, and an Ed25519 oracle verification route so external agents can trust what they read.
-            </p>
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => onOpenWorkbench('protocol')}
-                className="qb-interactive ide-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-mono cursor-pointer"
-              >
-                <ShieldCheck className="w-3.5 h-3.5 text-[#34A853]" aria-hidden="true" />
-                Protocol Inspector
-              </button>
-              <a
-                href={GITHUB_REPO_URL}
-                target="_blank"
-                rel="noreferrer"
-                className="qb-interactive ide-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-mono"
-              >
-                <Code2 className="w-3.5 h-3.5 text-[#4285F4]" aria-hidden="true" />
-                CookieFilled/Suksma
-                <ArrowUpRight className="w-3 h-3 opacity-70" aria-hidden="true" />
-              </a>
-            </div>
-          </div>
-          <div className="lg:col-span-6">
-            <div className="suksma-prism-frame group relative rounded-2xl overflow-hidden bg-[#0a0f1c] border border-black/[0.1] dark:border-white/[0.12] shadow-[0_20px_50px_-20px_rgba(139,92,246,0.34)]">
-              <div className="relative h-52 sm:h-60 w-full overflow-hidden">
-                <img
-                  src="/images/protocol-vault.webp"
-                  alt="Smoked-glass hexagonal optical crystal suspended in a brushed titanium gimbal ring refracting rainbow caustics onto machined aluminum"
-                  loading="lazy"
-                  className="suksma-photo-drift w-full h-full object-cover object-center block"
-                />
-                <div
-                  aria-hidden="true"
-                  className="absolute inset-0 bg-gradient-to-t from-[#080d19]/88 via-transparent to-[#080d19]/15"
-                />
-                <div className="absolute bottom-3 left-3.5 right-3.5 flex flex-wrap gap-1.5 text-[10.5px] font-mono text-white">
-                  {['Ed25519 Signed', 'SHA-256 Digest', '6 MCP Tools'].map((label) => (
-                    <span
-                      key={label}
-                      className="px-2.5 py-1 rounded-full backdrop-blur-md bg-[#090e1b]/75 border border-white/15"
-                    >
-                      {label}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+      <ProtocolConsoleBand
+        items={DISCOVERY_LINKS}
+        githubUrl={GITHUB_REPO_URL}
+        onOpenProtocol={() => onOpenWorkbench('protocol')}
+      />
 
-        <LiveProtocolInspector items={DISCOVERY_LINKS} />
-      </PopSection>
-
-      {/* Closing CTA Banner */}
-      <PopSection
-        className="rounded-2xl border border-[#4285F4]/25 bg-gradient-to-br from-[#4285F4]/[0.09] via-white/40 to-[#34A853]/[0.09] dark:from-[#4285F4]/[0.14] dark:via-white/[0.03] dark:to-[#34A853]/[0.12] backdrop-blur-xl p-8 text-center space-y-4"
-      >
-        <h2 className="text-2xl sm:text-3xl font-display font-bold tracking-[-0.02em] text-[#0f172a] dark:text-[#f8fafc]">
-          Ready for the full scientific IDE?
-        </h2>
-        <p className="max-w-xl mx-auto text-sm text-[#475569] dark:text-[#cbd5e1]">
-          Built for every undergrad without an HPC cluster — and every agent that refuses to hallucinate science. Jump into <code className="font-mono text-xs">/workbench</code> with your conversation and 3D molecule still loaded.
-        </p>
-        <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
-          <Magnetic strength={0.14} maxOffset={4}>
-            <button
-              type="button"
-              onClick={() => onOpenWorkbench('workbench')}
-              className="qb-interactive rainbow-cta-btn inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium cursor-pointer"
-            >
-              <span>Launch Full Workbench</span>
-              <ArrowRight className="w-4 h-4" aria-hidden="true" />
-            </button>
-          </Magnetic>
-          <a
-            href={GITHUB_REPO_URL}
-            target="_blank"
-            rel="noreferrer"
-            className="qb-interactive ide-btn-secondary inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-mono"
-          >
-            <Code2 className="w-4 h-4 text-[#4285F4]" aria-hidden="true" />
-            <span>Star on GitHub</span>
-            <ArrowUpRight className="w-3.5 h-3.5 opacity-70" aria-hidden="true" />
-          </a>
-        </div>
-      </PopSection>
+      <ClosingHorizonCta
+        githubUrl={GITHUB_REPO_URL}
+        onOpenWorkbench={() => onOpenWorkbench('workbench')}
+      />
 
       {/* Clean Footer */}
       <footer className="border-t border-black/[0.08] dark:border-white/[0.1] pt-6 flex flex-wrap items-center justify-between gap-4 text-xs font-mono text-[#5c6370] dark:text-[#94a3b8]">
