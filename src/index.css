@@ -4,6 +4,7 @@
 @layer base {
   :root {
     --font-display: 'Plus Jakarta Sans', 'Noto Sans Devanagari', system-ui, sans-serif;
+    --font-hero: 'Eczar', 'Noto Sans Devanagari', Georgia, serif;
     --font-sans: 'IBM Plex Sans', 'Noto Sans Devanagari', system-ui, sans-serif;
     --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
     --font-devanagari: 'Noto Sans Devanagari', 'Plus Jakarta Sans', system-ui, sans-serif;
@@ -83,6 +84,11 @@
 
 .font-devanagari {
   font-family: var(--font-devanagari);
+}
+
+.font-hero {
+  font-family: var(--font-hero);
+  font-optical-sizing: auto;
 }
 
 /* Diffused atmospheric backdrop giving translucent IDE panes optical depth */

@@ -6,9 +6,9 @@ import {
   useMotionValueEvent,
   useScroll,
   useSpring,
+  useTransform,
 } from 'motion/react';
 import {
-  AlertTriangle,
   ArrowDown,
   ArrowRight,
   ArrowUpRight,
@@ -39,6 +39,13 @@ import { MaskedText } from './MaskedText';
 import { HeroMolecule3D } from './HeroMolecule3D';
 import { QuantumContourCanvas } from './QuantumContourCanvas';
 import { RealPdfSpread } from './RealPdfSpread';
+import {
+  InteractiveRunExplorer,
+  LiveProtocolInspector,
+  PhysicsCompareWidget,
+  RecordedTraceReplay,
+  type VerifiedRunDetail,
+} from './LandingInteractiveBands';
 
 export const GITHUB_REPO_URL = 'https://github.com/CookieFilled/Suksma';
 
@@ -105,6 +112,16 @@ interface LandingNavbarProps {
   onScrollToSection: (id: string) => void;
 }
 
+const NAV_ITEMS = [
+  { id: 'playground', label: 'Try Live' },
+  { id: 'mission-story', label: 'Audience' },
+  { id: 'metrics-story', label: 'Numbers' },
+  { id: 'agents-story', label: 'Agents' },
+  { id: 'physics-story', label: 'Physics' },
+  { id: 'reports-story', label: 'Reports' },
+  { id: 'protocol-story', label: 'Protocol' },
+] as const;
+
 export const LandingNavbar: React.FC<LandingNavbarProps> = ({
   darkMode,
   engineLabel,
@@ -114,6 +131,28 @@ export const LandingNavbar: React.FC<LandingNavbarProps> = ({
 }) => {
   const { scrollYProgress } = useScroll();
   const scaleX = useSpring(scrollYProgress, { stiffness: 220, damping: 32, restDelta: 0.001 });
+  const [activeNavId, setActiveNavId] = useState<string>('playground');
+
+  useEffect(() => {
+    if (typeof IntersectionObserver === 'undefined') return;
+    const elements = NAV_ITEMS.map((item) => document.getElementById(item.id)).filter(
+      (el): el is HTMLElement => Boolean(el)
+    );
+    if (!elements.length) return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => Math.abs(a.boundingClientRect.top - 120) - Math.abs(b.boundingClientRect.top - 120));
+        if (visible[0]?.target.id) {
+          setActiveNavId(visible[0].target.id);
+        }
+      },
+      { rootMargin: '-25% 0px -55% 0px', threshold: [0, 0.25, 0.6] }
+    );
+    for (const el of elements) io.observe(el);
+    return () => io.disconnect();
+  }, []);
 
   return (
     <header className="sticky top-0 z-40 rainbow-glass-header backdrop-blur-xl">
@@ -129,24 +168,34 @@ export const LandingNavbar: React.FC<LandingNavbarProps> = ({
         </div>
 
         <nav aria-label="Landing navigation" className="hidden md:flex items-center gap-1">
-          {[
-            { id: 'playground', label: 'Try Live' },
-            { id: 'mission-story', label: 'Audience' },
-            { id: 'metrics-story', label: 'Numbers' },
-            { id: 'agents-story', label: 'Agents' },
-            { id: 'physics-story', label: 'Physics' },
-            { id: 'reports-story', label: 'Reports' },
-            { id: 'protocol-story', label: 'Protocol' },
-          ].map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => onScrollToSection(item.id)}
-              className="px-2.5 py-1.5 rounded-md text-xs font-medium text-[#475569] dark:text-[#cbd5e1] hover:text-[#0f172a] dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.07] transition-colors cursor-pointer whitespace-nowrap"
-            >
-              {item.label}
-            </button>
-          ))}
+          {NAV_ITEMS.map((item) => {
+            const isActive = activeNavId === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                data-active={isActive ? 'true' : 'false'}
+                onClick={() => {
+                  setActiveNavId(item.id);
+                  onScrollToSection(item.id);
+                }}
+                className={`relative px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                  isActive
+                    ? 'text-[#0f172a] dark:text-white font-semibold'
+                    : 'text-[#475569] dark:text-[#cbd5e1] hover:text-[#0f172a] dark:hover:text-white'
+                }`}
+              >
+                {isActive && (
+                  <motion.span
+                    layoutId="nav-active-pill"
+                    transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+                    className="absolute inset-0 rounded-md bg-black/[0.06] dark:bg-white/[0.09] border border-black/[0.06] dark:border-white/[0.1] -z-10"
+                  />
+                )}
+                {item.label}
+              </button>
+            );
+          })}
         </nav>
 
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
@@ -210,7 +259,7 @@ const HeroTitleMorph: React.FC = () => {
 
   return (
     <div className="space-y-1">
-      <h1 className="text-5xl sm:text-7xl font-display font-bold tracking-[-0.035em] leading-[1.06] text-[#0f172a] dark:text-[#f8fafc]">
+      <h1 className="text-6xl sm:text-[5.25rem] font-hero font-extrabold tracking-[-0.02em] leading-[1.02] text-[#0f172a] dark:text-[#f8fafc]">
         <button
           type="button"
           data-testid="hero-title-morph"
@@ -279,7 +328,7 @@ const HeroTitleMorph: React.FC = () => {
                   backgroundPosition: `${(idx / (EN_GLYPHS.length - 1)) * 100}% 0%`,
                   willChange: 'transform, opacity, filter',
                 }}
-                className="brand-suksma-gradient bg-clip-text text-transparent"
+                className="font-hero font-extrabold brand-suksma-gradient bg-clip-text text-transparent"
               >
                 {ch}
               </motion.span>
@@ -316,7 +365,7 @@ const HeroTitleMorph: React.FC = () => {
             style={{ willChange: 'transform, opacity, clip-path, filter' }}
             className="relative col-start-1 row-start-1 inline-block leading-[1.24] whitespace-nowrap"
           >
-            <span className="font-devanagari brand-suksma-gradient bg-clip-text text-transparent">
+            <span className="font-hero font-extrabold brand-suksma-gradient bg-clip-text text-transparent">
               सूक्ष्म
             </span>
             {/* Prism underline outside bg-clip-text so it glows brightly in both themes */}
@@ -384,8 +433,17 @@ interface LandingHeroProps {
 }
 
 export const LandingHero: React.FC<LandingHeroProps> = ({ onTryLive, onOpenWorkbench }) => {
+  const heroRef = useRef<HTMLElement | null>(null);
+  const { scrollYProgress: heroScroll } = useScroll({
+    target: heroRef,
+    offset: ['start start', 'end start'],
+  });
+  const stageY = useTransform(heroScroll, [0, 1], [0, -40]);
+  const stageScale = useTransform(heroScroll, [0, 1], [1, 0.96]);
+
   return (
     <section
+      ref={heroRef}
       id="hero"
       className="relative min-h-[calc(100vh-3.5rem)] w-full flex flex-col justify-center overflow-x-clip"
     >
@@ -508,6 +566,7 @@ export const LandingHero: React.FC<LandingHeroProps> = ({ onTryLive, onOpenWorkb
           initial={{ opacity: 0, scale: 0.94, y: 24 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           transition={{ duration: 0.75, delay: 0.16, ease: REVEAL_EASE }}
+          style={{ y: stageY, scale: stageScale, willChange: 'transform' }}
           className="lg:col-span-5"
         >
           <HeroMolecule3D />
@@ -736,30 +795,19 @@ const AUDIENCE_PERSONAS: PersonaSpec[] = [
   },
 ];
 
-interface VerifiedRunRow {
-  label: string;
-  subtitle: string;
-  theory: string;
-  engine: string;
-  primaryMetric: string;
-  secondaryMetric: string;
-  timing: string;
-  status: 'pass' | 'warn';
-  note: string;
-  href: string;
-}
-
-const VERIFIED_LIVE_RUNS: VerifiedRunRow[] = [
+const VERIFIED_LIVE_RUNS: VerifiedRunDetail[] = [
   {
     label: 'Water (H₂O)',
     subtitle: 'Benchmark preset',
     theory: 'HF / sto-3g',
     engine: 'PySCF 2.9.0',
+    engineKind: 'pyscf',
     primaryMetric: '-74.962947 Ha',
     secondaryMetric: 'Gap 27.125 eV · μ 1.726 D',
     timing: '0.069 s',
     status: 'pass',
     note: 'Exp dipole 1.85 D · Molden OK',
+    auditDetail: 'Matches Szabo & Ostlund RHF/STO-3G reference (-74.962947 Ha). Dipole within 0.124 D of gas-phase experiment (1.85 D). qc-iodata round-trip verified.',
     href: '/workbench?m=water&method=HF&basis=sto-3g',
   },
   {
@@ -767,11 +815,13 @@ const VERIFIED_LIVE_RUNS: VerifiedRunRow[] = [
     subtitle: 'PubChem CID 750',
     theory: 'B3LYP / 6-31g*',
     engine: 'PySCF 2.9.0',
+    engineKind: 'pyscf',
     primaryMetric: '-284.413885 Ha',
     secondaryMetric: 'Gap 6.614 eV · μ 1.592 D',
     timing: '2.439 s',
     status: 'pass',
     note: '10 atoms · Auto-resolved 3D',
+    auditDetail: '3D coordinates auto-resolved from PubChem CID 750 (10 atoms, neutral singlet). Converged cleanly on PySCF 2.9.0 with full Molden audit pass.',
     href: '/workbench?m=glycine&method=B3LYP&basis=6-31g*',
   },
   {
@@ -779,11 +829,13 @@ const VERIFIED_LIVE_RUNS: VerifiedRunRow[] = [
     subtitle: 'Open-shell quintet',
     theory: 'B3LYP / sto-3g',
     engine: 'PySCF 2.9.0',
+    engineKind: 'pyscf',
     primaryMetric: '⟨S²⟩ = 7.0005',
     secondaryMetric: 'Exact 6.0 · Δ = +1.0005',
     timing: 'Caught live',
     status: 'warn',
     note: 'Spin contamination > 0.25 flagged',
+    auditDetail: 'Open-shell UKS quintet exhibits Δ⟨S²⟩ = +1.0005 (exceeds 0.25 warning threshold), so validation downgrades status to WARN automatically rather than masking spin contamination.',
     href: '/workbench?m=Fe&method=B3LYP&basis=sto-3g',
   },
   {
@@ -791,11 +843,13 @@ const VERIFIED_LIVE_RUNS: VerifiedRunRow[] = [
     subtitle: 'Superheavy element',
     theory: 'B3LYP / 6-31g*',
     engine: 'builtin-ts',
+    engineKind: 'fallback',
     primaryMetric: '-168.073774 Ha',
     secondaryMetric: 'Scalar ECP fallback',
     timing: 'Caveat live',
     status: 'warn',
     note: 'Non-relativistic fallback flagged',
+    auditDetail: 'Z=118 exceeds PySCF def2-ECP coverage (Z=1..86). Routed to built-in TS scalar valence ECP fallback and flagged WARN for missing relativistic spin-orbit effects.',
     href: '/workbench?m=Og&method=B3LYP&basis=6-31g*',
   },
 ];
@@ -1304,6 +1358,13 @@ export const LandingStoryBelow: React.FC<LandingStoryBelowProps> = ({
   onOpenWorkbench,
   onScrollToPlayground,
 }) => {
+  const physicsFrameRef = useRef<HTMLDivElement | null>(null);
+  const { scrollYProgress: physicsScroll } = useScroll({
+    target: physicsFrameRef,
+    offset: ['start end', 'end start'],
+  });
+  const orbitalY = useTransform(physicsScroll, [0, 1], [-18, 18]);
+
   const handlePersonaCta = (kind: PersonaSpec['primaryCta']['kind']) => {
     if (kind === 'playground') {
       onScrollToPlayground();
@@ -1377,70 +1438,8 @@ export const LandingStoryBelow: React.FC<LandingStoryBelowProps> = ({
           })}
         </div>
 
-        {/* Live Audited Run Matrix — Clickable Permalinks straight into /workbench */}
-        <div className="rounded-2xl border border-black/[0.09] dark:border-white/[0.12] bg-white/60 dark:bg-white/[0.035] backdrop-blur-xl overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-black/[0.08] dark:border-white/[0.09] flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-xs font-mono font-semibold text-[#0f172a] dark:text-white">
-              <ShieldCheck className="w-4 h-4 text-emerald-500" aria-hidden="true" />
-              <span>Verified Reference Runs (suksma-alpha.vercel.app)</span>
-            </div>
-            <span className="text-[11px] font-mono text-[#5c6370] dark:text-[#94a3b8]">
-              Click any row to re-open its exact permalink in /workbench
-            </span>
-          </div>
-
-          <div className="divide-y divide-black/[0.06] dark:divide-white/[0.07]">
-            {VERIFIED_LIVE_RUNS.map((run) => {
-              const isPass = run.status === 'pass';
-              return (
-                <a
-                  key={run.label}
-                  href={run.href}
-                  data-testid="verified-run-row"
-                  className="group grid grid-cols-1 md:grid-cols-12 gap-2 md:gap-4 items-center px-5 py-3.5 hover:bg-[#4285F4]/[0.06] dark:hover:bg-white/[0.045] transition-colors"
-                >
-                  <div className="md:col-span-3">
-                    <div className="text-sm font-display font-semibold text-[#0f172a] dark:text-[#f8fafc] group-hover:text-[#005fb8] dark:group-hover:text-[#7dd3fc] transition-colors">
-                      {run.label}
-                    </div>
-                    <div className="text-[11px] font-mono text-[#5c6370] dark:text-[#94a3b8]">
-                      {run.subtitle}
-                    </div>
-                  </div>
-                  <div className="md:col-span-2 text-xs font-mono text-[#334155] dark:text-[#cbd5e1]">
-                    <div>{run.theory}</div>
-                    <div className="text-[10.5px] text-[#64748b] dark:text-[#94a3b8]">{run.engine}</div>
-                  </div>
-                  <div className="md:col-span-3 text-xs font-mono tabular-nums">
-                    <div className="font-semibold text-[#0f172a] dark:text-white">{run.primaryMetric}</div>
-                    <div className="text-[10.5px] text-[#5c6370] dark:text-[#94a3b8]">{run.secondaryMetric}</div>
-                  </div>
-                  <div className="md:col-span-2 text-[11px] font-mono text-[#475569] dark:text-[#cbd5e1]">
-                    <div>{run.timing}</div>
-                    <div className="text-[10.5px] text-[#64748b] dark:text-[#94a3b8]">{run.note}</div>
-                  </div>
-                  <div className="md:col-span-2 flex items-center md:justify-end gap-2">
-                    <span
-                      className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10.5px] font-mono font-semibold uppercase ${
-                        isPass
-                          ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25'
-                          : 'bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30'
-                      }`}
-                    >
-                      {isPass ? (
-                        <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
-                      ) : (
-                        <AlertTriangle className="w-3 h-3" aria-hidden="true" />
-                      )}
-                      {run.status}
-                    </span>
-                    <ArrowUpRight className="w-3.5 h-3.5 text-[#64748b] dark:text-[#94a3b8] group-hover:text-[#4285F4] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" aria-hidden="true" />
-                  </div>
-                </a>
-              );
-            })}
-          </div>
-        </div>
+        {/* Interactive Filterable & Expandable Reference Run Explorer */}
+        <InteractiveRunExplorer runs={VERIFIED_LIVE_RUNS} />
       </PopSection>
 
       {/* Beat 1: Multi-Agent Story */}
@@ -1485,82 +1484,13 @@ export const LandingStoryBelow: React.FC<LandingStoryBelowProps> = ({
           </div>
         </div>
 
-        {/* Sleek glass handoff pipeline rail (no cartoon SVG) */}
-        <div className="rounded-2xl border border-black/[0.08] dark:border-white/[0.11] bg-white/55 dark:bg-white/[0.03] backdrop-blur-xl px-5 py-4 flex flex-col sm:flex-row items-center justify-between gap-3">
-          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-[#4285F4]/35 bg-[#4285F4]/10 text-xs font-mono font-semibold text-[#0f172a] dark:text-white shrink-0">
-            <span className="w-2 h-2 rounded-full bg-[#4285F4] animate-pulse" aria-hidden="true" />
-            Quantum Coordinator
-          </div>
-          <div className="hidden sm:block relative flex-1 h-[2px] bg-gradient-to-r from-[#4285F4]/30 via-[#10b981]/60 to-[#f59e0b]/40 overflow-hidden rounded-full">
-            <motion.span
-              aria-hidden="true"
-              animate={{ x: ['-40%', '220%'] }}
-              transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
-              className="absolute inset-y-0 w-1/3 bg-gradient-to-r from-transparent via-white to-transparent opacity-80"
-            />
-          </div>
-          <div className="flex flex-wrap items-center justify-center gap-2">
-            {[
-              { label: 'Calc', color: '#10b981' },
-              { label: 'Bench', color: '#f59e0b' },
-              { label: 'CiteGuard', color: '#8b5cf6' },
-            ].map((s) => (
-              <span
-                key={s.label}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-black/[0.08] dark:border-white/[0.12] bg-white/60 dark:bg-white/[0.05] text-[11px] font-mono text-[#1e293b] dark:text-[#e2e8f0]"
-              >
-                <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: s.color }} aria-hidden="true" />
-                {s.label}
-              </span>
-            ))}
-          </div>
-          <div className="hidden sm:block relative flex-1 h-[2px] bg-gradient-to-r from-[#f59e0b]/40 via-[#38bdf8]/60 to-[#34A853]/50 overflow-hidden rounded-full">
-            <motion.span
-              aria-hidden="true"
-              animate={{ x: ['-40%', '220%'] }}
-              transition={{ duration: 2.2, delay: 0.7, repeat: Infinity, ease: 'easeInOut' }}
-              className="absolute inset-y-0 w-1/3 bg-gradient-to-r from-transparent via-white to-transparent opacity-80"
-            />
-          </div>
-          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-emerald-500/35 bg-emerald-500/10 text-xs font-mono font-semibold text-[#0f172a] dark:text-white shrink-0">
-            <FlaskConical className="w-3.5 h-3.5 text-emerald-500" aria-hidden="true" />
-            PySCF + PDF
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          {AGENT_CARDS.map((card, idx) => (
-            <PopCard
-              key={card.name}
-              delay={idx * 0.1}
-              className="rounded-xl border border-black/[0.09] dark:border-white/[0.11] bg-white/60 dark:bg-white/[0.035] backdrop-blur-lg p-4 flex flex-col gap-2.5"
-              style={{ borderTopWidth: '3px', borderTopColor: card.color }}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-mono uppercase tracking-wide text-[#64748b] dark:text-[#94a3b8]">
-                  {card.tag}
-                </span>
-                <span
-                  aria-hidden="true"
-                  className="w-2 h-2 rounded-full"
-                  style={{ backgroundColor: card.color }}
-                />
-              </div>
-              <h3 className="text-[15px] font-display font-semibold text-[#0f172a] dark:text-[#f8fafc]">
-                {card.name}
-              </h3>
-              <p className="text-xs text-[#475569] dark:text-[#cbd5e1] leading-relaxed">
-                {card.detail}
-              </p>
-            </PopCard>
-          ))}
-        </div>
+        <RecordedTraceReplay agentCards={AGENT_CARDS} />
       </PopSection>
 
       {/* Beat 2: Grounded Physics */}
       <PopSection
         id="physics-story"
-        className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch scroll-mt-20"
+        className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start scroll-mt-20"
       >
         <div className="lg:col-span-5 flex flex-col justify-center space-y-4">
           <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
@@ -1573,13 +1503,17 @@ export const LandingStoryBelow: React.FC<LandingStoryBelowProps> = ({
           <p className="text-sm sm:text-[15px] text-[#475569] dark:text-[#94a3b8] leading-relaxed">
             The LLM never guesses quantum observables. Every total energy, HOMO/LUMO eigenvalue, dipole moment, and spin expectation comes from deterministic compute — cross-checked through a Molden round-trip audit powered by <code className="font-mono text-[12px]">qc-iodata</code>.
           </p>
-          <div className="suksma-prism-frame group relative rounded-2xl border border-black/[0.1] dark:border-white/[0.14] overflow-hidden shadow-[0_18px_48px_-18px_rgba(37,99,235,0.35)] bg-[#0b0f1a]">
+          <div
+            ref={physicsFrameRef}
+            className="suksma-prism-frame group relative rounded-2xl border border-black/[0.1] dark:border-white/[0.14] overflow-hidden shadow-[0_18px_48px_-18px_rgba(37,99,235,0.35)] bg-[#0b0f1a]"
+          >
             <div className="relative h-44 sm:h-48 w-full overflow-hidden">
-              <img
+              <motion.img
                 src="/images/orbital-glass.webp"
                 alt="Frosted glass 3D quantum p-orbital electron density lobes"
                 loading="lazy"
-                className="suksma-photo-drift w-full h-full object-cover block"
+                style={{ y: orbitalY, scale: 1.12, willChange: 'transform' }}
+                className="w-full h-full object-cover block"
               />
             </div>
             <div className="px-3.5 py-2 flex items-center justify-between text-[10px] font-mono text-[#94a3b8] border-t border-white/[0.08]">
@@ -1587,6 +1521,8 @@ export const LandingStoryBelow: React.FC<LandingStoryBelowProps> = ({
               <span className="text-sky-400">+ψ cobalt · −ψ coral</span>
             </div>
           </div>
+
+          <PhysicsCompareWidget />
 
           <div className="flex flex-wrap gap-2.5 pt-1">
             <button
@@ -1608,7 +1544,7 @@ export const LandingStoryBelow: React.FC<LandingStoryBelowProps> = ({
           </div>
         </div>
 
-        <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+        <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-3.5 lg:self-center">
           {[
             {
               icon: Cpu,
@@ -1797,28 +1733,7 @@ export const LandingStoryBelow: React.FC<LandingStoryBelowProps> = ({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          {DISCOVERY_LINKS.map((item, idx) => (
-            <PopCard key={item.label} delay={idx * 0.09}>
-              <a
-                href={item.href}
-                target="_blank"
-                rel="noreferrer"
-                className="qb-interactive group h-full rounded-xl border border-black/[0.08] dark:border-white/[0.1] bg-white/55 dark:bg-white/[0.03] p-4 flex flex-col justify-between gap-2 hover:border-[#4285F4]/60"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-mono font-semibold text-[#005fb8] dark:text-[#7dd3fc] truncate">
-                    {item.label}
-                  </span>
-                  <ArrowUpRight className="w-3.5 h-3.5 shrink-0 opacity-60 group-hover:opacity-100" aria-hidden="true" />
-                </div>
-                <p className="text-[11px] text-[#5c6370] dark:text-[#94a3b8] leading-snug">
-                  {item.note}
-                </p>
-              </a>
-            </PopCard>
-          ))}
-        </div>
+        <LiveProtocolInspector items={DISCOVERY_LINKS} />
       </PopSection>
 
       {/* Closing CTA Banner */}
