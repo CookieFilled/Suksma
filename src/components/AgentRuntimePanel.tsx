@@ -1,14 +1,20 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { motion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   Activity,
   ArrowDown,
+  Atom,
+  BarChart3,
   FileText,
+  FlaskConical,
   KeyRound,
   MessageSquare,
   Settings2,
+  ShieldAlert,
   Sparkles,
+  SquarePen,
   Terminal,
+  X,
 } from 'lucide-react';
 import { MaskedText } from './MaskedText';
 import { Magnetic } from './Magnetic';
@@ -31,6 +37,7 @@ import type {
 } from '../types/quantum';
 
 type SidebarTab = 'chat' | 'agents' | 'settings';
+type LlmBadgeState = 'pending' | 'real' | 'mock' | 'error';
 
 interface SelectedSystemState {
   molecule: MoleculeId;
@@ -93,13 +100,85 @@ declare global {
   }
 }
 
-const SAMPLE_PROMPTS: Array<{ label: string; query: string }> = [
+interface StarterCardSpec {
+  id: string;
+  title: string;
+  tag: string;
+  subtitle: string;
+  query: string;
+  accent: 'emerald' | 'amber' | 'sky' | 'rose';
+  icon: React.FC<React.SVGProps<SVGSVGElement>>;
+}
+
+const STARTER_CARDS: StarterCardSpec[] = [
+  {
+    id: 'glycine',
+    title: 'Glycine',
+    tag: 'PubChem 3D',
+    subtitle: 'B3LYP / 6-31G*',
+    query: 'Solve glycine via PubChem 3D at B3LYP/6-31G*',
+    accent: 'emerald',
+    icon: FlaskConical,
+  },
+  {
+    id: 'au',
+    title: 'Gold (Au)',
+    tag: 'PySCF ECP',
+    subtitle: 'B3LYP / def2-SVP',
+    query: 'Verify Gold (Au) on PySCF at B3LYP/def2-SVP',
+    accent: 'amber',
+    icon: Atom,
+  },
+  {
+    id: 'bench',
+    title: 'Benchmarks',
+    tag: '5×2 Matrix',
+    subtitle: 'H₂O · Benzene · Caffeine',
+    query: 'Run a benchmark for benzene, water, and caffeine',
+    accent: 'sky',
+    icon: BarChart3,
+  },
+  {
+    id: 'ccsdt',
+    title: 'CCSD(T)',
+    tag: 'Fail-Closed',
+    subtitle: 'Aspirin boundary test',
+    query: 'Calculate aspirin at CCSD(T)',
+    accent: 'rose',
+    icon: ShieldAlert,
+  },
+];
+
+const QUICK_PROMPT_ITEMS: Array<{ label: string; query: string }> = [
   { label: 'Glycine', query: 'Solve glycine via PubChem 3D at B3LYP/6-31G*' },
   { label: 'Au', query: 'Verify Gold (Au) on PySCF at B3LYP/def2-SVP' },
   { label: 'Bench', query: 'Run a benchmark for benzene, water, and caffeine' },
   { label: 'PDF', query: 'Prepare the report PDF for the active molecule' },
   { label: 'CCSD(T)', query: 'Calculate aspirin at CCSD(T)' },
 ];
+
+const CARD_ACCENT_CLASSES: Record<StarterCardSpec['accent'], { card: string; tag: string; icon: string }> = {
+  emerald: {
+    card: 'border-emerald-500/20 hover:border-emerald-500/55 bg-emerald-500/[0.045] hover:bg-emerald-500/[0.09] dark:bg-emerald-500/[0.06] dark:hover:bg-emerald-500/[0.11]',
+    tag: 'text-emerald-700 dark:text-emerald-300 bg-emerald-500/12 border-emerald-500/25',
+    icon: 'text-emerald-600 dark:text-emerald-400',
+  },
+  amber: {
+    card: 'border-amber-500/20 hover:border-amber-500/55 bg-amber-500/[0.045] hover:bg-amber-500/[0.09] dark:bg-amber-500/[0.06] dark:hover:bg-amber-500/[0.11]',
+    tag: 'text-amber-700 dark:text-amber-300 bg-amber-500/12 border-amber-500/25',
+    icon: 'text-amber-600 dark:text-amber-400',
+  },
+  sky: {
+    card: 'border-sky-500/20 hover:border-sky-500/55 bg-sky-500/[0.045] hover:bg-sky-500/[0.09] dark:bg-sky-500/[0.06] dark:hover:bg-sky-500/[0.11]',
+    tag: 'text-sky-700 dark:text-sky-300 bg-sky-500/12 border-sky-500/25',
+    icon: 'text-sky-600 dark:text-sky-400',
+  },
+  rose: {
+    card: 'border-rose-500/20 hover:border-rose-500/55 bg-rose-500/[0.045] hover:bg-rose-500/[0.09] dark:bg-rose-500/[0.06] dark:hover:bg-rose-500/[0.11]',
+    tag: 'text-rose-700 dark:text-rose-300 bg-rose-500/12 border-rose-500/25',
+    icon: 'text-rose-600 dark:text-rose-400',
+  },
+};
 
 const LATEX_SIGNAL_RE =
   /\$|\\(?:text|mathrm|mathbf|operatorname|times|cdot|pm|approx|Delta|mu|AA|angstrom)\b|\\\*/;
@@ -135,6 +214,17 @@ function sanitizeCompletedBotMessages(container: HTMLElement): void {
   });
 }
 
+function shortLlmLabel(state: LlmBadgeState, rawText: string, modelHint?: string): string {
+  if (state === 'real') {
+    const m = rawText.match(/\(([^)]+)\)/);
+    const model = (m?.[1] || modelHint || 'Verified').replace(/^models\//, '');
+    return model.length > 24 ? `${model.slice(0, 23)}…` : model;
+  }
+  if (state === 'mock') return 'Mock LLM';
+  if (state === 'error') return 'Key / Error';
+  return modelHint ? modelHint.replace(/^models\//, '').slice(0, 24) : 'Ready';
+}
+
 export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
   selected,
   latestCalculation,
@@ -160,6 +250,19 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
   const [pdfOffer, setPdfOffer] = useState<ReportPdfOffer | null>(null);
   const [showJumpToBottom, setShowJumpToBottom] = useState(false);
   const [focusByokSignal, setFocusByokSignal] = useState(0);
+  const [isEmptyChat, setIsEmptyChat] = useState(true);
+  const [turnActive, setTurnActive] = useState(false);
+  const [showQuickPrompts, setShowQuickPrompts] = useState(false);
+  const [llmBadge, setLlmBadge] = useState<{
+    state: LlmBadgeState;
+    text: string;
+    title: string;
+  }>({
+    state: 'pending',
+    text: 'Connecting…',
+    title: 'Checking nsDeploy LLM router configuration',
+  });
+
   const activeByok = getActiveTabByokSummary();
   const traceBusRef = useRef<{ export?: () => unknown } | null>(null);
   const nearBottomRef = useRef(true);
@@ -417,24 +520,72 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
     };
   }, []);
 
-  // Enhance #ns-msgs scrolling, Lenis isolation, jump-to-bottom pill, and post-turn LaTeX cleanup.
+  // Mirror nsDeploy's authoritative .ns-llmbadge state into the compact header dot/pill.
+  useEffect(() => {
+    if (!bootedOk) return;
+    const headerSlot = document.querySelector<HTMLElement>('#agent-app [data-ns-slot="header"]');
+    if (!headerSlot) return;
+
+    const syncBadge = () => {
+      const badge = headerSlot.querySelector<HTMLElement>('.ns-llmbadge');
+      if (!badge) return;
+      const cls = badge.classList;
+      const state: LlmBadgeState = cls.contains('error')
+        ? 'error'
+        : cls.contains('mock')
+          ? 'mock'
+          : cls.contains('real')
+            ? 'real'
+            : 'pending';
+      setLlmBadge({
+        state,
+        text: badge.textContent?.trim() || 'LLM configured',
+        title: badge.getAttribute('title') || badge.textContent?.trim() || 'LLM status',
+      });
+    };
+
+    syncBadge();
+    const obs = new MutationObserver(syncBadge);
+    obs.observe(headerSlot, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+      attributes: true,
+      attributeFilter: ['class', 'title'],
+    });
+    return () => obs.disconnect();
+  }, [bootedOk]);
+
+  // Enhance #ns-msgs scrolling, empty-state detection, turn state, and post-turn LaTeX cleanup.
   useEffect(() => {
     if (!bootedOk) return;
     const msgsEl = document.querySelector<HTMLElement>('#agent-app #ns-msgs');
     if (!msgsEl) return;
 
     msgsEl.setAttribute('data-lenis-prevent', '');
+    const inputBar = document.querySelector<HTMLElement>('#agent-app .ns-inputbar');
 
     let rafId: number | null = null;
-    const syncScrollState = () => {
+    const syncScrollAndEmpty = () => {
+      const distance = msgsEl.scrollHeight - msgsEl.scrollTop - msgsEl.clientHeight;
+      nearBottomRef.current = distance <= 84;
+      setShowJumpToBottom(distance > 96);
+
+      const active = inputBar?.dataset.turnActive === 'true';
+      setTurnActive(active);
+      const itemCount = msgsEl.querySelectorAll('.ns-msg, .ns-consent, .ns-linker, .ns-widget').length;
+      const emptyNow = itemCount <= 1 && !active;
+      setIsEmptyChat(emptyNow);
+      if (emptyNow) setShowQuickPrompts(false);
+    };
+
+    const onScroll = () => {
       const distance = msgsEl.scrollHeight - msgsEl.scrollTop - msgsEl.clientHeight;
       nearBottomRef.current = distance <= 84;
       setShowJumpToBottom(distance > 96);
     };
-
-    const onScroll = () => syncScrollState();
     msgsEl.addEventListener('scroll', onScroll, { passive: true });
-    syncScrollState();
+    syncScrollAndEmpty();
 
     const observer = new MutationObserver(() => {
       if (rafId !== null) window.cancelAnimationFrame(rafId);
@@ -444,19 +595,17 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
         if (nearBottomRef.current) {
           msgsEl.scrollTop = msgsEl.scrollHeight;
         }
-        syncScrollState();
+        syncScrollAndEmpty();
       });
     });
     observer.observe(msgsEl, { childList: true, subtree: true, characterData: true });
 
-    // Also run once right after turn completion clears data-turn-active.
-    const inputBar = document.querySelector<HTMLElement>('#agent-app .ns-inputbar');
     const barObserver = inputBar
       ? new MutationObserver(() => {
           if (inputBar.dataset.turnActive !== 'true') {
             sanitizeCompletedBotMessages(msgsEl);
-            syncScrollState();
           }
+          syncScrollAndEmpty();
         })
       : null;
     if (inputBar && barObserver) {
@@ -464,7 +613,7 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
     }
 
     const resizeObserver =
-      typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => syncScrollState()) : null;
+      typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => syncScrollAndEmpty()) : null;
     resizeObserver?.observe(msgsEl);
 
     return () => {
@@ -486,6 +635,7 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
 
   const sendSampleQuery = (query: string) => {
     setSidebarTab('chat');
+    setShowQuickPrompts(false);
     const input = document.querySelector<HTMLTextAreaElement | HTMLInputElement>(
       '#agent-app #ns-input, #agent-app .ns-input, #agent-app textarea, #agent-app input[type="text"]'
     );
@@ -499,6 +649,15 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
         sendBtn.click();
       }
     }
+  };
+
+  const triggerNewChat = () => {
+    const btn = document.querySelector<HTMLButtonElement>('#agent-app #ns-newchat');
+    if (!btn || btn.disabled) return;
+    btn.click();
+    setShowQuickPrompts(false);
+    setShowJumpToBottom(false);
+    setIsEmptyChat(true);
   };
 
   const openByokSettings = () => {
@@ -535,50 +694,121 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
 
   const activeAgentCount = traceState.turns[traceState.turns.length - 1]?.lanes.length ?? 0;
 
+  const badgeDotColor =
+    llmBadge.state === 'error'
+      ? 'bg-rose-500'
+      : llmBadge.state === 'mock'
+        ? 'bg-amber-400'
+        : llmBadge.state === 'real'
+          ? 'bg-emerald-400'
+          : 'bg-sky-400';
+
+  const badgePillClass =
+    llmBadge.state === 'error'
+      ? 'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300'
+      : llmBadge.state === 'mock'
+        ? 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300'
+        : llmBadge.state === 'real'
+          ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+          : 'border-sky-500/25 bg-sky-500/[0.08] text-sky-700 dark:text-sky-300';
+
+  const badgeLabel = activeByok.isActive
+    ? activeByok.providerName?.split(' ')[0] || 'BYOK'
+    : shortLlmLabel(llmBadge.state, llmBadge.text, healthSummary?.model);
+
+  const calcLabel = latestCalculation
+    ? latestCalculation.formula || latestCalculation.name || latestCalculation.molecule
+    : selected.molecule;
+
+  const calcMethod = latestCalculation
+    ? `${latestCalculation.method}/${latestCalculation.basis}`
+    : `${selected.method}/${selected.basis}`;
+
+  const calcEngineTag = latestCalculation
+    ? latestCalculation.engine_mode === 'pyscf'
+      ? 'PySCF'
+      : 'TS'
+    : null;
+
+  const valStatus = latestCalculation?.validation.status;
+
   return (
     <aside
       id="agent-network"
       data-sidebar-tab={sidebarTab}
+      data-chat-empty={isEmptyChat && sidebarTab === 'chat' ? 'true' : 'false'}
+      data-turn-active={turnActive ? 'true' : 'false'}
       aria-label="Open Agentic Web Assistant"
-      className="flex flex-col h-full min-h-0"
+      className="relative flex flex-col h-full min-h-0 overflow-hidden"
     >
-      {/* Secondary Side Bar Title Row */}
-      <div className="h-9 px-3 flex items-center justify-between gap-2 border-b border-black/[0.08] dark:border-white/[0.09] shrink-0">
-        <div className="flex items-center gap-2 min-w-0">
+      {/* Subtle Quantum Ambient Wash (behind borderless chat canvas) */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-16 -right-12 w-56 h-56 rounded-full blur-[78px] opacity-25 dark:opacity-[0.18] bg-[#4285F4]"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute bottom-10 -left-16 w-52 h-52 rounded-full blur-[82px] opacity-15 dark:opacity-[0.15] bg-[#8b5cf6]"
+      />
+
+      {/* Unified Top Header Bar */}
+      <div className="relative z-10 h-10 px-3 flex items-center justify-between gap-2 border-b border-black/[0.08] dark:border-white/[0.08] shrink-0">
+        <div className="flex items-center gap-1.5 min-w-0">
           <Sparkles className="w-3.5 h-3.5 text-[#4285F4] shrink-0" aria-hidden="true" />
           <MaskedText
             as="h2"
-            text="Agentic Copilot"
+            text="Copilot"
             immediate
             delay={0.04}
-            className="text-[11px] font-semibold tracking-wider uppercase text-[#1f2328] dark:text-[#e2e8f0] truncate"
+            className="text-[11px] font-semibold tracking-wider uppercase text-[#1f2328] dark:text-[#f1f5f9] shrink-0"
           />
-          <span
-            aria-hidden="true"
-            className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-              bootedOk
-                ? traceState.hasRunning
-                  ? 'bg-sky-400 animate-pulse'
-                  : 'bg-emerald-500'
-                : 'bg-amber-400 animate-pulse'
-            }`}
-          />
+          {bootedOk && (
+            <span
+              data-testid="copilot-llm-pill"
+              title={llmBadge.title}
+              className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full border text-[9.5px] font-mono leading-none truncate max-w-[164px] ${badgePillClass}`}
+            >
+              <span
+                aria-hidden="true"
+                className={`w-1.5 h-1.5 rounded-full shrink-0 ${badgeDotColor} ${
+                  turnActive || llmBadge.state === 'pending' ? 'animate-pulse' : ''
+                }`}
+              />
+              <span className="truncate">{badgeLabel}</span>
+            </span>
+          )}
         </div>
-        <Magnetic strength={0.14} maxOffset={3}>
-          <button
-            type="button"
-            onClick={openByokSettings}
-            title="Optional: supply your own LLM API key instead of the site default Gemini proxy"
-            className="qb-interactive rainbow-glass-track inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-mono rounded-md whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <KeyRound className={`w-3 h-3 ${activeByok.isActive ? 'text-violet-400' : 'text-[#4285F4]'}`} aria-hidden="true" />
-            {activeByok.isActive ? `BYOK · ${activeByok.providerName?.split(' ')[0]}` : 'BYOK'}
-          </button>
-        </Magnetic>
+
+        <div className="flex items-center gap-1 shrink-0">
+          {sidebarTab === 'chat' && bootedOk && (
+            <button
+              type="button"
+              data-testid="copilot-newchat-btn"
+              onClick={triggerNewChat}
+              disabled={turnActive || isEmptyChat}
+              title="Start a new chat"
+              aria-label="Start a new chat"
+              className="p-1.5 rounded-md border border-transparent text-[#5c6370] dark:text-[#94a3b8] hover:text-[#0f172a] dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.07] hover:border-black/[0.08] dark:hover:border-white/[0.1] disabled:opacity-35 disabled:cursor-default cursor-pointer transition-colors"
+            >
+              <SquarePen className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          )}
+          <Magnetic strength={0.14} maxOffset={3}>
+            <button
+              type="button"
+              onClick={openByokSettings}
+              title="Optional: supply your own LLM API key instead of the site default Gemini proxy"
+              className="qb-interactive rainbow-glass-track inline-flex items-center gap-1 px-2 py-0.5 text-[10.5px] font-mono rounded-md whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <KeyRound className={`w-3 h-3 ${activeByok.isActive ? 'text-violet-400' : 'text-[#4285F4]'}`} aria-hidden="true" />
+              {activeByok.isActive ? 'BYOK ●' : 'BYOK'}
+            </button>
+          </Magnetic>
+        </div>
       </div>
 
-      {/* 3-Tab Segmented Navigation: Chat | Agents | Settings */}
-      <div className="px-2.5 pt-2 pb-1.5 border-b border-black/[0.06] dark:border-white/[0.07] shrink-0 flex items-center gap-1">
+      {/* Slim 3-Tab Segmented Navigation */}
+      <div className="relative z-10 px-2.5 pt-2 pb-1.5 border-b border-black/[0.06] dark:border-white/[0.07] shrink-0 flex items-center gap-1">
         {(
           [
             { id: 'chat', label: 'Chat', icon: MessageSquare },
@@ -626,43 +856,97 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
         })}
       </div>
 
-      {/* Main Dock Content Area */}
-      <div className="p-2.5 flex flex-col gap-2 flex-1 min-h-0 overflow-hidden">
-        {/* Chat-only compact prompt chips (wraps cleanly with zero clipping) */}
-        {sidebarTab === 'chat' && bootedOk && (
-          <div className="flex flex-wrap items-center gap-1 pb-0.5 shrink-0">
-            <span className="text-[10px] font-mono text-[#5c6370] dark:text-[#8b93a6] shrink-0 mr-0.5">
-              Try:
-            </span>
-            {SAMPLE_PROMPTS.map((item) => (
-              <button
-                key={item.label}
-                type="button"
-                onClick={() => sendSampleQuery(item.query)}
-                className="qb-interactive px-2 py-0.5 rounded-[4px] border border-black/[0.09] dark:border-white/[0.12] bg-white/60 dark:bg-white/[0.05] text-[10px] font-mono text-[#005fb8] dark:text-[#4fc1ff] hover:bg-[#e4eef9] dark:hover:bg-[#04395e] hover:border-[#0078d4] whitespace-nowrap cursor-pointer inline-flex items-center gap-1 shrink-0"
-                title={item.query}
+      {/* Option B: Pinned Live Mini-Telemetry HUD Strip (always exact, zero fabricated values) */}
+      {sidebarTab === 'chat' && (
+        <div
+          data-testid="copilot-telemetry-hud"
+          className="relative z-10 mx-2.5 mt-2 rounded-xl border border-black/[0.08] dark:border-white/[0.1] bg-white/65 dark:bg-white/[0.035] backdrop-blur-md px-2.5 py-2 shrink-0"
+        >
+          <div className="flex items-center justify-between gap-2 mb-1.5">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span
+                aria-hidden="true"
+                className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                  valStatus === 'pass'
+                    ? 'bg-emerald-500'
+                    : valStatus === 'warn'
+                      ? 'bg-amber-400'
+                      : valStatus === 'fail'
+                        ? 'bg-rose-500'
+                        : 'bg-slate-400'
+                }`}
+              />
+              <span className="text-[10.5px] font-display font-semibold text-[#0f172a] dark:text-[#f8fafc] truncate">
+                {calcLabel}
+              </span>
+              <span className="text-[10px] font-mono text-[#64748b] dark:text-[#94a3b8] truncate">
+                {calcMethod}
+              </span>
+            </div>
+            {calcEngineTag ? (
+              <span
+                className={`shrink-0 px-1.5 py-0.5 rounded text-[9px] font-mono font-semibold leading-none ${
+                  calcEngineTag === 'PySCF'
+                    ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25'
+                    : 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/25'
+                }`}
               >
-                <Terminal className="w-2.5 h-2.5 opacity-70 shrink-0" aria-hidden="true" />
-                {item.label}
-              </button>
-            ))}
+                {calcEngineTag}
+              </span>
+            ) : (
+              <span className="shrink-0 text-[9px] font-mono text-[#64748b] dark:text-slate-400">
+                idle
+              </span>
+            )}
+          </div>
+
+          <div className="grid grid-cols-3 gap-1.5">
+            <div className="rounded-lg bg-sky-500/[0.06] dark:bg-sky-500/[0.08] border border-sky-500/15 px-2 py-1 min-w-0">
+              <div className="text-[9px] font-mono tracking-wide text-sky-700/85 dark:text-sky-300/85">
+                E_tot
+              </div>
+              <div className="text-[10.5px] font-mono font-semibold text-[#0f172a] dark:text-[#f8fafc] tabular-nums truncate">
+                {latestCalculation ? `${latestCalculation.energy_hartree.toFixed(4)} Ha` : '—'}
+              </div>
+            </div>
+            <div className="rounded-lg bg-violet-500/[0.06] dark:bg-violet-500/[0.08] border border-violet-500/15 px-2 py-1 min-w-0">
+              <div className="text-[9px] font-mono tracking-wide text-violet-700/85 dark:text-violet-300/85">
+                Gap
+              </div>
+              <div className="text-[10.5px] font-mono font-semibold text-[#0f172a] dark:text-[#f8fafc] tabular-nums truncate">
+                {latestCalculation ? `${latestCalculation.gap_ev.toFixed(2)} eV` : '—'}
+              </div>
+            </div>
+            <div className="rounded-lg bg-emerald-500/[0.06] dark:bg-emerald-500/[0.08] border border-emerald-500/15 px-2 py-1 min-w-0">
+              <div className="text-[9px] font-mono tracking-wide text-emerald-700/85 dark:text-emerald-300/85">
+                μ
+              </div>
+              <div className="text-[10.5px] font-mono font-semibold text-[#0f172a] dark:text-[#f8fafc] tabular-nums truncate">
+                {latestCalculation ? `${latestCalculation.dipole_debye.toFixed(3)} D` : '—'}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Main Dock Content Area */}
+      <div className="relative z-10 flex flex-col flex-1 min-h-0 overflow-hidden">
+        {/* Quantum-Themed Settings, Agent Mesh & Multi-Provider BYOK Vault */}
+        {sidebarTab === 'settings' && (
+          <div className="p-2.5 flex-1 min-h-0 flex flex-col overflow-hidden">
+            <AgentSettingsPanel
+              healthSummary={healthSummary}
+              statusText={statusText}
+              bootedOk={bootedOk}
+              traceState={traceState}
+              focusByokSignal={focusByokSignal}
+              onOpenAgentsTab={() => setSidebarTab('agents')}
+              onConnectOpenRouter={triggerOpenRouterConnect}
+            />
           </div>
         )}
 
-        {/* Quantum-Themed Settings, Agent Mesh & Multi-Provider BYOK Vault */}
-        {sidebarTab === 'settings' && (
-          <AgentSettingsPanel
-            healthSummary={healthSummary}
-            statusText={statusText}
-            bootedOk={bootedOk}
-            traceState={traceState}
-            focusByokSignal={focusByokSignal}
-            onOpenAgentsTab={() => setSidebarTab('agents')}
-            onConnectOpenRouter={triggerOpenRouterConnect}
-          />
-        )}
-
-        {/* Official nsDeploy runtime mount — stays permanently mounted; CSS shows Chat only while Settings/Agents use custom React views */}
+        {/* Official nsDeploy runtime mount — stays permanently mounted; borderless glass canvas */}
         <div
           className={
             sidebarTab !== 'chat'
@@ -678,12 +962,144 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
             <div data-ns-slot="settings" />
           </div>
 
-          {sidebarTab === 'chat' && showJumpToBottom && (
+          {/* Quantum HUD Empty-State Launchpad Overlay (sits above empty message area; clears on turn 1) */}
+          <AnimatePresence>
+            {sidebarTab === 'chat' && isEmptyChat && (
+              <motion.div
+                key="quantum-launchpad"
+                data-testid="copilot-launchpad"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8, scale: 0.985 }}
+                transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                className="pointer-events-auto absolute inset-x-0 top-0 bottom-[62px] z-10 overflow-y-auto px-3 py-3 flex flex-col"
+              >
+                <div className="my-auto space-y-3.5">
+                  {/* Orbital Emblem + Short Invitation */}
+                  <div className="flex flex-col items-center text-center gap-2">
+                    <div className="relative w-12 h-12 flex items-center justify-center">
+                      <span
+                        aria-hidden="true"
+                        className="suksma-orbit-a absolute inset-0 rounded-full border border-dashed border-sky-500/35 dark:border-sky-400/35"
+                      />
+                      <span
+                        aria-hidden="true"
+                        className="suksma-orbit-b absolute inset-1.5 rounded-full border border-violet-500/35 dark:border-violet-400/40"
+                      />
+                      <div className="relative w-7 h-7 rounded-full bg-gradient-to-br from-[#2563eb] via-[#6366f1] to-[#10b981] flex items-center justify-center shadow-[0_0_20px_-4px_rgba(66,133,244,0.65)]">
+                        <Atom className="w-3.5 h-3.5 text-white" aria-hidden="true" />
+                      </div>
+                    </div>
+                    <div className="space-y-0.5 max-w-[260px]">
+                      <div className="text-[13.5px] font-display font-semibold text-[#0f172a] dark:text-[#f8fafc] leading-snug">
+                        Ask for real quantum physics
+                      </div>
+                      <p className="text-[11px] text-[#64748b] dark:text-[#94a3b8] leading-snug">
+                        Solve any element, PubChem 3D molecule, custom XYZ, benchmark, or PDF.
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Color-Coded 2×2 Interactive Starter Cards */}
+                  <div className="grid grid-cols-2 gap-2">
+                    {STARTER_CARDS.map((card) => {
+                      const Icon = card.icon;
+                      const theme = CARD_ACCENT_CLASSES[card.accent];
+                      return (
+                        <button
+                          key={card.id}
+                          type="button"
+                          data-testid={`copilot-starter-${card.id}`}
+                          disabled={!bootedOk}
+                          onClick={() => sendSampleQuery(card.query)}
+                          className={`group text-left rounded-xl border p-2.5 backdrop-blur-sm transition-all duration-150 cursor-pointer hover:-translate-y-0.5 disabled:opacity-50 ${theme.card}`}
+                          title={card.query}
+                        >
+                          <div className="flex items-center justify-between gap-1 mb-1.5">
+                            <Icon className={`w-3.5 h-3.5 shrink-0 ${theme.icon}`} aria-hidden="true" />
+                            <span
+                              className={`px-1.5 py-0.5 rounded-full border text-[8.5px] font-mono leading-none whitespace-nowrap ${theme.tag}`}
+                            >
+                              {card.tag}
+                            </span>
+                          </div>
+                          <div className="text-[12px] font-display font-semibold text-[#0f172a] dark:text-[#f8fafc] leading-tight">
+                            {card.title}
+                          </div>
+                          <div className="text-[10px] font-mono text-[#64748b] dark:text-[#94a3b8] mt-0.5 truncate">
+                            {card.subtitle}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Subtle Secondary PDF Shortcut */}
+                  <button
+                    type="button"
+                    disabled={!bootedOk}
+                    onClick={() => sendSampleQuery('Prepare the report PDF for the active molecule')}
+                    className="w-full flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl border border-black/[0.08] dark:border-white/[0.1] bg-white/55 dark:bg-white/[0.03] hover:border-[#4285F4]/50 hover:bg-[#4285F4]/[0.06] text-[10.5px] font-mono text-[#334155] dark:text-[#cbd5e1] cursor-pointer disabled:opacity-50 transition-colors"
+                  >
+                    <span className="inline-flex items-center gap-1.5 truncate">
+                      <FileText className="w-3 h-3 text-emerald-500 shrink-0" aria-hidden="true" />
+                      <span className="truncate">Prepare Report PDF for active system</span>
+                    </span>
+                    <span className="text-[#005fb8] dark:text-[#7dd3fc] shrink-0">→</span>
+                  </button>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          {/* Mid-chat Quick Prompts Popover */}
+          <AnimatePresence>
+            {sidebarTab === 'chat' && !isEmptyChat && showQuickPrompts && (
+              <motion.div
+                key="quick-prompts-popover"
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: 6 }}
+                transition={{ duration: 0.16 }}
+                className="absolute bottom-[64px] inset-x-2.5 z-20 rounded-xl border border-black/[0.1] dark:border-white/[0.14] bg-white/95 dark:bg-[#0f1626]/95 backdrop-blur-xl shadow-lg p-2 space-y-1.5"
+              >
+                <div className="flex items-center justify-between px-1">
+                  <span className="text-[10px] font-mono text-[#64748b] dark:text-[#94a3b8]">
+                    Quick prompts
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setShowQuickPrompts(false)}
+                    aria-label="Close quick prompts"
+                    className="p-0.5 rounded hover:bg-black/[0.06] dark:hover:bg-white/[0.08] cursor-pointer"
+                  >
+                    <X className="w-3 h-3 text-[#64748b] dark:text-[#94a3b8]" aria-hidden="true" />
+                  </button>
+                </div>
+                <div className="flex flex-wrap gap-1">
+                  {QUICK_PROMPT_ITEMS.map((item) => (
+                    <button
+                      key={item.label}
+                      type="button"
+                      onClick={() => sendSampleQuery(item.query)}
+                      className="px-2 py-1 rounded-md border border-black/[0.09] dark:border-white/[0.12] bg-slate-50 dark:bg-white/[0.05] text-[10px] font-mono text-[#005fb8] dark:text-[#7dd3fc] hover:border-[#4285F4]/60 cursor-pointer inline-flex items-center gap-1"
+                      title={item.query}
+                    >
+                      <Terminal className="w-2.5 h-2.5 opacity-70" aria-hidden="true" />
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          {sidebarTab === 'chat' && !isEmptyChat && showJumpToBottom && (
             <button
               type="button"
               onClick={jumpToLatestMessage}
               aria-label="Scroll to latest message"
-              className="absolute bottom-[56px] right-4 z-20 inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-[#4285F4]/40 bg-white/95 dark:bg-[#1e2433]/95 backdrop-blur-md shadow-md text-[10.5px] font-mono text-[#005fb8] dark:text-[#7dd3fc] hover:bg-[#e4eef9] dark:hover:bg-[#04395e] cursor-pointer transition-colors"
+              className="absolute bottom-[68px] right-4 z-20 inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-[#4285F4]/40 bg-white/95 dark:bg-[#1e2433]/95 backdrop-blur-md shadow-md text-[10.5px] font-mono text-[#005fb8] dark:text-[#7dd3fc] hover:bg-[#e4eef9] dark:hover:bg-[#04395e] cursor-pointer transition-colors"
             >
               <ArrowDown className="w-3 h-3" aria-hidden="true" />
               Latest
@@ -693,7 +1109,7 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
 
         {/* Dedicated Live Multi-Agent Swimlane View */}
         {sidebarTab === 'agents' && (
-          <div className="flex-1 min-h-0 flex flex-col">
+          <div className="p-2.5 flex-1 min-h-0 flex flex-col">
             <AgentTraceView
               traceState={traceState}
               onExportTrace={exportTraceJson}
@@ -710,7 +1126,7 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
             : `${pdfOffer.molecule} (${pdfOffer.method}/${pdfOffer.basis})`;
           const activeEngine = latestCalculation?.engine_mode ?? pdfOffer.engineMode;
           return (
-            <div className="rounded-md border border-emerald-500/30 bg-emerald-500/[0.07] dark:bg-emerald-500/[0.09] px-2.5 py-2 space-y-1.5 shrink-0">
+            <div className="mx-2.5 mb-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/[0.08] dark:bg-emerald-500/[0.09] backdrop-blur-md px-2.5 py-2 space-y-1.5 shrink-0">
               <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0">
                   <div className="text-[10.5px] font-semibold text-[#0f172a] dark:text-[#f1f5f9] truncate">
@@ -726,7 +1142,7 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
                   type="button"
                   disabled={pdfLoading || !latestCalculation}
                   onClick={onDownloadReportPdf}
-                  className="qb-interactive shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-[10.5px] font-mono font-medium disabled:opacity-50 cursor-pointer"
+                  className="qb-interactive shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10.5px] font-mono font-medium disabled:opacity-50 cursor-pointer"
                 >
                   <FileText className="w-3 h-3" aria-hidden="true" />
                   {pdfLoading ? 'Building…' : 'Download PDF'}
@@ -752,25 +1168,50 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
           );
         })()}
 
-        {/* Live 1-Line Multi-Agent Handoff Strip inside Chat */}
-        {sidebarTab === 'chat' && traceState.activeLine && (
-          <button
-            type="button"
-            onClick={() => setSidebarTab('agents')}
-            title="Click to inspect each agent's separate activity lane"
-            className="w-full px-2.5 py-1 rounded-md border border-black/[0.08] dark:border-white/[0.1] bg-black/[0.03] dark:bg-white/[0.04] hover:border-[#4285F4]/60 flex items-center justify-between gap-2 text-[10px] font-mono text-[#334155] dark:text-[#cbd5e1] cursor-pointer shrink-0 transition-colors"
-          >
-            <span className="inline-flex items-center gap-1.5 min-w-0">
-              <span
-                aria-hidden="true"
-                className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                  traceState.hasRunning ? 'bg-sky-400 animate-pulse' : 'bg-emerald-500'
-                }`}
-              />
-              <span className="truncate">{traceState.activeLine}</span>
-            </span>
-            <span className="text-[#005fb8] dark:text-[#4fc1ff] shrink-0">View →</span>
-          </button>
+        {/* Live Context Micro-Bar + Handoff + Mid-Chat Prompts Toggle */}
+        {sidebarTab === 'chat' && (
+          <div className="px-3 py-1.5 flex items-center justify-between gap-2 text-[9.5px] font-mono text-[#64748b] dark:text-[#94a3b8] shrink-0">
+            {traceState.activeLine ? (
+              <button
+                type="button"
+                onClick={() => setSidebarTab('agents')}
+                title="Click to inspect each agent's separate activity lane"
+                className="inline-flex items-center gap-1.5 min-w-0 hover:text-[#0f172a] dark:hover:text-white cursor-pointer transition-colors"
+              >
+                <span
+                  aria-hidden="true"
+                  className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                    traceState.hasRunning ? 'bg-sky-400 animate-pulse' : 'bg-emerald-500'
+                  }`}
+                />
+                <span className="truncate">{traceState.activeLine}</span>
+                <span className="text-[#005fb8] dark:text-[#7dd3fc] shrink-0">View →</span>
+              </button>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
+                <span
+                  aria-hidden="true"
+                  className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                    bootedOk ? 'bg-emerald-500/80' : 'bg-amber-400 animate-pulse'
+                  }`}
+                />
+                <span className="truncate">
+                  {viewEngine === 'svg' ? 'SVG 2D' : 'WebGL 3D'} · {healthSummary?.solver ?? 'Connecting'}
+                </span>
+              </span>
+            )}
+
+            {!isEmptyChat && (
+              <button
+                type="button"
+                onClick={() => setShowQuickPrompts((v) => !v)}
+                className="shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-black/[0.08] dark:border-white/[0.1] bg-black/[0.03] dark:bg-white/[0.04] hover:border-[#4285F4]/50 text-[#334155] dark:text-[#cbd5e1] cursor-pointer transition-colors"
+              >
+                <Terminal className="w-2.5 h-2.5 text-[#4285F4]" aria-hidden="true" />
+                Prompts
+              </button>
+            )}
+          </div>
         )}
       </div>
     </aside>

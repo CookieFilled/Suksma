@@ -633,7 +633,25 @@ body.is-resizing-row * {
 }
 
 #agent-app.ns-composed-app [data-ns-slot="header"] {
-  margin-bottom: 6px;
+  margin-bottom: 0;
+}
+
+/* Keep nsDeploy's authoritative .ns-llmbadge alive for runtime & screen readers while React renders it compactly in the Copilot header */
+#agent-network[data-sidebar-tab="chat"] #agent-app [data-ns-slot="header"] {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
+
+#agent-network[data-chat-empty="true"] #agent-app #ns-msgs > .ns-msg.bot:first-child {
+  opacity: 0 !important;
+  pointer-events: none !important;
 }
 
 #agent-network[data-sidebar-tab="chat"] #agent-app.ns-composed-app {
@@ -850,13 +868,14 @@ body.is-resizing-row * {
   overflow: hidden;
 }
 
+/* Borderless glass chat canvas — eliminates the redundant double-boxed panel */
 #agent-app .ns-chat {
-  background: var(--ns-panelbg);
+  background: transparent;
   color: var(--ns-fg);
-  border: 1px solid var(--vscode-border-strong);
-  backdrop-filter: blur(18px) saturate(185%);
-  -webkit-backdrop-filter: blur(18px) saturate(185%);
-  border-radius: 8px;
+  border: 0;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-radius: 0;
 }
 
 #agent-app .ns-msgs {
@@ -867,17 +886,17 @@ body.is-resizing-row * {
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
   scrollbar-width: thin;
-  scrollbar-color: rgba(15, 23, 42, 0.24) transparent;
-  padding: 10px 10px 14px;
+  scrollbar-color: rgba(15, 23, 42, 0.22) transparent;
+  padding: 10px 12px 14px;
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 10px;
   font-size: 12.25px;
-  line-height: 1.48;
+  line-height: 1.5;
 }
 
 .dark #agent-app .ns-msgs {
-  scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
+  scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
 }
 
 #agent-app [data-ns-slot="settings"] {
@@ -890,33 +909,81 @@ body.is-resizing-row * {
   scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
 }
 
+/* Floating prismatic glass composer card (Cursor / Linear style) */
+@keyframes suksma-composer-rim {
+  0%, 100% {
+    box-shadow:
+      0 8px 26px -14px rgba(15, 23, 42, 0.45),
+      0 0 0 1px rgba(66, 133, 244, 0.45),
+      0 0 22px -10px rgba(66, 133, 244, 0.45);
+  }
+  50% {
+    box-shadow:
+      0 8px 26px -14px rgba(15, 23, 42, 0.45),
+      0 0 0 1px rgba(139, 92, 246, 0.62),
+      0 0 26px -9px rgba(16, 185, 129, 0.35);
+  }
+}
+
 #agent-app .ns-inputbar {
+  position: relative;
   flex: 0 0 auto;
   display: flex;
   flex-wrap: nowrap;
   align-items: center;
   gap: 6px;
-  padding: 8px;
-  background: var(--vscode-surface);
-  border-top: 1px solid var(--vscode-border-strong);
+  margin: 4px 10px 4px;
+  padding: 6px 6px 6px 11px;
+  background: rgba(255, 255, 255, 0.82);
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  border-radius: 14px;
+  backdrop-filter: blur(18px) saturate(180%);
+  -webkit-backdrop-filter: blur(18px) saturate(180%);
+  box-shadow:
+    0 8px 24px -16px rgba(15, 23, 42, 0.25),
+    inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  transition: border-color 180ms ease, box-shadow 200ms ease, background-color 180ms ease;
+}
+
+.dark #agent-app .ns-inputbar {
+  background: rgba(15, 22, 38, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow:
+    0 12px 30px -16px rgba(0, 0, 0, 0.65),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+#agent-app .ns-inputbar:focus-within {
+  border-color: rgba(66, 133, 244, 0.55);
+  box-shadow:
+    0 10px 28px -14px rgba(37, 99, 235, 0.3),
+    0 0 0 3px rgba(66, 133, 244, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+#agent-app .ns-inputbar[data-turn-active="true"] {
+  border-color: rgba(139, 92, 246, 0.55);
+  animation: suksma-composer-rim 2.4s ease-in-out infinite;
 }
 
 #agent-app .ns-inputbar input.ns-input,
 #agent-app .ns-inputbar textarea.ns-input {
   flex: 1 1 0%;
   min-width: 0;
-  padding: 6px 9px;
+  padding: 5px 2px;
   font-size: 12.5px;
-  background: var(--vscode-bg);
+  background: transparent;
   color: var(--vscode-fg-strong);
-  border: 1px solid var(--vscode-border-strong);
-  border-radius: 5px;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
 }
 
 #agent-app .ns-inputbar input.ns-input:focus,
 #agent-app .ns-inputbar textarea.ns-input:focus {
   outline: none;
-  border-color: var(--vscode-accent);
+  border-color: transparent;
+  box-shadow: none;
 }
 
 #agent-app .ns-inputbar button {
@@ -924,17 +991,69 @@ body.is-resizing-row * {
   white-space: nowrap;
   padding: 6px 10px;
   font-size: 12px;
-  border-radius: 5px;
+  border-radius: 10px;
+}
+
+/* Move New chat cleanly to the top header icon button */
+#agent-app .ns-inputbar #ns-newchat {
+  display: none !important;
 }
 
 #agent-app .ns-input::placeholder {
   color: var(--ns-muted);
 }
 
+/* Sleek icon-arrow Send button; switches cleanly to labeled Update pill during steering */
 #agent-app .ns-send {
-  background: linear-gradient(135deg, #2563eb 0%, #4285f4 100%);
+  position: relative;
+  width: 32px;
+  height: 32px;
+  padding: 0 !important;
+  border-radius: 10px !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0 !important;
+  line-height: 0 !important;
+  background: linear-gradient(135deg, #2563eb 0%, #6366f1 100%);
   color: #ffffff;
-  border: 1px solid transparent;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: 0 4px 14px -4px rgba(59, 130, 246, 0.6);
+  transition: transform 140ms ease, box-shadow 180ms ease, filter 160ms ease;
+}
+
+#agent-app .ns-send::after {
+  content: '';
+  width: 15px;
+  height: 15px;
+  background-color: #ffffff;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 19V5'/%3E%3Cpath d='m5 12 7-7 7 7'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 19V5'/%3E%3Cpath d='m5 12 7-7 7 7'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+#agent-app .ns-send:hover:not(:disabled) {
+  transform: translateY(-1px);
+  filter: brightness(1.08);
+  box-shadow: 0 6px 18px -4px rgba(99, 102, 241, 0.72);
+}
+
+#agent-app .ns-send.ns-send-steering {
+  width: auto;
+  padding: 0 11px !important;
+  font-size: 11px !important;
+  font-family: var(--font-mono);
+  line-height: 1 !important;
+  background: linear-gradient(135deg, #6366f1 0%, #10b981 100%);
+}
+
+#agent-app .ns-send.ns-send-steering::after {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #agent-app .ns-inputbar[data-turn-active="true"] {
+    animation: none !important;
+  }
 }
 
 #agent-app [data-ns-slot="agents"] {
@@ -1108,21 +1227,58 @@ body.is-resizing-row * {
 
 #agent-app .ns-msg {
   flex-shrink: 0;
-  max-width: 92%;
-  padding: 8px 11px;
-  border-radius: 8px;
+  max-width: 94%;
+  padding: 9px 12px;
+  border-radius: 12px;
   overflow-wrap: anywhere;
   word-break: break-word;
-  line-height: 1.48;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
 }
 
 #agent-app .ns-msg.user {
-  max-width: 88%;
+  max-width: 86%;
+  border-radius: 14px 14px 4px 14px;
+  background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 6px 18px -10px rgba(37, 99, 235, 0.65);
 }
 
 #agent-app .ns-msg.bot {
-  border: 1px solid var(--vscode-border);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+  position: relative;
+  border-radius: 4px 12px 12px 12px;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  border-left: 2px solid rgba(66, 133, 244, 0.65);
+  box-shadow: 0 4px 14px -10px rgba(15, 23, 42, 0.18);
+}
+
+.dark #agent-app .ns-msg.bot {
+  background: rgba(20, 28, 46, 0.68);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-left: 2px solid rgba(56, 189, 248, 0.65);
+  box-shadow: 0 6px 18px -12px rgba(0, 0, 0, 0.6);
+}
+
+#agent-app .ns-turn-status {
+  border-radius: 999px !important;
+  padding: 6px 12px !important;
+  background: rgba(66, 133, 244, 0.08) !important;
+  border: 1px solid rgba(66, 133, 244, 0.24) !important;
+  font-family: var(--font-mono);
+  font-size: 11px !important;
+  color: #005fb8 !important;
+}
+
+.dark #agent-app .ns-turn-status {
+  background: rgba(56, 189, 248, 0.09) !important;
+  border-color: rgba(56, 189, 248, 0.28) !important;
+  color: #7dd3fc !important;
+}
+
+#agent-app .ns-turn-status-text {
+  font-size: 11px !important;
 }
 
 #agent-app .ns-msg p {
@@ -1133,13 +1289,34 @@ body.is-resizing-row * {
   margin-bottom: 0;
 }
 
+#agent-app .ns-msg code {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: rgba(66, 133, 244, 0.1);
+}
+
+.dark #agent-app .ns-msg code {
+  background: rgba(56, 189, 248, 0.12);
+  color: #bae6fd;
+}
+
 #agent-app .ns-msg pre {
   max-width: 100%;
   overflow-x: auto;
   margin: 6px 0;
-  padding: 6px 8px;
-  border-radius: 5px;
-  background: rgba(127, 127, 127, 0.12);
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(15, 23, 42, 0.09);
+  background: rgba(15, 23, 42, 0.06);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.dark #agent-app .ns-msg pre {
+  border-color: rgba(255, 255, 255, 0.09);
+  background: rgba(5, 8, 17, 0.72);
 }
 
 #agent-app .ns-msg ul,
