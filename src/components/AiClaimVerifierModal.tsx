@@ -6,7 +6,6 @@ import {
   CheckCircle2,
   Download,
   Loader2,
-  ShieldCheck,
   X,
   XCircle,
 } from 'lucide-react';
@@ -161,13 +160,12 @@ export const AiClaimVerifierModal: React.FC<AiClaimVerifierModalProps> = ({ open
           >
             <div className="px-5 py-4 border-b border-black/[0.08] dark:border-white/[0.1] flex items-center justify-between gap-3">
               <div>
-                <div className="text-[10.5px] font-mono uppercase tracking-wider text-[#005fb8] dark:text-[#7dd3fc] flex items-center gap-1.5">
-                  <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
-                  Deterministic Fact-Check
-                </div>
                 <h2 className="text-lg font-display font-bold text-[#0f172a] dark:text-white">
                   Check an AI Chemistry Answer
                 </h2>
+                <div className="text-[11px] font-mono text-[#64748b] dark:text-slate-400 mt-0.5">
+                  Deterministic parser · Web Crypto verification
+                </div>
               </div>
               <button
                 type="button"

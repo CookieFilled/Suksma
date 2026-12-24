@@ -28,7 +28,6 @@ import {
   Microscope,
   Moon,
   ShieldCheck,
-  Sparkles,
   Sun,
   Users,
   Zap,
@@ -463,20 +462,6 @@ export const LandingHero: React.FC<LandingHeroProps> = ({ onTryLive, onOpenWorkb
       <div className="relative z-10 max-w-[1320px] w-full mx-auto px-4 sm:px-6 py-12 lg:py-16 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
         {/* Left Column: Left-Aligned Title, Story Copy, CTAs & Quick Metrics */}
         <div className="lg:col-span-7 text-left space-y-6">
-          <motion.div
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.45, ease: REVEAL_EASE }}
-            className="inline-flex flex-wrap items-center gap-2 px-3 py-1 rounded-full rainbow-glass-track text-[11px] font-mono text-[#334155] dark:text-[#e2e8f0]"
-          >
-            <Sparkles className="w-3.5 h-3.5 text-[#4285F4]" aria-hidden="true" />
-            <span>Open Agentic Web Challenge</span>
-            <span className="opacity-40">·</span>
-            <span className="text-emerald-700 dark:text-emerald-300">PySCF 2.9.0 + qc-iodata</span>
-            <span className="opacity-40">·</span>
-            <span>Z = 1..118</span>
-          </motion.div>
-
           <div className="space-y-3">
             <HeroTitleMorph />
             <MaskedText
@@ -561,6 +546,19 @@ export const LandingHero: React.FC<LandingHeroProps> = ({ onTryLive, onOpenWorkb
                 </div>
               </div>
             ))}
+          </motion.div>
+
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.5, delay: 0.34, ease: REVEAL_EASE }}
+            className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] font-mono text-[#64748b] dark:text-[#94a3b8]"
+          >
+            <span>Open Agentic Web Challenge</span>
+            <span className="opacity-40" aria-hidden="true">·</span>
+            <span className="text-emerald-700 dark:text-emerald-400">PySCF 2.9.0 + qc-iodata</span>
+            <span className="opacity-40" aria-hidden="true">·</span>
+            <span>Z = 1..118</span>
           </motion.div>
         </div>
 
@@ -1126,10 +1124,6 @@ const MissionParallelogramShowcase: React.FC<{
               style={{ clipPath: 'polygon(0 0, 100% 0, 84% 100%, 0 100%)' }}
             >
               <div className="space-y-3">
-                <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-rose-600 dark:text-rose-400">
-                  <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-                  Who Sūkṣma Is Built For
-                </div>
                 <h2 className="text-[26px] xl:text-[34px] font-display font-bold tracking-[-0.028em] leading-[1.12] text-[#0f172a] dark:text-[#f8fafc]">
                   Undergrads shouldn&apos;t choose between {'$5,000'} software and hallucinated AI.
                 </h2>
@@ -1220,7 +1214,7 @@ const MissionParallelogramShowcase: React.FC<{
               {/* Scroll Progress Footer */}
               <div className="space-y-1.5 pr-6">
                 <div className="flex items-center justify-between text-[10.5px] font-mono text-[#64748b] dark:text-slate-400">
-                  <span>Scroll to transition</span>
+                  <span>Who it serves · scroll to transition</span>
                   <span className="tabular-nums font-semibold" style={{ color: activePersona.accent }}>
                     0{activeIdx + 1} / 0{AUDIENCE_PERSONAS.length}
                   </span>
@@ -1263,10 +1257,6 @@ const MissionParallelogramShowcase: React.FC<{
       {/* Mobile & Tablet Clean Vertical Stack (< lg) */}
       <div className="lg:hidden space-y-6">
         <div className="space-y-2.5">
-          <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-rose-600 dark:text-rose-400">
-            <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-            Who Sūkṣma Is Built For
-          </div>
           <h2 className="text-2xl sm:text-3xl font-display font-bold tracking-[-0.025em] text-[#0f172a] dark:text-[#f8fafc]">
             Undergrads shouldn&apos;t have to choose between {'$5,000'} software and hallucinated AI.
           </h2>
@@ -1386,23 +1376,24 @@ export const LandingStoryBelow: React.FC<LandingStoryBelowProps> = ({
       >
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
           <div className="lg:col-span-6 space-y-4">
-            <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-[#EA4335] dark:text-[#f28b82]">
-              <FileText className="w-3.5 h-3.5" aria-hidden="true" />
-              03 · Two-Tier Scientific Report PDFs
-            </div>
             <h2 className="text-3xl sm:text-5xl font-hero font-extrabold tracking-[-0.02em] leading-[1.05] text-[#0f172a] dark:text-[#f8fafc]">
               Publication-grade PDFs on demand.
             </h2>
             <p className="text-sm text-[#475569] dark:text-[#94a3b8] leading-relaxed">
               Every calculation exports as a crisp packet — primary vector plots rendered by PySCF Matplotlib on Hugging Face Spaces, plus an automatic client-side backup whenever offline.
             </p>
-            <button
-              type="button"
-              onClick={onScrollToPlayground}
-              className="qb-interactive ide-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-mono cursor-pointer"
-            >
-              Try Asking for a PDF ↑
-            </button>
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={onScrollToPlayground}
+                className="qb-interactive ide-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-mono cursor-pointer"
+              >
+                Try Asking for a PDF ↑
+              </button>
+              <span className="text-[11px] font-mono text-[#64748b] dark:text-slate-400">
+                03 / 04 · Two-tier vector PDF
+              </span>
+            </div>
           </div>
           <div className="lg:col-span-6">
             <RealPdfSpread />

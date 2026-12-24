@@ -12,16 +12,13 @@ import {
   ArrowUpRight,
   Atom,
   BarChart3,
-  Bot,
   Check,
   CheckCircle2,
   ChevronDown,
   Code2,
   Copy,
   Cpu,
-  FlaskConical,
   GitBranch,
-  Globe,
   Pause,
   Play,
   RotateCcw,
@@ -109,11 +106,6 @@ export const MetricsPosterBand: React.FC<{ runs: VerifiedRunDetail[] }> = ({ run
       {/* Top Split: Monumental 118 Anchor + Open Hairline Swiss Spec Wall */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
         <div className="lg:col-span-5 lg:sticky lg:top-24 space-y-5">
-          <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-[#005fb8] dark:text-[#7dd3fc]">
-            <BarChart3 className="w-3.5 h-3.5" aria-hidden="true" />
-            Specifications &amp; Reference Runs
-          </div>
-
           <div className="relative">
             <div
               aria-hidden="true"
@@ -495,16 +487,15 @@ export const AgentsConstellationBand: React.FC = () => {
     <section id="agents-story" className="scroll-mt-20 space-y-6">
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
         <div className="max-w-2xl space-y-2">
-          <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-[#4285F4]">
-            <Bot className="w-3.5 h-3.5" aria-hidden="true" />
-            01 · Visible Multi-Agent Orchestration
-          </div>
           <h2 className="text-3xl sm:text-5xl font-hero font-extrabold tracking-[-0.02em] leading-[1.06] text-[#0f172a] dark:text-[#f8fafc]">
             Four specialists wired in the open.
           </h2>
           <p className="text-sm text-[#475569] dark:text-slate-300">
             Click any node or replay a recorded trace to watch real handoffs fire across Sūkṣma&apos;s topology — zero hidden prompts, zero fabricated thoughts.
           </p>
+          <div className="text-[11px] font-mono text-[#64748b] dark:text-slate-400">
+            01 / 04 · Visible multi-agent orchestration
+          </div>
         </div>
 
         {/* Scenario Controls */}
@@ -810,13 +801,12 @@ export const PhysicsEditorialBand: React.FC<{
       {/* Left: Monumental Watermarked Numbered Chapters (Zero 2×2 Box Soup!) */}
       <div className="lg:col-span-6 space-y-6">
         <div className="space-y-2.5">
-          <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-            <FlaskConical className="w-3.5 h-3.5" aria-hidden="true" />
-            02 · Deterministic Electronic Structure
-          </div>
           <h2 className="text-3xl sm:text-5xl font-hero font-extrabold tracking-[-0.02em] leading-[1.05] text-[#0f172a] dark:text-[#f8fafc]">
             Real SCF &amp; DFT. Never guessed.
           </h2>
+          <div className="text-[11px] font-mono text-[#64748b] dark:text-slate-400">
+            02 / 04 · Deterministic HF &amp; DFT electronic structure
+          </div>
           <div className="flex flex-wrap gap-2.5 pt-2">
             <button
               type="button"
@@ -1139,13 +1129,12 @@ export const ProtocolConsoleBand: React.FC<{
           />
           <div className="relative z-10 w-full p-6 sm:p-8 flex flex-col lg:flex-row lg:items-end justify-between gap-4">
             <div className="space-y-2 max-w-2xl">
-              <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-violet-300">
-                <Globe className="w-3.5 h-3.5" aria-hidden="true" />
-                04 · Open Agentic Web Oracle Console
-              </div>
               <h2 className="text-3xl sm:text-5xl font-hero font-extrabold tracking-[-0.02em] leading-[1.04] text-white">
                 Inspect every public contract live.
               </h2>
+              <div className="text-[11px] font-mono text-violet-200/80">
+                04 / 04 · Open Agentic Web · CORS · Ed25519
+              </div>
             </div>
             <div className="flex flex-wrap gap-2 shrink-0">
               <button
@@ -1307,14 +1296,11 @@ export const ClosingHorizonCta: React.FC<{
       className="pointer-events-none absolute -bottom-28 left-1/2 -translate-x-1/2 w-[680px] h-[260px] rounded-full blur-[110px] opacity-40 bg-gradient-to-r from-[#2563eb] via-[#8b5cf6] to-[#10b981]"
     />
     <div className="relative space-y-3 max-w-2xl mx-auto">
-      <div className="text-[11px] font-mono uppercase tracking-[0.2em] text-sky-300">
-        Zero Installs · Zero Hallucinations
-      </div>
       <h2 className="font-hero font-extrabold text-4xl sm:text-6xl leading-[1.02] tracking-[-0.02em] text-white">
         Open one tab. Run real physics.
       </h2>
       <p className="text-sm text-slate-300 max-w-lg mx-auto">
-        Jump straight into <code className="font-mono text-sky-300">/workbench</code> with your conversation, 3D molecule, and verification tools ready.
+        Zero installs. Zero hallucinations. Jump straight into <code className="font-mono text-sky-300">/workbench</code> with your conversation, 3D molecule, and verification tools ready.
       </p>
     </div>
     <div className="relative flex flex-wrap items-center justify-center gap-3">

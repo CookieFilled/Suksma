@@ -29,7 +29,6 @@ import {
   Code2,
   Home,
   Link2,
-  Sparkles,
 } from 'lucide-react';
 import {
   BENCHMARK_MOLECULES,
@@ -1025,15 +1024,9 @@ export default function App() {
         >
           {isLanding && (
             <div className="flex flex-wrap items-end justify-between gap-3 mb-3.5 px-0.5">
-              <div>
-                <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-[#4285F4]">
-                  <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-                  Try It First — Interactive Playground
-                </div>
-                <p className="text-sm text-[#475569] dark:text-[#cbd5e1] mt-0.5">
-                  Ask the Copilot on the right to solve any molecule — watch the 3D WebGL orbital structure on the left update live.
-                </p>
-              </div>
+              <p className="text-sm text-[#475569] dark:text-[#cbd5e1]">
+                <strong className="font-display font-semibold text-[#0f172a] dark:text-white">Try it live</strong> — ask the Copilot on the right to solve any molecule and watch the 3D WebGL orbital structure on the left update live.
+              </p>
               <button
                 type="button"
                 onClick={() => navigateTo('workbench', 'workbench')}
