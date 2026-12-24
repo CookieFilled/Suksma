@@ -260,8 +260,8 @@ const HeroTitleMorph: React.FC = () => {
   const [active, setActive] = useState(false);
 
   return (
-    <div className="space-y-1">
-      <h1 className="text-6xl sm:text-[5.25rem] font-hero font-extrabold tracking-[-0.02em] leading-[1.02] text-[#0f172a] dark:text-[#f8fafc]">
+    <div className="space-y-0">
+      <h1 className="text-[clamp(4rem,10.8vw,9.5rem)] font-hero font-extrabold tracking-[-0.025em] leading-[0.98] text-[#0f172a] dark:text-[#f8fafc]">
         <button
           type="button"
           data-testid="hero-title-morph"
@@ -273,7 +273,7 @@ const HeroTitleMorph: React.FC = () => {
           onBlur={() => setActive(false)}
           onClick={() => setActive((v) => !v)}
           style={{ perspective: '900px' }}
-          className="relative inline-grid place-items-start py-1.5 pr-4 text-left bg-transparent border-0 cursor-pointer select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4285F4]/60 rounded-xl"
+          className="relative inline-grid place-items-start py-1 pr-3 text-left bg-transparent border-0 cursor-pointer select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4285F4]/60 rounded-xl"
         >
           {/* Ambient radial prism glow that blooms during the quantum morph */}
           <motion.span
@@ -295,7 +295,7 @@ const HeroTitleMorph: React.FC = () => {
           <span
             lang="en"
             aria-hidden={active}
-            className="col-start-1 row-start-1 inline-flex items-baseline leading-[1.18] whitespace-nowrap"
+            className="col-start-1 row-start-1 inline-flex items-baseline leading-[1.12] whitespace-nowrap"
           >
             {EN_GLYPHS.map((ch, idx) => (
               <motion.span
@@ -365,7 +365,7 @@ const HeroTitleMorph: React.FC = () => {
               ease: REVEAL_EASE,
             }}
             style={{ willChange: 'transform, opacity, clip-path, filter' }}
-            className="relative col-start-1 row-start-1 inline-block leading-[1.24] whitespace-nowrap"
+            className="relative col-start-1 row-start-1 inline-block leading-[1.2] whitespace-nowrap"
           >
             <span className="font-hero font-extrabold brand-suksma-gradient bg-clip-text text-transparent">
               सूक्ष्म
@@ -404,7 +404,7 @@ const HeroTitleMorph: React.FC = () => {
               transform: 'skewX(-18deg)',
               mixBlendMode: 'screen',
             }}
-            className="pointer-events-none absolute top-0 bottom-0 left-0 w-16 blur-[3px]"
+            className="pointer-events-none absolute top-0 bottom-0 left-0 w-24 blur-[3px]"
           />
         </button>
       </h1>
