@@ -23,7 +23,6 @@ import {
   ChevronUp,
   ChevronDown,
   ChevronRight,
-  Terminal,
   ArrowRight,
   ArrowUpRight,
   Code2,
@@ -52,6 +51,7 @@ import {
   LandingStoryBelow,
 } from './components/LandingSections';
 import { useMotionEngine } from './motion/SmoothScrollProvider';
+import { formatPointGroup } from './utils/chemistryFormat';
 import { buildPermalinkSearch, parsePermalinkParams } from './utils/permalinks';
 import { downloadMoleculeCsv, downloadMoleculePdfSmart } from './utils/reportExport';
 
@@ -936,20 +936,24 @@ export default function App() {
             </button>
           </div>
 
-          {/* Center Frosted Command Palette Trigger */}
+          {/* Center Frosted Quick Open Trigger */}
           <button
             type="button"
             onClick={() => setPeriodicOpen(true)}
             title="Open Periodic Table (118 elements) or search targets"
-            className="rainbow-glass-track hidden md:flex items-center justify-between gap-2 w-full max-w-md h-6.5 px-2.5 rounded-md text-[11px] font-mono text-[#5c6370] dark:text-[#d4d7e0] transition-colors cursor-pointer"
+            className="rainbow-glass-track hidden md:flex items-center justify-between gap-2 w-full max-w-md h-7 px-3 rounded-lg text-[11px] font-mono text-[#5c6370] dark:text-[#d4d7e0] hover:border-[#4285F4]/50 transition-colors cursor-pointer"
           >
-            <span className="inline-flex items-center gap-1.5 truncate">
+            <span className="inline-flex items-center gap-2 truncate">
               <Search className="w-3 h-3 text-[#4285F4] shrink-0" aria-hidden="true" />
               <span className="truncate">
-                सूक्ष्म · {calculation ? `${calculation.name || calculation.molecule} (${calculation.formula})` : activeMoleculeForViewer} · {method}/{basis}
+                {calculation
+                  ? `${calculation.name || calculation.molecule} (${calculation.formula}) · ${method}/${basis}`
+                  : `${activeMoleculeForViewer} · ${method}/${basis}`}
               </span>
             </span>
-            <span className="text-[10px] opacity-70 shrink-0">Z=1..118</span>
+            <span className="text-[9.5px] px-1.5 py-0.5 rounded bg-black/[0.06] dark:bg-white/[0.08] text-[#64748b] dark:text-slate-300 shrink-0">
+              118 elements
+            </span>
           </button>
 
           {/* Right IDE Panel Controls & Magnetic Actions */}
@@ -997,8 +1001,8 @@ export default function App() {
             <button
               type="button"
               onClick={() => setRightSidebarOpen((v) => !v)}
-              aria-label="Toggle Copilot Side Bar"
-              title="Toggle Agentic Copilot"
+              aria-label="Toggle Sūtra Side Bar"
+              title="Toggle Sūtra"
               aria-pressed={rightSidebarOpen}
               className={`inline-flex p-1.5 rounded-md transition-colors cursor-pointer ${
                 rightSidebarOpen
@@ -1025,7 +1029,7 @@ export default function App() {
           {isLanding && (
             <div className="flex flex-wrap items-end justify-between gap-3 mb-3.5 px-0.5">
               <p className="text-sm text-[#475569] dark:text-[#cbd5e1]">
-                <strong className="font-display font-semibold text-[#0f172a] dark:text-white">Try it live</strong> — ask the Copilot on the right to solve any molecule and watch the 3D WebGL orbital structure on the left update live.
+                <strong className="font-display font-semibold text-[#0f172a] dark:text-white">Try it live</strong> — ask Sūtra on the right to solve any molecule and watch the 3D WebGL orbital structure on the left update live.
               </p>
               <button
                 type="button"
@@ -1129,18 +1133,18 @@ export default function App() {
             </div>
 
             {/* Single Dark / Light Theme Toggle at Left Bottom */}
-            <div className="flex flex-col items-center w-full border-t border-black/[0.08] dark:border-white/[0.09] pt-1">
+            <div className="flex flex-col items-center w-full border-t border-black/[0.08] dark:border-white/[0.09] pt-2 pb-1">
               <button
                 type="button"
                 title={darkMode ? 'Switch to light theme' : 'Switch to dark theme'}
                 aria-label={darkMode ? 'Switch to light theme' : 'Switch to dark theme'}
                 onClick={toggleTheme}
-                className="w-full h-11 flex items-center justify-center text-[#5c6370] dark:text-[#8b93a6] hover:text-[#0f172a] dark:hover:text-[#ffffff] transition-colors cursor-pointer"
+                className="w-8 h-8 rounded-lg border border-black/[0.09] dark:border-white/[0.11] bg-white/60 dark:bg-white/[0.04] hover:border-[#4285F4]/50 hover:bg-white dark:hover:bg-white/[0.09] flex items-center justify-center transition-colors cursor-pointer"
               >
                 {darkMode ? (
-                  <Sun className="w-5 h-5 text-[#FBBC05]" strokeWidth={1.75} aria-hidden="true" />
+                  <Sun className="w-4 h-4 text-amber-300" strokeWidth={1.9} aria-hidden="true" />
                 ) : (
-                  <Moon className="w-5 h-5 text-[#4285F4]" strokeWidth={1.75} aria-hidden="true" />
+                  <Moon className="w-4 h-4 text-[#4285F4]" strokeWidth={1.9} aria-hidden="true" />
                 )}
               </button>
             </div>
@@ -1156,12 +1160,12 @@ export default function App() {
                 : 'hidden'
             }
           >
-            <div className="h-9 px-3 flex items-center justify-between border-b border-black/[0.08] dark:border-white/[0.09] shrink-0">
+            <div className="h-10 px-3 flex items-center justify-between border-b border-black/[0.08] dark:border-white/[0.08] shrink-0">
               <span className="text-[11px] font-semibold tracking-wider uppercase text-[#5c6370] dark:text-[#cbd5e1]">
-                Explorer: Systems
+                Systems
               </span>
-              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-black/[0.05] dark:bg-white/[0.08] text-[#5c6370] dark:text-[#98a2b3]">
-                Z=1..118
+              <span className="text-[10px] font-mono text-[#64748b] dark:text-slate-400">
+                {SUPPORTED_MOLECULES.length} presets
               </span>
             </div>
 
@@ -1233,10 +1237,11 @@ export default function App() {
                     </div>
 
                     {systemMode === 'presets' && (
-                      <div className="space-y-0.5">
+                      <div className="space-y-1">
                         {SUPPORTED_MOLECULES.map((id: PresetMoleculeId) => {
                           const meta = MOLECULES[id];
                           const active = molecule === id;
+                          const pg = formatPointGroup(meta.pointGroup);
                           return (
                             <button
                               key={id}
@@ -1247,28 +1252,32 @@ export default function App() {
                                 setSpinMode('auto');
                               }}
                               title={meta.keyFeature}
-                              className={`w-full text-left px-2 py-1.5 rounded-[3px] border-l-2 transition-colors cursor-pointer ${
+                              className={`relative w-full text-left px-2.5 py-1.5 rounded-lg border transition-all cursor-pointer ${
                                 active
-                                  ? 'border-[#005fb8] dark:border-[#0078d4] bg-[#e4eef9] dark:bg-[#04395e] text-[#0f172a] dark:text-[#ffffff]'
-                                  : 'border-transparent text-[#1f2328] dark:text-[#cccccc] hover:bg-[#e8e8e8] dark:hover:bg-[#2a2d2e]'
+                                  ? 'border-[#4285F4]/45 bg-[#4285F4]/[0.1] dark:bg-[#4285F4]/[0.14] text-[#0f172a] dark:text-[#f8fafc] shadow-[inset_2px_0_0_#4285F4]'
+                                  : 'border-transparent text-[#1f2328] dark:text-[#cbd5e1] hover:bg-black/[0.04] dark:hover:bg-white/[0.05] hover:border-black/[0.06] dark:hover:border-white/[0.08]'
                               }`}
                             >
                               <div className="flex items-center justify-between gap-2">
-                                <span className="text-xs font-medium inline-flex items-center gap-1.5 truncate">
-                                  <FileCode2
-                                    className={`w-3.5 h-3.5 shrink-0 ${
-                                      active ? 'text-[#005fb8] dark:text-[#3794ff]' : 'text-[#616670] dark:text-[#858585]'
-                                    }`}
+                                <span className="text-[12px] font-medium inline-flex items-center gap-2 truncate">
+                                  <span
                                     aria-hidden="true"
+                                    className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                                      meta.isSymmetricNonpolar
+                                        ? 'bg-emerald-500/75'
+                                        : 'bg-sky-500'
+                                    }`}
                                   />
-                                  {meta.name}
+                                  <span className="truncate">{meta.name}</span>
                                 </span>
-                                <span className="text-[11px] font-mono text-[#616670] dark:text-[#9cdcfe] shrink-0">
-                                  {meta.formula}
+                                <span className="inline-flex items-center gap-1.5 shrink-0 font-mono">
+                                  <span className="text-[10.5px] text-[#005fb8] dark:text-[#7dd3fc]">
+                                    {meta.formula}
+                                  </span>
+                                  <span className="text-[9.5px] px-1.5 py-0.5 rounded bg-black/[0.05] dark:bg-white/[0.07] text-[#64748b] dark:text-slate-400 leading-none">
+                                    {pg}
+                                  </span>
                                 </span>
-                              </div>
-                              <div className="text-[10px] font-mono text-[#616670] dark:text-[#858585] pl-5 truncate">
-                                {meta.pointGroup} · {meta.keyFeature}
                               </div>
                             </button>
                           );
@@ -1514,7 +1523,7 @@ export default function App() {
                       className="overflow-hidden"
                     >
                       <div className="px-2.5 pb-3 pt-1 space-y-2.5">
-                    <div className="space-y-0.5">
+                    <div className="space-y-1">
                       {SUPPORTED_METHODS.map((m) => {
                         const active = method === m.type && basis === m.basis;
                         return (
@@ -1522,16 +1531,17 @@ export default function App() {
                             key={m.label}
                             type="button"
                             onClick={() => handleMethodPreset(m.type, m.basis)}
-                            className={`w-full text-left px-2 py-1.5 rounded-[3px] border-l-2 transition-colors cursor-pointer ${
+                            title={m.description}
+                            className={`w-full text-left px-2.5 py-1.5 rounded-lg border transition-all cursor-pointer flex items-center justify-between gap-2 ${
                               active
-                                ? 'border-[#005fb8] dark:border-[#0078d4] bg-[#e4eef9] dark:bg-[#04395e] text-[#0f172a] dark:text-[#ffffff]'
-                                : 'border-transparent text-[#1f2328] dark:text-[#cccccc] hover:bg-[#e8e8e8] dark:hover:bg-[#2a2d2e]'
+                                ? 'border-[#4285F4]/45 bg-[#4285F4]/[0.1] dark:bg-[#4285F4]/[0.14] text-[#0f172a] dark:text-[#f8fafc] shadow-[inset_2px_0_0_#4285F4]'
+                                : 'border-transparent text-[#1f2328] dark:text-[#cbd5e1] hover:bg-black/[0.04] dark:hover:bg-white/[0.05]'
                             }`}
                           >
-                            <div className="text-xs font-mono font-semibold">{m.label}</div>
-                            <div className="text-[10px] text-[#616670] dark:text-[#858585] truncate">
-                              {m.description}
-                            </div>
+                            <span className="text-[11.5px] font-mono font-semibold truncate">{m.label}</span>
+                            <span className="text-[9.5px] font-mono text-[#64748b] dark:text-slate-400 truncate max-w-[110px]">
+                              {m.type === 'B3LYP' ? 'DFT' : 'HF'}
+                            </span>
                           </button>
                         );
                       })}
@@ -1683,9 +1693,9 @@ export default function App() {
                       <strong className="text-[#0f172a] dark:text-white">{calculation.energy_hartree.toFixed(4)}</strong> Ha
                     </span>
                     <span className="text-[#005fb8] dark:text-[#4fc1ff] font-semibold">
-                      ΔE {calculation.gap_ev.toFixed(2)} eV
+                      ΔE {calculation.gap_ev.toFixed(3)} eV
                     </span>
-                    <span>μ {calculation.dipole_debye.toFixed(2)} D</span>
+                    <span>μ {calculation.dipole_debye.toFixed(3)} D</span>
                     <span
                       className={`px-1.5 py-0.5 rounded-full text-[9.5px] ${
                         calculation.engine_mode === 'pyscf'
@@ -2070,21 +2080,18 @@ export default function App() {
                       })}
                     </div>
 
-                    <div className="flex items-center gap-2 shrink-0">
-                      {calculation && (
+                    <div className="flex items-center gap-3 shrink-0">
+                      {calculation && inspectorTab !== 'orbitals' && (
                         <span className="hidden sm:inline text-[10.5px] font-mono text-[#5c6370] dark:text-[#98a2b3] tabular-nums">
-                          {inspectorTab === 'orbitals'
-                            ? `ΔE ${calculation.gap_ev.toFixed(2)} eV`
-                            : inspectorTab === 'scf'
-                              ? `${calculation.iterations} SCF cyc`
-                              : inspectorTab === 'dos'
-                                ? `${calculation.mo_energies_ev.length} MOs · σ 0.8 eV`
-                                : inspectorTab === 'charges'
-                                  ? `${calculation.atoms.length} atoms · μ ${calculation.dipole_debye.toFixed(2)} D`
-                                  : `${calculation.n_basis} AOs`}
+                          {inspectorTab === 'scf'
+                            ? `${calculation.iterations} SCF cyc`
+                            : inspectorTab === 'dos'
+                              ? `${calculation.mo_energies_ev.length} MOs · σ 0.8 eV`
+                              : inspectorTab === 'charges'
+                                ? `${calculation.atoms.length} atoms · μ ${calculation.dipole_debye.toFixed(3)} D`
+                                : `${calculation.n_basis} AOs`}
                         </span>
                       )}
-                      <Terminal className="w-3.5 h-3.5 text-[#5c6370] dark:text-[#8b93a6]" aria-hidden="true" />
                       <button
                         type="button"
                         onClick={() => setBottomPanelOpen((v) => !v)}

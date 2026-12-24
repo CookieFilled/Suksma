@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { motion } from 'motion/react';
 import { computeChargeScale, computeDosSpectrum } from '../utils/chartMath';
+import { formatPointGroup } from '../utils/chemistryFormat';
 import type { CalculationOutput } from '../types/quantum';
 
 const HA_TO_EV = 27.211386245988;
@@ -239,7 +240,7 @@ export const OrbitalAndScfCharts: React.FC<OrbitalAndScfProps> = ({
     >
       {showOrbitals && (
         <div className={fillHeight && mode === 'orbitals' ? 'h-full min-h-0 flex flex-col' : ''}>
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-1 shrink-0">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5 shrink-0">
             <div className="flex items-center gap-2 min-w-0">
               <h3 className="text-sm font-display font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
                 Frontier Orbitals
@@ -252,165 +253,239 @@ export const OrbitalAndScfCharts: React.FC<OrbitalAndScfProps> = ({
             </div>
             <div className="flex items-center gap-2">
               {renderSpinToggle('orbital')}
-              <span className="text-xs font-mono tabular-nums text-[#0071e3] dark:text-[#0a84ff] font-medium whitespace-nowrap shrink-0">
+              <span className="text-xs font-mono tabular-nums text-[#0071e3] dark:text-[#4fc1ff] font-semibold whitespace-nowrap shrink-0">
                 {isOpenShell ? `ΔE (${activeChannel}) = ` : 'ΔE = '}
                 {channelGapEv.toFixed(3)} eV
               </span>
             </div>
           </div>
-          <svg
-            viewBox="0 0 340 225"
-            preserveAspectRatio="xMidYMid meet"
+
+          <div
             className={
-              fillHeight && mode === 'orbitals'
-                ? 'w-full h-48 lg:h-auto lg:flex-1 lg:min-h-0'
-                : 'w-full h-48 2xl:h-56'
+              mode === 'orbitals'
+                ? fillHeight
+                  ? 'flex-1 min-h-0 grid grid-cols-1 md:grid-cols-12 gap-3 items-stretch'
+                  : 'grid grid-cols-1 md:grid-cols-12 gap-3 items-center'
+                : ''
             }
-            role="img"
-            aria-label="HOMO LUMO orbital energy ladder"
           >
-            {/* Horizontal gridlines */}
-            {[0, 0.25, 0.5, 0.75, 1].map((t) => {
-              const eVal = minE + t * spanE;
-              const gy = mapY(eVal);
-              return (
-                <g key={t}>
-                  <line
-                    x1="50"
-                    y1={gy}
-                    x2="188"
-                    y2={gy}
-                    className="stroke-black/[0.07] dark:stroke-white/[0.08]"
-                    strokeWidth="1"
-                    strokeDasharray={t === 0 || t === 1 ? undefined : '2 3'}
-                  />
-                  <text
-                    x="44"
-                    y={gy + 3}
-                    textAnchor="end"
-                    className="text-[8.5px] font-mono tabular-nums fill-[#8e8e93]"
-                  >
-                    {eVal.toFixed(0)}
-                  </text>
-                </g>
-              );
-            })}
-            <text x="8" y="16" className="text-[8px] font-mono fill-[#8e8e93]">
-              eV
-            </text>
-            <line
-              x1="50"
-              y1="20"
-              x2="50"
-              y2="206"
-              className="stroke-black/15 dark:stroke-white/15"
-              strokeWidth="1"
-            />
+            <div
+              className={
+                mode === 'orbitals'
+                  ? 'md:col-span-8 min-h-0 flex items-center'
+                  : ''
+              }
+            >
+              <svg
+                viewBox="0 0 460 225"
+                preserveAspectRatio="xMidYMid meet"
+                className={
+                  fillHeight && mode === 'orbitals'
+                    ? 'w-full h-44 md:h-full max-h-full'
+                    : 'w-full h-48 2xl:h-56'
+                }
+                role="img"
+                aria-label="HOMO LUMO orbital energy ladder"
+              >
+                <defs>
+                  <linearGradient id="mo-gap-grad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#ff9f0a" stopOpacity="0.14" />
+                    <stop offset="100%" stopColor="#0a84ff" stopOpacity="0.16" />
+                  </linearGradient>
+                </defs>
 
-            {/* Shaded HOMO-LUMO gap band + bracket */}
-            {homoMo && lumoMo && lumoMo.energy > homoMo.energy && (
-              <g aria-hidden="true">
-                <rect
-                  x="68"
-                  y={lumoMo.y}
-                  width="96"
-                  height={Math.max(1, homoMo.y - lumoMo.y)}
-                  className="fill-[#0071e3]/[0.07] dark:fill-[#0a84ff]/[0.11]"
-                />
+                {/* Horizontal gridlines spanning full widened plot */}
+                {[0, 0.25, 0.5, 0.75, 1].map((t) => {
+                  const eVal = minE + t * spanE;
+                  const gy = mapY(eVal);
+                  return (
+                    <g key={t}>
+                      <line
+                        x1="46"
+                        y1={gy}
+                        x2="292"
+                        y2={gy}
+                        className="stroke-black/[0.07] dark:stroke-white/[0.08]"
+                        strokeWidth="1"
+                        strokeDasharray={t === 0 || t === 1 ? undefined : '2 4'}
+                      />
+                      <text
+                        x="40"
+                        y={gy + 3}
+                        textAnchor="end"
+                        className="text-[8.5px] font-mono tabular-nums fill-[#8e8e93]"
+                      >
+                        {eVal.toFixed(0)}
+                      </text>
+                    </g>
+                  );
+                })}
+                <text x="8" y="15" className="text-[8.5px] font-mono fill-[#8e8e93]">
+                  eV
+                </text>
                 <line
-                  x1="60"
-                  y1={lumoMo.y}
-                  x2="60"
-                  y2={homoMo.y}
-                  className="stroke-[#0071e3]/70 dark:stroke-[#60a5fa]/70"
-                  strokeWidth="1.1"
+                  x1="46"
+                  y1="18"
+                  x2="46"
+                  y2="208"
+                  className="stroke-black/15 dark:stroke-white/15"
+                  strokeWidth="1"
                 />
-                <line x1="57" y1={lumoMo.y} x2="63" y2={lumoMo.y} className="stroke-[#0071e3]/70 dark:stroke-[#60a5fa]/70" strokeWidth="1.1" />
-                <line x1="57" y1={homoMo.y} x2="63" y2={homoMo.y} className="stroke-[#0071e3]/70 dark:stroke-[#60a5fa]/70" strokeWidth="1.1" />
-              </g>
-            )}
 
-            {positionedMOs.map((mo) => {
-              const y = mo.y;
-              const ly = mo.labelY;
-              const shifted = Math.abs(ly - y) > 1.5;
-              const isHovered = hoveredMoIdx === mo.idx;
-              const dimmed = hoveredMoIdx !== null && !isHovered;
-              const strokeClass = mo.isHomo
-                ? 'stroke-[#0071e3] dark:stroke-[#0a84ff]'
-                : mo.isLumo
-                  ? 'stroke-[#ff9f0a]'
-                  : mo.occ > 0
-                    ? 'stroke-[#1d1d1f] dark:stroke-[#d1d1d6]'
-                    : 'stroke-[#aeaeb2] dark:stroke-[#636366]';
-              const fillClass = mo.isHomo
-                ? 'fill-[#0071e3] dark:fill-[#0a84ff]'
-                : mo.isLumo
-                  ? 'fill-[#d97706] dark:fill-[#ff9f0a]'
-                  : mo.occ > 0
-                    ? 'fill-[#1d1d1f] dark:fill-[#d1d1d6]'
-                    : 'fill-[#6e6e73] dark:fill-[#8e8e93]';
-              const spinGlyph = isOpenShell ? (activeChannel === 'alpha' ? '↑' : '↓') : '↑↓';
-              return (
-                <g
-                  key={mo.idx}
-                  opacity={dimmed ? 0.35 : 1}
-                  className="transition-opacity cursor-pointer"
-                  onMouseEnter={() => setHoveredMoIdx(mo.idx)}
-                  onMouseLeave={() => setHoveredMoIdx(null)}
-                >
-                  <line
-                    x1="68"
-                    y1={y}
-                    x2="164"
-                    y2={y}
-                    stroke="transparent"
-                    strokeWidth="12"
-                  />
-                  <line
-                    x1="68"
-                    y1={y}
-                    x2="164"
-                    y2={y}
-                    className={strokeClass}
-                    strokeWidth={isHovered ? 3.5 : mo.isHomo || mo.isLumo ? 2.6 : 1.9}
-                    strokeDasharray={mo.occ > 0 ? undefined : '4 3'}
-                  />
-                  {shifted && (
-                    <line
-                      x1="164"
-                      y1={y}
-                      x2="180"
-                      y2={ly}
-                      className={strokeClass}
-                      strokeWidth="0.9"
-                      strokeOpacity="0.65"
+                {/* Shaded HOMO-LUMO gap band + bracket */}
+                {homoMo && lumoMo && lumoMo.energy > homoMo.energy && (
+                  <g aria-hidden="true">
+                    <rect
+                      x="68"
+                      y={lumoMo.y}
+                      width="206"
+                      height={Math.max(1, homoMo.y - lumoMo.y)}
+                      fill="url(#mo-gap-grad)"
+                      rx="3"
                     />
-                  )}
-                  {mo.occ > 0 && (
-                    <text
-                      x="116"
-                      y={y - 3.5}
-                      textAnchor="middle"
-                      className="text-[9.5px] font-mono fill-[#1d1d1f] dark:fill-[#e5e5ea]"
+                    <line
+                      x1="58"
+                      y1={lumoMo.y}
+                      x2="58"
+                      y2={homoMo.y}
+                      className="stroke-[#0071e3]/75 dark:stroke-[#60a5fa]/75"
+                      strokeWidth="1.2"
+                    />
+                    <line x1="54" y1={lumoMo.y} x2="62" y2={lumoMo.y} className="stroke-[#0071e3]/75 dark:stroke-[#60a5fa]/75" strokeWidth="1.2" />
+                    <line x1="54" y1={homoMo.y} x2="62" y2={homoMo.y} className="stroke-[#0071e3]/75 dark:stroke-[#60a5fa]/75" strokeWidth="1.2" />
+                    {homoMo.y - lumoMo.y > 22 && (
+                      <text
+                        x="171"
+                        y={(homoMo.y + lumoMo.y) / 2 + 3.5}
+                        textAnchor="middle"
+                        className="text-[9.5px] font-mono font-semibold fill-[#005fb8] dark:fill-[#7dd3fc]"
+                      >
+                        ΔE {channelGapEv.toFixed(3)} eV
+                      </text>
+                    )}
+                  </g>
+                )}
+
+                {positionedMOs.map((mo) => {
+                  const y = mo.y;
+                  const ly = mo.labelY;
+                  const shifted = Math.abs(ly - y) > 1.5;
+                  const isHovered = hoveredMoIdx === mo.idx;
+                  const dimmed = hoveredMoIdx !== null && !isHovered;
+                  const strokeClass = mo.isHomo
+                    ? 'stroke-[#0071e3] dark:stroke-[#38bdf8]'
+                    : mo.isLumo
+                      ? 'stroke-[#d97706] dark:stroke-[#fbbf24]'
+                      : mo.occ > 0
+                        ? 'stroke-[#1d1d1f] dark:stroke-[#d1d1d6]'
+                        : 'stroke-[#94a3b8] dark:stroke-[#64748b]';
+                  const fillClass = mo.isHomo
+                    ? 'fill-[#0071e3] dark:fill-[#38bdf8]'
+                    : mo.isLumo
+                      ? 'fill-[#d97706] dark:fill-[#fbbf24]'
+                      : mo.occ > 0
+                        ? 'fill-[#1d1d1f] dark:fill-[#e2e8f0]'
+                        : 'fill-[#6e6e73] dark:fill-[#94a3b8]';
+                  const spinGlyph = isOpenShell ? (activeChannel === 'alpha' ? '↑' : '↓') : '↑↓';
+                  return (
+                    <g
+                      key={mo.idx}
+                      opacity={dimmed ? 0.35 : 1}
+                      className="transition-opacity cursor-pointer"
+                      onMouseEnter={() => setHoveredMoIdx(mo.idx)}
+                      onMouseLeave={() => setHoveredMoIdx(null)}
                     >
-                      {spinGlyph} ({mo.occ})
-                    </text>
-                  )}
-                  <text
-                    x="184"
-                    y={ly + 3.5}
-                    className={`text-[9.5px] font-mono tabular-nums ${fillClass} ${isHovered ? 'font-semibold' : ''}`}
-                  >
-                    {mo.label} ({mo.energy.toFixed(2)} eV)
-                  </text>
-                  <title>
-                    {mo.label} (MO {mo.idx + 1}): {mo.energy.toFixed(4)} eV / {(mo.energy / HA_TO_EV).toFixed(6)} Ha (occ={mo.occ})
-                  </title>
-                </g>
-              );
-            })}
-          </svg>
+                      <line x1="68" y1={y} x2="274" y2={y} stroke="transparent" strokeWidth="12" />
+                      <line
+                        x1="68"
+                        y1={y}
+                        x2="274"
+                        y2={y}
+                        className={strokeClass}
+                        strokeWidth={isHovered ? 3.5 : mo.isHomo || mo.isLumo ? 2.6 : 1.9}
+                        strokeDasharray={mo.occ > 0 ? undefined : '5 4'}
+                      />
+                      {shifted && (
+                        <line
+                          x1="274"
+                          y1={y}
+                          x2="292"
+                          y2={ly}
+                          className={strokeClass}
+                          strokeWidth="0.9"
+                          strokeOpacity="0.65"
+                        />
+                      )}
+                      {mo.occ > 0 && (() => {
+                        const occupiedList = positionedMOs.filter((m) => m.occ > 0);
+                        const occOrder = occupiedList.indexOf(mo);
+                        const aboveClose = positionedMOs.some((other) => other.idx !== mo.idx && other.y < y && y - other.y < 15);
+                        const belowClose = positionedMOs.some((other) => other.idx !== mo.idx && other.y > y && other.y - y < 15);
+                        const textY = aboveClose && !belowClose ? y + 10 : y - 4;
+                        const textX = aboveClose || belowClose || occOrder > 0 ? (occOrder % 2 === 0 ? 116 : 226) : 171;
+                        return (
+                          <text
+                            x={textX}
+                            y={textY}
+                            textAnchor="middle"
+                            className="text-[9px] font-mono fill-[#1d1d1f] dark:fill-[#e5e5ea]"
+                          >
+                            {spinGlyph} ({mo.occ})
+                          </text>
+                        );
+                      })()}
+                      <text
+                        x="297"
+                        y={ly + 3.5}
+                        className={`text-[10px] font-mono tabular-nums ${fillClass} ${isHovered ? 'font-semibold' : ''}`}
+                      >
+                        {mo.label} ({mo.energy.toFixed(2)} eV)
+                      </text>
+                      <title>
+                        {mo.label} (MO {mo.idx + 1}): {mo.energy.toFixed(4)} eV / {(mo.energy / HA_TO_EV).toFixed(6)} Ha (occ={mo.occ})
+                      </title>
+                    </g>
+                  );
+                })}
+              </svg>
+            </div>
+
+            {mode === 'orbitals' && (
+              <div className="hidden md:flex md:col-span-4 flex-col justify-center gap-2 min-w-0">
+                <div className="grid grid-cols-2 gap-1.5">
+                  <div className="rounded-lg border border-sky-500/20 bg-sky-500/[0.06] dark:bg-sky-500/[0.08] px-2.5 py-1.5 min-w-0">
+                    <div className="text-[9px] font-mono text-sky-700/85 dark:text-sky-300/85">HOMO</div>
+                    <div className="text-[11.5px] font-mono font-semibold text-[#0f172a] dark:text-[#f8fafc] tabular-nums truncate">
+                      {homoEv.toFixed(3)} eV
+                    </div>
+                  </div>
+                  <div className="rounded-lg border border-amber-500/20 bg-amber-500/[0.06] dark:bg-amber-500/[0.08] px-2.5 py-1.5 min-w-0">
+                    <div className="text-[9px] font-mono text-amber-700/85 dark:text-amber-300/85">LUMO</div>
+                    <div className="text-[11.5px] font-mono font-semibold text-[#0f172a] dark:text-[#f8fafc] tabular-nums truncate">
+                      {lumoEv.toFixed(3)} eV
+                    </div>
+                  </div>
+                  <div className="rounded-lg border border-black/[0.07] dark:border-white/[0.09] bg-black/[0.025] dark:bg-white/[0.03] px-2.5 py-1.5 min-w-0">
+                    <div className="text-[9px] font-mono text-[#64748b] dark:text-slate-400">Electrons</div>
+                    <div className="text-[11.5px] font-mono font-semibold text-[#0f172a] dark:text-[#f8fafc] tabular-nums">
+                      {calculation.n_electrons} · {calculation.n_basis} AOs
+                    </div>
+                  </div>
+                  <div className="rounded-lg border border-black/[0.07] dark:border-white/[0.09] bg-black/[0.025] dark:bg-white/[0.03] px-2.5 py-1.5 min-w-0">
+                    <div className="text-[9px] font-mono text-[#64748b] dark:text-slate-400">Symmetry</div>
+                    <div className="text-[11.5px] font-mono font-semibold text-[#0f172a] dark:text-[#f8fafc]">
+                      {formatPointGroup(calculation.point_group)} · {calculation.spin_treatment || calculation.method}
+                    </div>
+                  </div>
+                </div>
+                <div className="rounded-lg border border-black/[0.07] dark:border-white/[0.08] bg-black/[0.02] dark:bg-white/[0.025] px-2.5 py-1.5 text-[10px] font-mono text-[#64748b] dark:text-slate-400 truncate">
+                  {hoveredMo
+                    ? `${hoveredMo.label} · ${(hoveredMo.energy / HA_TO_EV).toFixed(5)} Ha · occ ${hoveredMo.occ}`
+                    : 'Hover an MO bar for exact Ha & occ'}
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       )}
 

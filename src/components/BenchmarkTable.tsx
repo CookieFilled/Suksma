@@ -98,7 +98,7 @@ export const BenchmarkTable: React.FC<BenchmarkTableProps> = ({
           <p className="text-xs font-mono text-[#616670] dark:text-[#858585]">
             {running
               ? 'Solving 10 electronic-structure problems across HF/STO-3G and B3LYP/6-31G*...'
-              : 'No benchmark suite executed yet. Run the 5x2 benchmark matrix or ask Copilot to execute all molecules.'}
+              : 'No benchmark suite executed yet. Run the 5x2 benchmark matrix or ask Sūtra to execute all molecules.'}
           </p>
         </div>
       ) : (

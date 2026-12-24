@@ -456,7 +456,7 @@ export const MoleculeSvgView: React.FC<MoleculeSvgViewProps> = ({
                   fontFamily="var(--font-mono)"
                   fill={isDark ? '#4fc1ff' : '#005fb8'}
                 >
-                  mu = {projection.dipole.magnitude.toFixed(3)} D
+                  μ = {projection.dipole.magnitude.toFixed(3)} D
                 </text>
               </g>
             )}

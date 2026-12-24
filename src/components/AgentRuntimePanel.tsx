@@ -738,7 +738,7 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
       data-sidebar-tab={sidebarTab}
       data-chat-empty={isEmptyChat && sidebarTab === 'chat' ? 'true' : 'false'}
       data-turn-active={turnActive ? 'true' : 'false'}
-      aria-label="Open Agentic Web Assistant"
+      aria-label="Sūtra AI Assistant"
       className="relative flex flex-col h-full min-h-0 overflow-hidden"
     >
       {/* Subtle Quantum Ambient Wash (behind borderless chat canvas) */}
@@ -757,10 +757,10 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
           <Sparkles className="w-3.5 h-3.5 text-[#4285F4] shrink-0" aria-hidden="true" />
           <MaskedText
             as="h2"
-            text="Copilot"
+            text="Sūtra"
             immediate
             delay={0.04}
-            className="text-[11px] font-semibold tracking-wider uppercase text-[#1f2328] dark:text-[#f1f5f9] shrink-0"
+            className="text-[11.5px] font-semibold tracking-wider uppercase text-[#1f2328] dark:text-[#f1f5f9] shrink-0"
           />
           {bootedOk && (
             <span
@@ -914,7 +914,7 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
                 Gap
               </div>
               <div className="text-[10.5px] font-mono font-semibold text-[#0f172a] dark:text-[#f8fafc] tabular-nums truncate">
-                {latestCalculation ? `${latestCalculation.gap_ev.toFixed(2)} eV` : '—'}
+                {latestCalculation ? `${latestCalculation.gap_ev.toFixed(3)} eV` : '—'}
               </div>
             </div>
             <div className="rounded-lg bg-emerald-500/[0.06] dark:bg-emerald-500/[0.08] border border-emerald-500/15 px-2 py-1 min-w-0">

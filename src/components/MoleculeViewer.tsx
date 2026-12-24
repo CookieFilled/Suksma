@@ -5,6 +5,7 @@ import { Magnetic } from './Magnetic';
 import { MoleculeSvgView } from './MoleculeSvgView';
 import { resolveSystemSpec } from '../quantum/constants';
 import { getElementBySymbol } from '../quantum/elements';
+import { formatPointGroup } from '../utils/chemistryFormat';
 import { useMotionEngine } from '../motion/SmoothScrollProvider';
 import {
   buildCenteredMoleculeGeometry,
@@ -335,7 +336,7 @@ export const MoleculeViewer: React.FC<MoleculeViewerProps> = ({
             {viewEngine === 'svg' ? 'SVG Molecular Diagram' : '3D Molecular Viewport'}
           </h3>
           <span className="text-[11px] font-mono text-[#616670] dark:text-[#858585] truncate">
-            {displayName} ({displayFormula}) · PG {displayPointGroup}
+            {displayName} ({displayFormula}) · PG {formatPointGroup(displayPointGroup)}
           </span>
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
@@ -393,8 +394,8 @@ export const MoleculeViewer: React.FC<MoleculeViewerProps> = ({
 
       {/* Non-Blurred Crisp WebGL / SVG Stage inside Prismatic Frame */}
       <div
-        className={`prism-stage-frame bg-white/45 dark:bg-[#111420]/65 overflow-hidden ${
-          fillHeight ? 'flex-1 min-h-[150px] flex flex-col' : ''
+        className={`prism-stage-frame bg-white/55 dark:bg-[#0b101d]/80 overflow-hidden ${
+          fillHeight ? 'flex-1 min-h-[168px] flex flex-col' : ''
         }`}
       >
         <div
@@ -407,9 +408,19 @@ export const MoleculeViewer: React.FC<MoleculeViewerProps> = ({
           role="img"
           aria-label={`Interactive ${viewEngine === 'svg' ? 'SVG vector' : '3D'} molecular model of ${displayName}`}
           className={`relative w-full cursor-grab active:cursor-grabbing select-none touch-none overflow-hidden ${
-            fillHeight ? 'h-60 lg:h-full lg:flex-1 min-h-[150px]' : 'h-60 2xl:h-72'
+            fillHeight ? 'h-64 lg:h-full lg:flex-1 min-h-[168px]' : 'h-64 2xl:h-72'
           }`}
         >
+          {/* Soft ambient halo behind the molecule matching hero stage depth */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0"
+            style={{
+              background:
+                'radial-gradient(48% 58% at 50% 48%, rgba(66,133,244,0.16) 0%, rgba(139,92,246,0.08) 46%, transparent 78%)',
+            }}
+          />
+
           {/* Keep WebGL mount node attached so 3D <-> SVG switching preserves the GPU context */}
           <div
             ref={canvasMountRef}
@@ -427,14 +438,14 @@ export const MoleculeViewer: React.FC<MoleculeViewerProps> = ({
                   }}
                   className="absolute top-0 left-0 flex flex-col items-center leading-none opacity-0 will-change-transform"
                 >
-                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[3px] border border-[#cecece] dark:border-[#3c3c3c] bg-white/95 dark:bg-[#1e1e1e]/95 text-[10px] font-mono leading-none text-[#1f2328] dark:text-[#cccccc] whitespace-nowrap">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-black/[0.1] dark:border-white/[0.16] bg-white/90 dark:bg-[#111827]/88 backdrop-blur-md text-[10px] font-mono leading-none text-[#1f2328] dark:text-[#e2e8f0] shadow-sm whitespace-nowrap">
                     <span
                       style={{ backgroundColor: badge.cpk }}
-                      className="w-1.5 h-1.5 rounded-[2px] border border-black/20 shrink-0"
+                      className="w-1.5 h-1.5 rounded-full border border-black/20 shrink-0"
                     />
                     <span className="font-semibold">{badge.symbol}</span>
                     {badge.charge !== null && renderMode === 'ball-stick' && (
-                      <span className="text-[9px] tabular-nums text-[#616670] dark:text-[#858585]">
+                      <span className="text-[9px] tabular-nums text-[#616670] dark:text-[#94a3b8]">
                         {badge.charge >= 0 ? '+' : ''}
                         {badge.charge.toFixed(2)}
                       </span>
@@ -445,9 +456,9 @@ export const MoleculeViewer: React.FC<MoleculeViewerProps> = ({
               {showDipoleLabel && (
                 <div
                   ref={dipoleLabelRef}
-                  className="absolute top-0 left-0 px-1.5 py-0.5 rounded-[3px] border border-[#005fb8]/40 dark:border-[#0078d4]/60 bg-white/95 dark:bg-[#1e1e1e]/95 text-[10px] font-mono font-semibold tabular-nums text-[#005fb8] dark:text-[#4fc1ff] whitespace-nowrap opacity-0 will-change-transform"
+                  className="absolute top-0 left-0 px-2 py-0.5 rounded-full border border-[#4285F4]/40 dark:border-[#38bdf8]/50 bg-white/92 dark:bg-[#0f172a]/90 backdrop-blur-md text-[10px] font-mono font-semibold tabular-nums text-[#005fb8] dark:text-[#7dd3fc] shadow-sm whitespace-nowrap opacity-0 will-change-transform"
                 >
-                  mu = {dipoleMag.toFixed(3)} D
+                  μ = {dipoleMag.toFixed(3)} D
                 </div>
               )}
             </div>
@@ -506,13 +517,13 @@ export const MoleculeViewer: React.FC<MoleculeViewerProps> = ({
 
           {/* Shared HOMO / LUMO Phase Legend (for both WebGL 3D and SVG modes) */}
           {(renderMode === 'homo' || renderMode === 'lumo') && (viewEngine === 'svg' || !webglFailed) && (
-            <div className="absolute top-2.5 left-2.5 pointer-events-none inline-flex items-center gap-2.5 px-2.5 py-1 rounded-[4px] border border-[#cecece] dark:border-[#3c3c3c] bg-white/95 dark:bg-[#181818]/95 text-[10px] font-mono text-[#1f2328] dark:text-[#cccccc]">
+            <div className="absolute top-2.5 left-2.5 pointer-events-none inline-flex items-center gap-2.5 px-2.5 py-1 rounded-full border border-black/[0.09] dark:border-white/[0.14] bg-white/90 dark:bg-[#0f172a]/88 backdrop-blur-md text-[10px] font-mono text-[#1f2328] dark:text-[#e2e8f0]">
               <span className="inline-flex items-center gap-1">
-                <span className="w-2 h-2 rounded-[2px] bg-[#2563eb] dark:bg-[#38bdf8]" />
+                <span className="w-2 h-2 rounded-full bg-[#2563eb] dark:bg-[#38bdf8]" />
                 +
               </span>
               <span className="inline-flex items-center gap-1">
-                <span className="w-2 h-2 rounded-[2px] bg-[#e11d48] dark:bg-[#fb7185]" />
+                <span className="w-2 h-2 rounded-full bg-[#e11d48] dark:bg-[#fb7185]" />
                 -
               </span>
               {activeOrbital ? (
@@ -527,15 +538,96 @@ export const MoleculeViewer: React.FC<MoleculeViewerProps> = ({
               )}
             </div>
           )}
+
+          {/* Floating Translucent Glass Controls inside bottom edge on desktop */}
+          <div className="hidden sm:flex absolute bottom-2.5 inset-x-2.5 items-center justify-between gap-2 pointer-events-none z-10">
+            <div
+              role="group"
+              aria-label="3D Render style"
+              className="pointer-events-auto relative inline-flex items-center rounded-full rainbow-glass-track backdrop-blur-xl p-0.5 text-[10.5px] shadow-md"
+            >
+              {(
+                [
+                  { id: 'ball-stick', label: 'Ball & Stick' },
+                  { id: 'space-fill', label: 'Space-Fill' },
+                  { id: 'homo', label: 'HOMO' },
+                  { id: 'lumo', label: 'LUMO' },
+                ] as const
+              ).map((opt) => {
+                const active = renderMode === opt.id;
+                const disabled =
+                  (opt.id === 'homo' && frontierOrbitals !== null && !frontierOrbitals.homo) ||
+                  (opt.id === 'lumo' && frontierOrbitals !== null && !frontierOrbitals.lumo);
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    disabled={disabled}
+                    onClick={() => setRenderMode(opt.id)}
+                    aria-pressed={active}
+                    className={`relative px-2.5 py-1 rounded-full font-mono transition-colors z-10 whitespace-nowrap disabled:opacity-35 cursor-pointer ${
+                      active
+                        ? 'text-[#0f172a] dark:text-[#ffffff] font-semibold'
+                        : 'text-[#5c6370] dark:text-[#cbd5e1] hover:text-[#0f172a] dark:hover:text-[#ffffff]'
+                    }`}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="viewer-render-pill-float"
+                        transition={{ type: 'spring', stiffness: 440, damping: 34 }}
+                        className="absolute inset-0 rounded-full rainbow-glass-pill -z-10"
+                      />
+                    )}
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="pointer-events-auto inline-flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setShowLabels((v) => !v)}
+                aria-pressed={showLabels}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border backdrop-blur-xl text-[10.5px] font-mono transition-colors cursor-pointer shadow-md ${
+                  showLabels
+                    ? 'bg-[#4285F4]/20 border-[#4285F4]/55 text-[#005fb8] dark:text-[#dbeafe]'
+                    : 'bg-white/75 dark:bg-[#0f1626]/75 border-black/[0.1] dark:border-white/[0.14] text-[#5c6370] dark:text-[#cbd5e1] hover:text-[#0f172a] dark:hover:text-white'
+                }`}
+              >
+                <Tag className="w-3 h-3" aria-hidden="true" />
+                Labels
+              </button>
+              <div className="inline-flex items-center rounded-full border border-black/[0.1] dark:border-white/[0.14] bg-white/75 dark:bg-[#0f1626]/75 backdrop-blur-xl shadow-md overflow-hidden">
+                <button
+                  type="button"
+                  onClick={handleZoomOut}
+                  aria-label="Zoom out molecule"
+                  className="px-2 py-1 text-[#5c6370] dark:text-[#cbd5e1] hover:bg-black/[0.06] dark:hover:bg-white/[0.08] transition-colors cursor-pointer"
+                >
+                  <Minus className="w-3 h-3" aria-hidden="true" />
+                </button>
+                <span className="h-3.5 w-px bg-black/[0.1] dark:bg-white/[0.14]" aria-hidden="true" />
+                <button
+                  type="button"
+                  onClick={handleZoomIn}
+                  aria-label="Zoom in molecule"
+                  className="px-2 py-1 text-[#5c6370] dark:text-[#cbd5e1] hover:bg-black/[0.06] dark:hover:bg-white/[0.08] transition-colors cursor-pointer"
+                >
+                  <Plus className="w-3 h-3" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
-      {/* Crisp IDE Render Mode Toolbar + Telemetry Footer */}
-      <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
+      {/* Mobile Compact Render Controls (< sm) */}
+      <div className="flex sm:hidden flex-wrap items-center justify-between gap-2 shrink-0">
         <div
           role="group"
           aria-label="3D Render style"
-          className="relative inline-flex items-center rounded-md rainbow-glass-track p-0.5 text-[11px]"
+          className="relative inline-flex items-center rounded-full rainbow-glass-track p-0.5 text-[10.5px]"
         >
           {(
             [
@@ -556,17 +648,17 @@ export const MoleculeViewer: React.FC<MoleculeViewerProps> = ({
                 disabled={disabled}
                 onClick={() => setRenderMode(opt.id)}
                 aria-pressed={active}
-                className={`relative px-2.5 py-1 rounded-[5px] font-mono transition-colors z-10 whitespace-nowrap disabled:opacity-35 cursor-pointer ${
+                className={`relative px-2 py-0.5 rounded-full font-mono transition-colors z-10 whitespace-nowrap disabled:opacity-35 cursor-pointer ${
                   active
-                    ? 'text-[#0f172a] dark:text-[#ffffff] font-medium'
-                    : 'text-[#5c6370] dark:text-[#8b93a6] hover:text-[#0f172a] dark:hover:text-[#ffffff]'
+                    ? 'text-[#0f172a] dark:text-[#ffffff] font-semibold'
+                    : 'text-[#5c6370] dark:text-[#8b93a6]'
                 }`}
               >
                 {active && (
                   <motion.span
-                    layoutId="viewer-render-pill"
+                    layoutId="viewer-render-pill-mobile"
                     transition={{ type: 'spring', stiffness: 440, damping: 34 }}
-                    className="absolute inset-0 rounded-[5px] rainbow-glass-pill -z-10"
+                    className="absolute inset-0 rounded-full rainbow-glass-pill -z-10"
                   />
                 )}
                 {opt.label}
@@ -575,40 +667,19 @@ export const MoleculeViewer: React.FC<MoleculeViewerProps> = ({
           })}
         </div>
 
-        <div className="inline-flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => setShowLabels((v) => !v)}
-            aria-pressed={showLabels}
-            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[4px] border text-[11px] font-mono transition-colors cursor-pointer ${
-              showLabels
-                ? 'bg-[#e4eef9] dark:bg-[#04395e] border-[#005fb8]/50 dark:border-[#0078d4] text-[#005fb8] dark:text-[#ffffff]'
-                : 'bg-[#f8f8f8] dark:bg-[#252526] border-[#cecece] dark:border-[#3c3c3c] text-[#616670] dark:text-[#858585] hover:text-[#1f2328] dark:hover:text-[#ffffff]'
-            }`}
-          >
-            <Tag className="w-3 h-3" aria-hidden="true" />
-            Labels
-          </button>
-          <div className="inline-flex items-center rounded-[4px] border border-[#cecece] dark:border-[#3c3c3c] bg-[#f8f8f8] dark:bg-[#252526]">
-            <button
-              type="button"
-              onClick={handleZoomOut}
-              aria-label="Zoom out molecule"
-              className="p-1.5 text-[#616670] dark:text-[#cccccc] hover:bg-[#e8e8e8] dark:hover:bg-[#2a2d2e] transition-colors cursor-pointer"
-            >
-              <Minus className="w-3 h-3" aria-hidden="true" />
-            </button>
-            <span className="h-4 w-px bg-[#cecece] dark:bg-[#3c3c3c]" aria-hidden="true" />
-            <button
-              type="button"
-              onClick={handleZoomIn}
-              aria-label="Zoom in molecule"
-              className="p-1.5 text-[#616670] dark:text-[#cccccc] hover:bg-[#e8e8e8] dark:hover:bg-[#2a2d2e] transition-colors cursor-pointer"
-            >
-              <Plus className="w-3 h-3" aria-hidden="true" />
-            </button>
-          </div>
-        </div>
+        <button
+          type="button"
+          onClick={() => setShowLabels((v) => !v)}
+          aria-pressed={showLabels}
+          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10.5px] font-mono transition-colors cursor-pointer ${
+            showLabels
+              ? 'bg-[#4285F4]/15 border-[#4285F4]/50 text-[#005fb8] dark:text-[#dbeafe]'
+              : 'bg-white/75 dark:bg-[#0f1626]/75 border-black/[0.1] dark:border-white/[0.14] text-[#5c6370] dark:text-[#cbd5e1]'
+          }`}
+        >
+          <Tag className="w-3 h-3" aria-hidden="true" />
+          Labels
+        </button>
       </div>
 
       {/* Inline Geometry Summary */}
