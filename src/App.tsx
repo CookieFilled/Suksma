@@ -2409,7 +2409,7 @@ export default function App() {
                   onClick={() => navigateTo('workbench', 'workbench')}
                   className="qb-interactive rainbow-cta-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium whitespace-nowrap cursor-pointer"
                 >
-                  <span>Open Full Workbench</span>
+                  <span>Launch Full IDE</span>
                   <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
               </div>

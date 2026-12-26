@@ -116,11 +116,8 @@ interface LandingNavbarProps {
 
 const NAV_ITEMS = [
   { id: 'playground', label: 'Try Live' },
-  { id: 'mission-story', label: 'Audience' },
   { id: 'metrics-story', label: 'Numbers' },
-  { id: 'agents-story', label: 'Agents' },
   { id: 'physics-story', label: 'Physics' },
-  { id: 'reports-story', label: 'Reports' },
   { id: 'protocol-story', label: 'Protocol' },
 ] as const;
 

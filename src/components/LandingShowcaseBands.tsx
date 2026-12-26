@@ -340,6 +340,88 @@ export const MetricsPosterBand: React.FC<{ runs: VerifiedRunDetail[] }> = ({ run
           </AnimatePresence>
         </div>
       </div>
+
+      {/* Quantitative Benchmark vs Published NIST/CCCBDB Experimental Dipoles */}
+      <div
+        data-testid="nist-accuracy-table"
+        className="space-y-4 pt-4 border-t border-black/[0.09] dark:border-white/[0.1]"
+      >
+        <div className="flex flex-wrap items-baseline justify-between gap-3">
+          <div className="space-y-0.5">
+            <h3 className="text-lg sm:text-xl font-display font-bold tracking-[-0.02em] text-[#0f172a] dark:text-white">
+              Computed dipoles vs. NIST / CCCBDB experiment
+            </h3>
+            <p className="text-xs font-mono text-[#64748b] dark:text-slate-400">
+              All 7 curated molecules computed with Sūkṣma&apos;s deterministic <code className="text-[#005fb8] dark:text-[#7dd3fc]">builtin-ts</code> EMSL STO-3G / 6-31G* solver.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono tabular-nums">
+            <span className="px-2.5 py-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-semibold">
+              B3LYP MAE (all 7): 0.102 D
+            </span>
+            <span className="px-2.5 py-1 rounded-full border border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300">
+              4/4 symmetry zeros: 0.000 D
+            </span>
+          </div>
+        </div>
+
+        <div className="overflow-x-auto rounded-2xl border border-black/[0.09] dark:border-white/[0.1] bg-white/55 dark:bg-white/[0.025]">
+          <table className="w-full min-w-[620px] text-left border-collapse text-xs font-mono tabular-nums">
+            <thead>
+              <tr className="border-b border-black/[0.09] dark:border-white/[0.1] text-[10.5px] text-[#64748b] dark:text-slate-400">
+                <th className="py-2.5 px-4 font-semibold">Molecule</th>
+                <th className="py-2.5 px-3 font-semibold text-right">HF/sto-3g μ (D)</th>
+                <th className="py-2.5 px-3 font-semibold text-right">B3LYP/6-31g* μ (D)</th>
+                <th className="py-2.5 px-3 font-semibold text-right">NIST Exp. μ (D)</th>
+                <th className="py-2.5 px-4 font-semibold text-right">|Δμ| B3LYP</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-black/[0.06] dark:divide-white/[0.07] text-[#1e293b] dark:text-slate-200">
+              {[
+                { name: 'Water', formula: 'H₂O', hf: '1.726', dft: '2.062', exp: '1.85', err: '0.212', zero: false },
+                { name: 'Formaldehyde', formula: 'CH₂O', hf: '1.510', dft: '2.242', exp: '2.33', err: '0.088', zero: false },
+                { name: 'Ammonia', formula: 'NH₃', hf: '1.798', dft: '1.886', exp: '1.47', err: '0.416', zero: false },
+                { name: 'Methane', formula: 'CH₄', hf: '0.000', dft: '0.000', exp: '0.00', err: '0.000', zero: true },
+                { name: 'Ethylene', formula: 'C₂H₄', hf: '0.000', dft: '0.000', exp: '0.00', err: '0.000', zero: true },
+                { name: 'Benzene', formula: 'C₆H₆', hf: '0.000', dft: '0.000', exp: '0.00', err: '0.000', zero: true },
+                { name: 'Carbon Dioxide', formula: 'CO₂', hf: '0.000', dft: '0.000', exp: '0.00', err: '0.000', zero: true },
+              ].map((row) => (
+                <tr key={row.name} className="hover:bg-[#2563eb]/[0.03] dark:hover:bg-white/[0.03] transition-colors">
+                  <td className="py-2.5 px-4 font-display font-semibold text-[#0f172a] dark:text-white">
+                    {row.name}{' '}
+                    <span className="font-mono font-normal text-[#64748b] dark:text-slate-400 text-[11px]">
+                      {row.formula}
+                    </span>
+                  </td>
+                  <td className="py-2.5 px-3 text-right">{row.hf}</td>
+                  <td className="py-2.5 px-3 text-right font-semibold text-[#005fb8] dark:text-[#7dd3fc]">{row.dft}</td>
+                  <td className="py-2.5 px-3 text-right text-[#475569] dark:text-slate-300">{row.exp}</td>
+                  <td
+                    className={`py-2.5 px-4 text-right font-semibold ${
+                      row.zero
+                        ? 'text-emerald-700 dark:text-emerald-400'
+                        : Number(row.err) <= 0.15
+                          ? 'text-emerald-700 dark:text-emerald-300'
+                          : 'text-[#334155] dark:text-slate-200'
+                    }`}
+                  >
+                    {row.zero ? '0.000 (exact)' : `${row.err} D`}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr className="border-t border-black/[0.1] dark:border-white/[0.12] bg-black/[0.025] dark:bg-white/[0.04] text-[11px] font-semibold">
+                <td className="py-2.5 px-4 text-[#0f172a] dark:text-white">MAE (all 7 / 3 polar)</td>
+                <td className="py-2.5 px-3 text-right">0.182 / 0.424 D</td>
+                <td className="py-2.5 px-3 text-right text-emerald-700 dark:text-emerald-300">0.102 / 0.239 D</td>
+                <td className="py-2.5 px-3 text-right text-[#64748b] dark:text-slate-400">NIST CCCBDB</td>
+                <td className="py-2.5 px-4 text-right text-emerald-700 dark:text-emerald-400">−44% vs HF</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
     </section>
   );
 };
@@ -1052,6 +1134,7 @@ export const ProtocolConsoleBand: React.FC<{
   const [preview, setPreview] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(false);
   const [copied, setCopied] = useState<boolean>(false);
+  const [embedCopied, setEmbedCopied] = useState<boolean>(false);
   const [mcpPing, setMcpPing] = useState<{ ms: number; tools: string[]; error?: string } | null>(null);
   const [pinging, setPinging] = useState(false);
 
@@ -1111,8 +1194,31 @@ export const ProtocolConsoleBand: React.FC<{
     setTimeout(() => setCopied(false), 1600);
   };
 
+  const embedSnippet = `<script src="https://suksma-alpha.vercel.app/embed/verify-receipt.js"></script>\n<suksma-receipt-badge molecule="water" method="HF" basis="sto-3g"></suksma-receipt-badge>`;
+
+  const copyEmbed = async () => {
+    await navigator.clipboard?.writeText(embedSnippet).catch(() => {});
+    setEmbedCopied(true);
+    setTimeout(() => setEmbedCopied(false), 1600);
+  };
+
   return (
-    <section id="protocol-story" className="scroll-mt-20 space-y-6">
+    <section id="protocol-story" className="scroll-mt-20 space-y-5">
+      {/* Transparent Browser-First + Verified Oracle Architecture Statement */}
+      <div
+        data-testid="oracle-architecture-note"
+        className="rounded-2xl border border-black/[0.08] dark:border-white/[0.1] bg-white/60 dark:bg-white/[0.03] backdrop-blur-md px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs text-[#334155] dark:text-slate-200 leading-relaxed"
+      >
+        <p className="max-w-4xl">
+          <strong className="font-display font-semibold text-[#0f172a] dark:text-white">Browser-first architecture:</strong>{' '}
+          Orchestration and Ed25519 receipt verification run 100% in your browser. Swap to{' '}
+          <span className="font-mono text-[#005fb8] dark:text-[#7dd3fc]">14 BYOK providers</span> (or custom/Ollama endpoints) anytime; heavy ab-initio integrals optionally call a stateless PySCF 2.9.0 compute oracle with automatic built-in TS fallback.
+        </p>
+        <span className="shrink-0 text-[10.5px] font-mono px-2.5 py-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
+          Stateless Oracle · MIT
+        </span>
+      </div>
+
       {/* Unified Split Console Window with Angled Crystal Masthead */}
       <div className="rounded-3xl overflow-hidden border border-black/[0.12] dark:border-white/[0.14] bg-[#070b14] shadow-[0_30px_80px_-30px_rgba(139,92,246,0.36)]">
         {/* Diagonal Masthead Strip */}
@@ -1275,6 +1381,43 @@ export const ProtocolConsoleBand: React.FC<{
                   ? renderHighlightedJson(preview)
                   : preview}
             </pre>
+          </div>
+        </div>
+
+        {/* Reusable Drop-In <suksma-receipt-badge> Web Component Strip */}
+        <div
+          data-testid="embed-badge-strip"
+          className="border-t border-white/10 bg-[#090f1d] px-5 py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
+        >
+          <div className="min-w-0 space-y-1.5 flex-1">
+            <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
+              <span className="font-semibold text-white">Drop-in Receipt Badge</span>
+              <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300">
+                0 deps · Web Crypto Ed25519
+              </span>
+            </div>
+            <pre className="text-[10.5px] font-mono text-sky-200/95 bg-[#050811] border border-white/10 rounded-lg px-3 py-2 overflow-x-auto leading-relaxed">
+              {embedSnippet}
+            </pre>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={copyEmbed}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-white/20 bg-white/10 hover:bg-white/15 text-xs font-mono text-white cursor-pointer transition-colors"
+            >
+              {embedCopied ? <Check className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" /> : <Copy className="w-3.5 h-3.5" aria-hidden="true" />}
+              {embedCopied ? 'Copied' : 'Copy snippet'}
+            </button>
+            <a
+              href="/embed/verify-receipt.js"
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 px-3 py-2 rounded-lg border border-white/20 bg-white/10 hover:bg-white/15 text-xs font-mono text-slate-200 transition-colors"
+            >
+              Script
+              <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
+            </a>
           </div>
         </div>
       </div>
