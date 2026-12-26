@@ -78,6 +78,9 @@ export function summarizeCalculation(result, pubchemMeta = null) {
 }
 
 async function requestCalculate(payload) {
+  if (typeof window !== 'undefined' && window.__qchemWorkbench?.hasByoCompute?.()) {
+    return window.__qchemWorkbench.runByoCalculation(payload);
+  }
   const params = new URLSearchParams();
   if (payload?.molecule) params.set('molecule', String(payload.molecule));
   if (payload?.element) params.set('element', String(payload.element));
@@ -340,7 +343,10 @@ export function registerActions(actions) {
       },
     },
     execute: async (args) => {
-      const bench = await postJson('/api/benchmark', args);
+      const bench =
+        typeof window !== 'undefined' && window.__qchemWorkbench?.hasByoCompute?.()
+          ? await window.__qchemWorkbench.runByoBenchmark(args)
+          : await postJson('/api/benchmark', args);
       if (bench.ok === false) {
         return bench;
       }

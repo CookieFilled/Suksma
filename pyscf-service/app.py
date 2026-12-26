@@ -50,6 +50,7 @@ def _zero_gpu_startup_hook() -> None:
     return None
 
 from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
@@ -187,6 +188,52 @@ SYMBOL_TO_Z = {sym.lower(): idx + 1 for idx, sym in enumerate(ELEMENT_SYMBOLS)}
 Z_TO_SYMBOL = {idx + 1: sym for idx, sym in enumerate(ELEMENT_SYMBOLS)}
 
 app = FastAPI(title="Sūkṣma PySCF Engine", version="1.0.0", docs_url=None, redoc_url=None)
+
+# Allow direct browser BYO-Compute calls from Sūkṣma or loopback without wildcard credentials.
+_CORS_REGEX = os.environ.get(
+    "PYSCF_CORS_ORIGIN_REGEX",
+    r"^https://suksma-alpha\.vercel\.app$|^http://(localhost|127\.0\.0\.1)(:\d+)?$",
+).strip()
+app.add_middleware(
+    CORSMiddleware,
+    allow_origin_regex=_CORS_REGEX,
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
+    expose_headers=["Content-Disposition", "X-Suksma-Pdf-Engine"],
+)
+
+
+class _PrivateNetworkAccessMiddleware:
+    """Echo Access-Control-Allow-Private-Network only on approved CORS preflights."""
+
+    def __init__(self, wrapped_app: Any) -> None:
+        self._app = wrapped_app
+
+    async def __call__(self, scope: dict[str, Any], receive: Any, send: Any) -> None:
+        if scope.get("type") != "http" or scope.get("method") != "OPTIONS":
+            await self._app(scope, receive, send)
+            return
+
+        req_headers = {k.lower(): v for k, v in scope.get("headers", [])}
+        wants_pna = req_headers.get(b"access-control-request-private-network", b"").lower() == b"true"
+        if not wants_pna:
+            await self._app(scope, receive, send)
+            return
+
+        async def send_with_pna(message: dict[str, Any]) -> None:
+            if message.get("type") == "http.response.start":
+                headers = list(message.get("headers", []))
+                has_acao = any(k.lower() == b"access-control-allow-origin" for k, _ in headers)
+                if has_acao:
+                    headers.append((b"access-control-allow-private-network", b"true"))
+                    message = {**message, "headers": headers}
+            await send(message)
+
+        await self._app(scope, receive, send_with_pna)
+
+
+app.add_middleware(_PrivateNetworkAccessMiddleware)
 
 _cache_lock = threading.Lock()
 _result_cache: OrderedDict[str, dict[str, Any]] = OrderedDict()

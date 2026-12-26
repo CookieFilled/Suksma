@@ -52,6 +52,7 @@ import {
 } from './components/LandingSections';
 import { useMotionEngine } from './motion/SmoothScrollProvider';
 import { formatPointGroup } from './utils/chemistryFormat';
+import { loadByoCompute, requestByoComputeBenchmark, requestByoComputeCalculation } from './utils/byoCompute';
 import { buildPermalinkSearch, parsePermalinkParams } from './utils/permalinks';
 import { downloadMoleculeCsv, downloadMoleculePdfSmart } from './utils/reportExport';
 
@@ -325,6 +326,14 @@ export default function App() {
     };
 
     try {
+      const byo = loadByoCompute();
+      if (byo?.enabled) {
+        const directRes = await requestByoComputeCalculation(byo, payload, controller.signal);
+        if (reqId !== calcSeqRef.current) return;
+        setCalculation(directRes);
+        return;
+      }
+
       const resp = await fetch('/api/calculate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -346,7 +355,13 @@ export default function App() {
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') return;
       if (reqId !== calcSeqRef.current) return;
-      setCalcError(err instanceof Error ? err.message : String(err));
+      const baseMsg = err instanceof Error ? err.message : String(err);
+      const byoActive = Boolean(loadByoCompute()?.enabled);
+      setCalcError(
+        byoActive
+          ? `${baseMsg} (BYO-Compute active — verify your PySCF server/token or click "Use Oracle" in Settings.)`
+          : baseMsg
+      );
     } finally {
       if (reqId === calcSeqRef.current) {
         setCalcLoading(false);
@@ -363,6 +378,23 @@ export default function App() {
     setBenchLoading(true);
     setCalcError(null);
     try {
+      const byo = loadByoCompute();
+      if (byo?.enabled) {
+        const directBench = await requestByoComputeBenchmark(
+          byo,
+          BENCHMARK_MOLECULES,
+          [
+            { type: 'HF', basis: 'sto-3g' },
+            { type: 'B3LYP', basis: '6-31g*' },
+          ],
+          controller.signal
+        );
+        if (reqId !== benchSeqRef.current) return;
+        setBenchmark(directBench);
+        setWorkspaceTab('benchmarks');
+        return;
+      }
+
       const resp = await fetch('/api/benchmark', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -391,7 +423,13 @@ export default function App() {
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') return;
       if (reqId !== benchSeqRef.current) return;
-      setCalcError(err instanceof Error ? err.message : String(err));
+      const baseMsg = err instanceof Error ? err.message : String(err);
+      const byoActive = Boolean(loadByoCompute()?.enabled);
+      setCalcError(
+        byoActive
+          ? `${baseMsg} (BYO-Compute active — verify your PySCF server/token or click "Use Oracle" in Settings.)`
+          : baseMsg
+      );
     } finally {
       if (reqId === benchSeqRef.current) {
         setBenchLoading(false);

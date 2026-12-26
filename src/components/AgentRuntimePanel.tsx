@@ -22,6 +22,12 @@ import { AgentTraceView } from './AgentTraceView';
 import { AgentSettingsPanel } from './AgentSettingsPanel';
 import { getActiveTabByokSummary } from '../utils/byokProviders';
 import {
+  ByoComputeError,
+  loadByoCompute,
+  requestByoComputeBenchmark,
+  requestByoComputeCalculation,
+} from '../utils/byoCompute';
+import {
   cleanChemistryText,
   createInitialTraceState,
   reduceTraceEvent,
@@ -96,6 +102,25 @@ declare global {
       setBenchmarkResult: (res: BenchmarkResponse) => void;
       offerReportPdf: (offer: ReportPdfOffer) => void;
       setUiView: (patch: WorkbenchUiViewPatch) => WorkbenchUiViewResult;
+      hasByoCompute: () => boolean;
+      runByoCalculation: (payload: {
+        molecule?: string;
+        element?: string;
+        name?: string;
+        xyz?: string;
+        charge?: number;
+        spin?: number;
+        method: SolverMethodId;
+        basis: SolverBasisId;
+      }) => Promise<
+        CalculationOutput | { ok: false; status: number; error: string; reason: string }
+      >;
+      runByoBenchmark: (args: {
+        molecules: string[];
+        methods: Array<{ type: SolverMethodId; basis: SolverBasisId }>;
+      }) => Promise<
+        BenchmarkResponse | { ok: false; status: number; error: string; reason: string }
+      >;
     };
   }
 }
@@ -301,6 +326,48 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
         callbacksRef.current.onControlUiView
           ? callbacksRef.current.onControlUiView(patch)
           : { ok: false, applied: {}, reason: 'Workbench UI view controls unavailable.' },
+      hasByoCompute: () => Boolean(loadByoCompute()?.enabled),
+      runByoCalculation: async (payload) => {
+        const byo = loadByoCompute();
+        if (!byo?.enabled) {
+          return { ok: false, status: 400, error: 'BYO-Compute disabled', reason: 'BYO-Compute is not enabled.' };
+        }
+        try {
+          return await requestByoComputeCalculation(byo, {
+            molecule: payload.molecule || payload.element || payload.name || 'custom',
+            name: payload.name,
+            xyz: payload.xyz,
+            charge: payload.charge,
+            spin: payload.spin,
+            method: payload.method,
+            basis: payload.basis,
+          });
+        } catch (err) {
+          const status = err instanceof ByoComputeError ? err.status : 0;
+          const reason = err instanceof Error ? err.message : String(err);
+          const isUnsupported =
+            status === 422 && /unsupported chemical system/i.test(reason);
+          return {
+            ok: false,
+            status,
+            error: isUnsupported ? 'Unsupported or invalid chemical system' : 'BYO PySCF error',
+            reason,
+          };
+        }
+      },
+      runByoBenchmark: async (args) => {
+        const byo = loadByoCompute();
+        if (!byo?.enabled) {
+          return { ok: false, status: 400, error: 'BYO-Compute disabled', reason: 'BYO-Compute is not enabled.' };
+        }
+        try {
+          return await requestByoComputeBenchmark(byo, args.molecules, args.methods);
+        } catch (err) {
+          const status = err instanceof ByoComputeError ? err.status : 0;
+          const reason = err instanceof Error ? err.message : String(err);
+          return { ok: false, status, error: 'BYO PySCF benchmark error', reason };
+        }
+      },
     };
     return () => {
       delete window.__qchemWorkbench;
@@ -725,9 +792,11 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
     : `${selected.method}/${selected.basis}`;
 
   const calcEngineTag = latestCalculation
-    ? latestCalculation.engine_mode === 'pyscf'
-      ? 'PySCF'
-      : 'TS'
+    ? latestCalculation.engine?.includes('(BYO)')
+      ? 'BYO PySCF'
+      : latestCalculation.engine_mode === 'pyscf'
+        ? 'PySCF'
+        : 'TS'
     : null;
 
   const valStatus = latestCalculation?.validation.status;
@@ -886,7 +955,7 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
             {calcEngineTag ? (
               <span
                 className={`shrink-0 px-1.5 py-0.5 rounded text-[9px] font-mono font-semibold leading-none ${
-                  calcEngineTag === 'PySCF'
+                  calcEngineTag === 'PySCF' || calcEngineTag === 'BYO PySCF'
                     ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25'
                     : 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/25'
                 }`}

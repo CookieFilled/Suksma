@@ -39,6 +39,7 @@ import {
   type ByokStore,
 } from '../utils/byokProviders';
 import { deriveRosterStatuses, type AgentTraceState } from '../utils/agentTrace';
+import { ByoComputeCard } from './ByoComputeCard';
 
 interface HealthSummary {
   solver: string;
@@ -1076,6 +1077,8 @@ export const AgentSettingsPanel: React.FC<AgentSettingsPanelProps> = ({
           )}
         </AnimatePresence>
       </motion.section>
+
+      <ByoComputeCard />
     </div>
   );
 };

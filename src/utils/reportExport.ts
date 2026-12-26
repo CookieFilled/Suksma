@@ -3,6 +3,7 @@ import { formatBenchmarkCsv } from '../quantum/benchmark';
 import { computeChargeScale, computeDosSpectrum } from './chartMath';
 import { buildCenteredMoleculeGeometry, type MoleculeRenderMode } from './molecule3d';
 import { getDefaultSvgAngles, projectSceneToSvg } from './moleculeSvg';
+import { loadByoCompute } from './byoCompute';
 
 const PRESET_MOLECULE_IDS = new Set([
   'water',
@@ -1070,14 +1071,21 @@ export async function downloadMoleculePdfSmart(
       ? [{ withPng: true }, { withPng: false }]
       : [{ withPng: false }];
 
+    const byo = loadByoCompute();
+    const pdfUrl = byo?.enabled ? `${byo.url}/figures/pdf` : '/api/figures/pdf';
+    const pdfHeaders: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (byo?.enabled && byo.token.trim()) {
+      pdfHeaders.Authorization = `Bearer ${byo.token.trim()}`;
+    }
+
     for (const attempt of attempts) {
       const payload = attempt.withPng
         ? { ...basePayload, structure_png_b64: validPng }
         : basePayload;
       try {
-        const resp = await fetch('/api/figures/pdf', {
+        const resp = await fetch(pdfUrl, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: pdfHeaders,
           body: JSON.stringify(payload),
           signal: AbortSignal.timeout(90_000),
         });
