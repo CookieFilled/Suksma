@@ -1,25 +1,48 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="dark">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Quantum Fact-Checker · Independent MCP Peer for Sūkṣma</title>
+    <title>Quantum Fact-Checker · Independent MCP Audit Studio</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Eczar:wght@700;800&family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
     <style>
       :root {
+        --bg: #f4f6fb;
+        --bg-panel: rgba(255, 255, 255, 0.78);
+        --bg-subtle: rgba(15, 23, 42, 0.04);
+        --bg-input: rgba(255, 255, 255, 0.92);
+        --border: rgba(15, 23, 42, 0.1);
+        --border-strong: rgba(15, 23, 42, 0.16);
+        --fg: #0f172a;
+        --muted: #526074;
+        --blue: #2563eb;
+        --cyan: #0284c7;
+        --emerald: #059669;
+        --rose: #e11d48;
+        --amber: #d97706;
+        --grid: rgba(15, 23, 42, 0.04);
+        --hero-font: 'Eczar', Georgia, 'Times New Roman', serif;
+        --sans: 'IBM Plex Sans', ui-sans-serif, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+        --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+      }
+      html.dark {
         color-scheme: dark;
-        --bg: #060913;
-        --surface: rgba(13, 19, 34, 0.78);
-        --surface-inner: rgba(6, 10, 20, 0.78);
-        --border: rgba(255, 255, 255, 0.11);
+        --bg: #060912;
+        --bg-panel: rgba(12, 18, 33, 0.74);
+        --bg-subtle: rgba(255, 255, 255, 0.045);
+        --bg-input: rgba(5, 9, 19, 0.85);
+        --border: rgba(255, 255, 255, 0.1);
         --border-strong: rgba(255, 255, 255, 0.18);
-        --fg: #f1f5f9;
+        --fg: #f8fafc;
         --muted: #94a3b8;
         --blue: #3b82f6;
+        --cyan: #38bdf8;
         --emerald: #10b981;
         --rose: #f43f5e;
         --amber: #f59e0b;
-        --sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
-        --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        --grid: rgba(255, 255, 255, 0.035);
       }
       * { box-sizing: border-box; }
       body {
@@ -29,200 +52,428 @@
         color: var(--fg);
         background-color: var(--bg);
         background-image:
-          radial-gradient(50% 44% at 12% 10%, rgba(59, 130, 246, 0.22) 0%, transparent 70%),
-          radial-gradient(46% 42% at 88% 12%, rgba(139, 92, 246, 0.18) 0%, transparent 70%),
-          radial-gradient(52% 48% at 50% 94%, rgba(16, 185, 129, 0.14) 0%, transparent 72%);
-        padding: 24px 16px 48px;
+          linear-gradient(to right, var(--grid) 1px, transparent 1px),
+          linear-gradient(to bottom, var(--grid) 1px, transparent 1px),
+          radial-gradient(46% 42% at 8% 14%, rgba(59, 130, 246, 0.2) 0%, transparent 72%),
+          radial-gradient(44% 40% at 92% 16%, rgba(139, 92, 246, 0.16) 0%, transparent 70%),
+          radial-gradient(50% 42% at 50% 96%, rgba(16, 185, 129, 0.13) 0%, transparent 74%);
+        background-size: 44px 44px, 44px 44px, auto, auto, auto;
         display: flex;
         flex-direction: column;
-        align-items: center;
       }
-      .shell { width: 100%; max-width: 820px; display: flex; flex-direction: column; gap: 18px; }
+
+      /* Full-width studio header */
       .topbar {
-        display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
-        padding: 10px 14px; border-radius: 14px; border: 1px solid var(--border);
-        background: rgba(11, 16, 29, 0.72); backdrop-filter: blur(18px);
+        position: sticky; top: 0; z-index: 30;
+        border-bottom: 1px solid var(--border);
+        background: rgba(244, 246, 251, 0.78);
+        backdrop-filter: blur(20px) saturate(160%);
       }
-      .brand { display: flex; align-items: center; gap: 10px; }
-      .orb {
-        width: 28px; height: 28px; border-radius: 8px;
+      html.dark .topbar { background: rgba(6, 9, 18, 0.78); }
+      .topbar-inner {
+        max-width: 1320px; margin: 0 auto; height: 58px; padding: 0 20px;
+        display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      }
+      .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+      .brand-mark {
+        width: 30px; height: 30px; border-radius: 9px; flex: 0 0 auto;
         background: linear-gradient(135deg, #2563eb 0%, #6366f1 55%, #10b981 100%);
-        display: grid; place-items: center; font-weight: 800; font-size: 13px; color: #fff;
-        box-shadow: 0 0 20px -4px rgba(59, 130, 246, 0.75);
+        display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 14px;
+        box-shadow: 0 0 22px -6px rgba(59, 130, 246, 0.85);
       }
-      .brand-title { font-weight: 700; font-size: 0.92rem; letter-spacing: -0.01em; }
-      .brand-sub { font-family: var(--mono); font-size: 0.7rem; color: var(--muted); }
-      .nav-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-      .link-btn {
-        display: inline-flex; align-items: center; gap: 5px; padding: 6px 11px; border-radius: 8px;
-        border: 1px solid var(--border); background: rgba(255,255,255,0.05); color: #cbd5e1;
-        text-decoration: none; font-family: var(--mono); font-size: 0.75rem; transition: border-color .15s, color .15s;
+      .brand-name { font-weight: 700; font-size: 0.94rem; letter-spacing: -0.015em; white-space: nowrap; }
+      .brand-origin { font-family: var(--mono); font-size: 0.7rem; color: var(--muted); white-space: nowrap; }
+      .top-actions { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; }
+      .icon-btn, .nav-cta {
+        display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+        height: 32px; padding: 0 11px; border-radius: 8px; border: 1px solid var(--border);
+        background: var(--bg-subtle); color: var(--fg); font-family: var(--mono); font-size: 0.73rem;
+        text-decoration: none; cursor: pointer; transition: border-color .15s, background .15s;
+        white-space: nowrap;
       }
-      .link-btn:hover { border-color: rgba(59,130,246,0.55); color: #fff; }
-      .card {
-        border-radius: 20px; border: 1px solid var(--border); background: var(--surface);
-        backdrop-filter: blur(22px) saturate(160%); padding: 24px;
-        box-shadow: 0 30px 80px -36px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255,255,255,0.07);
+      .icon-btn { width: 32px; padding: 0; font-size: 0.9rem; }
+      .icon-btn:hover, .nav-cta:hover { border-color: rgba(59, 130, 246, 0.55); }
+      .nav-cta.primary {
+        background: linear-gradient(135deg, #2563eb, #4f46e5); color: #fff;
+        border-color: rgba(255,255,255,0.2); font-family: var(--sans); font-weight: 600;
       }
-      h1 { margin: 0 0 8px; font-size: clamp(1.55rem, 3.2vw, 2.05rem); letter-spacing: -0.025em; line-height: 1.1; }
-      .lead { margin: 0 0 18px; color: var(--muted); font-size: 0.92rem; line-height: 1.55; max-width: 64ch; }
+      .badge-slot { display: none; border-radius: 999px; }
+      html:not(.dark) .badge-slot { background: #0f172a; padding: 2px; }
+      @media (min-width: 820px) { .badge-slot { display: inline-flex; } }
+      @media (max-width: 520px) { .brand-origin { display: none; } }
+
+      /* Split 2-column studio container */
+      .studio {
+        max-width: 1320px; width: 100%; margin: 0 auto; padding: 28px 20px 44px;
+        display: grid; grid-template-columns: 1fr; gap: 24px; flex: 1; align-items: start;
+      }
+      @media (min-width: 1024px) {
+        .studio { grid-template-columns: minmax(0, 1.02fr) minmax(0, 1.18fr); gap: 32px; padding-top: 38px; }
+      }
+
+      /* Left column */
+      .left-col { display: flex; flex-direction: column; gap: 18px; }
+      h1 {
+        margin: 0; font-family: var(--hero-font); font-weight: 800;
+        font-size: clamp(2.4rem, 4.6vw, 3.85rem); line-height: 0.98; letter-spacing: -0.025em;
+      }
+      .grad-accent {
+        background: linear-gradient(95deg, #60a5fa 0%, #a78bfa 48%, #34d399 100%);
+        -webkit-background-clip: text; background-clip: text; color: transparent;
+      }
+      html:not(.dark) .grad-accent {
+        background: linear-gradient(95deg, #2563eb 0%, #7c3aed 48%, #059669 100%);
+        -webkit-background-clip: text; background-clip: text; color: transparent;
+      }
+      .lead { margin: 0; color: var(--muted); font-size: 0.96rem; line-height: 1.58; max-width: 54ch; }
       .lead code {
-        font-family: var(--mono); font-size: 0.82rem; color: #7dd3fc;
-        background: rgba(56,189,248,0.1); padding: 1px 5px; border-radius: 5px;
+        font-family: var(--mono); font-size: 0.8rem; color: var(--cyan);
+        background: var(--bg-subtle); padding: 1px 6px; border-radius: 5px;
       }
-      .field-label { display: block; font-family: var(--mono); font-size: 0.72rem; color: var(--muted); margin-bottom: 6px; }
-      input, textarea {
-        width: 100%; background: var(--surface-inner); color: var(--fg);
-        border: 1px solid var(--border); border-radius: 12px; padding: 10px 13px;
-        font-family: var(--mono); font-size: 0.83rem; line-height: 1.5; outline: none;
+
+      .composer {
+        border-radius: 18px; border: 1px solid var(--border); background: var(--bg-panel);
+        backdrop-filter: blur(22px) saturate(165%); padding: 16px;
+        box-shadow: 0 22px 60px -36px rgba(0,0,0,0.65), inset 0 1px 0 rgba(255,255,255,0.06);
+        display: flex; flex-direction: column; gap: 12px;
+      }
+      .composer:focus-within { border-color: rgba(59, 130, 246, 0.55); }
+      .composer-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+      .label-sm { font-family: var(--mono); font-size: 0.72rem; color: var(--muted); }
+      .link-toggle {
+        background: transparent; border: 0; padding: 0; color: var(--cyan);
+        font-family: var(--mono); font-size: 0.71rem; cursor: pointer;
+      }
+      .link-toggle:hover { text-decoration: underline; }
+      textarea, input {
+        width: 100%; border-radius: 12px; border: 1px solid var(--border);
+        background: var(--bg-input); color: var(--fg); padding: 12px 13px;
+        font-family: var(--mono); font-size: 0.84rem; line-height: 1.55; outline: none;
         transition: border-color .15s, box-shadow .15s;
       }
-      input:focus, textarea:focus {
-        border-color: rgba(59, 130, 246, 0.65);
-        box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.14);
+      textarea { resize: vertical; min-height: 92px; }
+      textarea:focus, input:focus { border-color: rgba(59, 130, 246, 0.7); box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.14); }
+
+      /* Live parsed tokens strip */
+      .tokens { display: flex; flex-wrap: wrap; gap: 6px; min-height: 24px; }
+      .tok {
+        display: inline-flex; align-items: center; gap: 5px;
+        padding: 3px 9px; border-radius: 999px; border: 1px solid var(--border);
+        background: var(--bg-subtle); font-family: var(--mono); font-size: 0.7rem; color: var(--fg);
       }
-      .samples { display: flex; flex-wrap: wrap; gap: 7px; margin: 14px 0 10px; }
-      .sample-btn {
-        background: rgba(255,255,255,0.045); color: #cbd5e1; border: 1px solid var(--border);
-        border-radius: 999px; padding: 6px 12px; font-family: var(--mono); font-size: 0.73rem;
-        cursor: pointer; transition: border-color .15s, background .15s, color .15s;
-      }
-      .sample-btn:hover { border-color: rgba(59,130,246,0.55); background: rgba(59,130,246,0.12); color: #fff; }
-      .action-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; }
+      .tok b { color: var(--muted); font-weight: 500; }
+      .tok.energy { border-color: rgba(56, 189, 248, 0.35); color: var(--cyan); }
+      .tok.dipole { border-color: rgba(16, 185, 129, 0.35); color: var(--emerald); }
+
+      .composer-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
       .verify-btn {
+        display: inline-flex; align-items: center; gap: 8px;
         background: linear-gradient(135deg, #2563eb 0%, #6366f1 100%);
-        color: #fff; border: 1px solid rgba(255,255,255,0.18); border-radius: 11px;
-        padding: 10px 18px; font-size: 0.88rem; font-weight: 600; cursor: pointer;
-        box-shadow: 0 8px 24px -8px rgba(59, 130, 246, 0.7);
+        color: #fff; border: 1px solid rgba(255,255,255,0.2); border-radius: 11px;
+        padding: 11px 20px; font-size: 0.9rem; font-weight: 600; cursor: pointer;
+        box-shadow: 0 10px 26px -10px rgba(37, 99, 235, 0.75);
         transition: transform .12s, filter .15s;
       }
       .verify-btn:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.07); }
       .verify-btn:disabled { opacity: 0.6; cursor: default; }
-      .hint { font-family: var(--mono); font-size: 0.72rem; color: var(--muted); }
-      .result-wrap { margin-top: 20px; display: flex; flex-direction: column; gap: 14px; }
-      .verdict-banner {
+
+      /* Live 4-step federation pipeline */
+      .pipeline {
+        display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px;
+      }
+      @media (min-width: 560px) { .pipeline { grid-template-columns: repeat(4, 1fr); } }
+      .step {
+        border-radius: 12px; border: 1px solid var(--border); background: var(--bg-panel);
+        padding: 9px 11px; display: flex; flex-direction: column; gap: 3px;
+        transition: border-color .22s, background .22s;
+      }
+      .step.active { border-color: rgba(56, 189, 248, 0.65); background: rgba(56, 189, 248, 0.1); }
+      .step.done { border-color: rgba(16, 185, 129, 0.48); background: rgba(16, 185, 129, 0.08); }
+      .step.err { border-color: rgba(244, 63, 94, 0.5); background: rgba(244, 63, 94, 0.08); }
+      .step-num { display: flex; align-items: center; justify-content: space-between; font-family: var(--mono); font-size: 0.66rem; color: var(--muted); }
+      .step-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); opacity: 0.5; }
+      .step.active .step-dot { background: var(--cyan); opacity: 1; box-shadow: 0 0 8px var(--cyan); }
+      .step.done .step-dot { background: var(--emerald); opacity: 1; }
+      .step.err .step-dot { background: var(--rose); opacity: 1; }
+      .step-name { font-size: 0.77rem; font-weight: 600; }
+      .step-ms { font-family: var(--mono); font-size: 0.65rem; color: var(--muted); }
+
+      /* Right column: Stage */
+      .right-col { display: flex; flex-direction: column; gap: 16px; }
+      .stage-card {
+        border-radius: 22px; border: 1px solid var(--border); background: var(--bg-panel);
+        backdrop-filter: blur(22px) saturate(165%); overflow: hidden;
+        box-shadow: 0 26px 70px -36px rgba(0,0,0,0.72), inset 0 1px 0 rgba(255,255,255,0.06);
+      }
+      .stage-head {
+        padding: 14px 18px; border-bottom: 1px solid var(--border);
         display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
-        padding: 14px 16px; border-radius: 14px; border: 1px solid var(--border);
       }
-      .verdict-banner.verified { border-color: rgba(16,185,129,0.4); background: rgba(16,185,129,0.1); }
-      .verdict-banner.refuted { border-color: rgba(244,63,94,0.42); background: rgba(244,63,94,0.1); }
-      .verdict-banner.warn { border-color: rgba(245,158,11,0.4); background: rgba(245,158,11,0.1); }
-      .verdict-title { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.05rem; letter-spacing: 0.02em; }
-      .verdict-banner.verified .verdict-title { color: #6ee7b7; }
-      .verdict-banner.refuted .verdict-title { color: #fda4af; }
-      .verdict-banner.warn .verdict-title { color: #fcd34d; }
-      .verdict-meta { font-family: var(--mono); font-size: 0.75rem; color: #cbd5e1; }
-      .checks-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; }
-      .metric-card {
-        border-radius: 14px; border: 1px solid var(--border); background: var(--surface-inner);
-        padding: 14px; display: flex; flex-direction: column; gap: 8px;
+      .stage-title { font-weight: 700; font-size: 0.9rem; display: flex; align-items: center; gap: 8px; }
+      .stage-body { padding: 18px; display: flex; flex-direction: column; gap: 16px; }
+
+      /* Scenario gallery cards */
+      .gallery { display: grid; grid-template-columns: 1fr; gap: 10px; }
+      @media (min-width: 560px) { .gallery { grid-template-columns: repeat(2, 1fr); } }
+      .scen-card {
+        text-align: left; border-radius: 14px; border: 1px solid var(--border);
+        background: var(--bg-subtle); padding: 13px 14px; cursor: pointer;
+        display: flex; flex-direction: column; gap: 6px; color: var(--fg);
+        transition: transform .14s, border-color .15s, background .15s;
       }
-      .metric-card.ok { border-color: rgba(16,185,129,0.34); }
-      .metric-card.bad { border-color: rgba(244,63,94,0.36); }
-      .metric-head { display: flex; align-items: center; justify-content: space-between; font-family: var(--mono); font-size: 0.75rem; color: var(--muted); }
-      .pill { padding: 2px 8px; border-radius: 999px; font-size: 0.68rem; font-weight: 700; font-family: var(--mono); }
-      .pill.ok { background: rgba(16,185,129,0.18); color: #6ee7b7; }
-      .pill.bad { background: rgba(244,63,94,0.18); color: #fda4af; }
-      .vals { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-family: var(--mono); }
-      .val-lbl { font-size: 0.65rem; color: var(--muted); margin-bottom: 2px; }
-      .val-num { font-size: 1rem; font-weight: 700; font-variant-numeric: tabular-nums; }
-      .delta { font-family: var(--mono); font-size: 0.74rem; color: #cbd5e1; padding-top: 6px; border-top: 1px solid rgba(255,255,255,0.07); }
-      .crypto-bar {
-        display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
-        padding: 11px 14px; border-radius: 12px; border: 1px solid rgba(16,185,129,0.28);
-        background: rgba(16,185,129,0.07); font-family: var(--mono); font-size: 0.75rem; color: #a7f3d0;
-      }
-      .crypto-bar.invalid { border-color: rgba(244,63,94,0.34); background: rgba(244,63,94,0.08); color: #fecdd3; }
-      .crypto-bar.unsigned { border-color: rgba(245,158,11,0.34); background: rgba(245,158,11,0.08); color: #fde68a; }
-      details {
-        border-radius: 12px; border: 1px solid var(--border); background: var(--surface-inner);
+      .scen-card:hover { transform: translateY(-2px); border-color: rgba(59, 130, 246, 0.55); background: rgba(59, 130, 246, 0.08); }
+      .scen-card.selected { border-color: rgba(59, 130, 246, 0.72); box-shadow: inset 2px 0 0 var(--blue); }
+      .scen-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+      .scen-tag { font-family: var(--mono); font-size: 0.65rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
+      .scen-tag.bad { background: rgba(244,63,94,0.16); color: var(--rose); }
+      .scen-tag.good { background: rgba(16,185,129,0.16); color: var(--emerald); }
+      .scen-name { font-weight: 700; font-size: 0.88rem; }
+      .scen-desc { font-family: var(--mono); font-size: 0.72rem; color: var(--muted); line-height: 1.4; }
+
+      /* Verdict banner */
+      .verdict-slab {
+        position: relative; padding: 18px 20px; border-radius: 16px; border: 1px solid var(--border);
+        display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
         overflow: hidden;
       }
+      .verdict-slab.refuted { border-color: rgba(244,63,94,0.45); background: linear-gradient(125deg, rgba(244,63,94,0.16), rgba(244,63,94,0.03)); }
+      .verdict-slab.verified { border-color: rgba(16,185,129,0.45); background: linear-gradient(125deg, rgba(16,185,129,0.16), rgba(16,185,129,0.03)); }
+      .verdict-slab.warn { border-color: rgba(245,158,11,0.45); background: linear-gradient(125deg, rgba(245,158,11,0.16), rgba(245,158,11,0.03)); }
+      .verdict-word { font-family: var(--hero-font); font-weight: 800; font-size: clamp(1.7rem, 3vw, 2.3rem); line-height: 1; letter-spacing: -0.02em; }
+      .verdict-slab.refuted .verdict-word { color: #fb7185; }
+      .verdict-slab.verified .verdict-word { color: #34d399; }
+      .verdict-slab.warn .verdict-word { color: #fbbf24; }
+      html:not(.dark) .verdict-slab.refuted .verdict-word { color: #e11d48; }
+      html:not(.dark) .verdict-slab.verified .verdict-word { color: #059669; }
+      .verdict-sub { font-family: var(--mono); font-size: 0.74rem; color: var(--muted); margin-top: 4px; }
+      .engine-pill {
+        padding: 5px 10px; border-radius: 999px; border: 1px solid var(--border-strong);
+        background: var(--bg-input); font-family: var(--mono); font-size: 0.72rem; font-weight: 600;
+      }
+
+      /* Visual SVG delta cards */
+      .check-card {
+        border-radius: 15px; border: 1px solid var(--border); background: var(--bg-input);
+        padding: 14px 16px; display: flex; flex-direction: column; gap: 10px;
+      }
+      .check-card.ok { border-color: rgba(16, 185, 129, 0.35); }
+      .check-card.bad { border-color: rgba(244, 63, 94, 0.38); }
+      .check-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+      .check-label { font-weight: 600; font-size: 0.86rem; }
+      .check-status { font-family: var(--mono); font-size: 0.68rem; font-weight: 700; padding: 2px 9px; border-radius: 999px; }
+      .check-status.ok { background: rgba(16,185,129,0.16); color: var(--emerald); }
+      .check-status.bad { background: rgba(244,63,94,0.16); color: var(--rose); }
+      .nums-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; font-family: var(--mono); }
+      .num-box small { display: block; font-size: 0.65rem; color: var(--muted); margin-bottom: 2px; }
+      .num-box strong { font-size: 0.96rem; font-variant-numeric: tabular-nums; }
+      .num-box.bad strong { color: #fb7185; }
+      .num-box.ok strong { color: #34d399; }
+      html:not(.dark) .num-box.bad strong { color: #e11d48; }
+      html:not(.dark) .num-box.ok strong { color: #059669; }
+      .delta-svg { width: 100%; height: 42px; display: block; overflow: visible; }
+
+      /* Crypto proof bar */
+      .proof-bar {
+        display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+        padding: 12px 14px; border-radius: 13px; border: 1px solid rgba(16,185,129,0.34);
+        background: rgba(16,185,129,0.08); font-family: var(--mono); font-size: 0.74rem;
+      }
+      .proof-bar.unsigned { border-color: rgba(245,158,11,0.38); background: rgba(245,158,11,0.08); }
+      .proof-bar.invalid { border-color: rgba(244,63,94,0.38); background: rgba(244,63,94,0.08); }
+      .proof-main { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; color: var(--emerald); }
+      .proof-bar.unsigned .proof-main { color: var(--amber); }
+      .proof-bar.invalid .proof-main { color: var(--rose); }
+      .proof-meta { color: var(--muted); font-size: 0.7rem; }
+
+      /* History & raw JSON */
+      .history-list { display: flex; flex-direction: column; gap: 6px; }
+      .hist-row {
+        display: flex; align-items: center; justify-content: space-between; gap: 10px;
+        padding: 8px 12px; border-radius: 10px; border: 1px solid var(--border);
+        background: var(--bg-subtle); font-family: var(--mono); font-size: 0.72rem; cursor: pointer;
+        color: var(--fg); text-align: left;
+      }
+      .hist-row:hover { border-color: rgba(59,130,246,0.5); }
+      details { border-radius: 12px; border: 1px solid var(--border); background: var(--bg-input); overflow: hidden; }
       summary {
-        padding: 10px 14px; font-family: var(--mono); font-size: 0.75rem; color: var(--muted);
-        cursor: pointer; user-select: none;
+        padding: 10px 14px; font-family: var(--mono); font-size: 0.74rem; color: var(--muted);
+        cursor: pointer; user-select: none; display: flex; align-items: center; justify-content: space-between;
       }
-      summary:hover { color: #fff; }
-      pre {
-        margin: 0; padding: 12px 14px; border-top: 1px solid var(--border);
-        overflow: auto; font-family: var(--mono); font-size: 0.76rem; line-height: 1.5; color: #cbd5e1;
+      summary:hover { color: var(--fg); }
+      pre { margin: 0; padding: 12px 14px; border-top: 1px solid var(--border); overflow: auto; max-height: 280px; font-family: var(--mono); font-size: 0.74rem; line-height: 1.5; color: var(--muted); }
+      .error-box {
+        padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(244,63,94,0.4);
+        background: rgba(244,63,94,0.1); color: #fda4af; font-family: var(--mono); font-size: 0.78rem;
       }
-      .footer {
-        display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
-        font-family: var(--mono); font-size: 0.72rem; color: var(--muted); padding: 0 4px;
+      .foot {
+        max-width: 1320px; width: 100%; margin: 0 auto; padding: 14px 20px 24px;
+        border-top: 1px solid var(--border); display: flex; flex-wrap: wrap;
+        align-items: center; justify-content: space-between; gap: 10px;
+        font-family: var(--mono); font-size: 0.72rem; color: var(--muted);
       }
-      .footer a { color: #7dd3fc; text-decoration: none; }
-      .footer a:hover { text-decoration: underline; }
+      .foot a { color: var(--cyan); text-decoration: none; }
+      .foot a:hover { text-decoration: underline; }
       .hidden { display: none !important; }
     </style>
   </head>
   <body>
-    <div class="shell">
-      <header class="topbar">
+    <header class="topbar">
+      <div class="topbar-inner">
         <div class="brand">
-          <div class="orb" aria-hidden="true">Q</div>
+          <div class="brand-mark" aria-hidden="true">Q</div>
           <div>
-            <div class="brand-title">Quantum Fact-Checker</div>
-            <div class="brand-sub">Independent cross-origin MCP verifier</div>
+            <div class="brand-name">Quantum Fact-Checker</div>
+            <div class="brand-origin">quantum-factcheck-tau.vercel.app</div>
           </div>
         </div>
-        <div class="nav-right">
-          <suksma-receipt-badge molecule="water" method="HF" basis="sto-3g"></suksma-receipt-badge>
-          <a class="link-btn" href="https://suksma-alpha.vercel.app/workbench" target="_blank" rel="noreferrer">Open Sūkṣma ↗</a>
+        <div class="top-actions">
+          <span class="badge-slot">
+            <suksma-receipt-badge molecule="water" method="HF" basis="sto-3g"></suksma-receipt-badge>
+          </span>
+          <button id="themeBtn" class="icon-btn" type="button" title="Toggle light/dark theme" aria-label="Toggle theme">☀</button>
+          <a class="nav-cta primary" href="https://suksma-alpha.vercel.app/workbench" target="_blank" rel="noreferrer">Open Sūkṣma ↗</a>
         </div>
-      </header>
+      </div>
+    </header>
 
-      <main class="card">
-        <h1>Catch hallucinated quantum chemistry.</h1>
+    <main class="studio">
+      <!-- LEFT: Editorial Headline + Claim Composer + Live 4-Step Pipeline -->
+      <section class="left-col">
+        <h1>
+          Don&apos;t trust LLM math.<br />
+          <span class="grad-accent">Audit it live.</span>
+        </h1>
         <p class="lead">
-          Paste any AI chatbot answer below. This standalone second-origin site calls Sūkṣma's public MCP oracle (<code>POST /api/mcp</code> → <code>verify_molecule_properties</code>) and independently verifies the <strong>Ed25519</strong> signature using browser Web Crypto.
+          A separate HTTPS origin that calls Sūkṣma&apos;s public MCP oracle (<code>POST /api/mcp</code>) and verifies every <strong>Ed25519</strong> receipt locally via browser Web Crypto — zero shared cookies, zero trust required.
         </p>
 
-        <label class="field-label" for="oracleOrigin">MCP Oracle Origin</label>
-        <input id="oracleOrigin" value="https://suksma-alpha.vercel.app" />
-
-        <div class="samples">
-          <button type="button" class="sample-btn" data-sample="water-bad">Water (wrong energy &amp; dipole)</button>
-          <button type="button" class="sample-btn" data-sample="methane-bad">Methane (fake dipole)</button>
-          <button type="button" class="sample-btn" data-sample="formaldehyde-dft">Formaldehyde (B3LYP/6-31G*)</button>
-          <button type="button" class="sample-btn" data-sample="water-ok">Water (accurate)</button>
-        </div>
-
-        <label class="field-label" for="claimText">Claimed Chemistry Answer</label>
-        <textarea id="claimText" rows="3">At HF/STO-3G, water has total energy -76.42 Ha and dipole moment 2.95 D.</textarea>
-
-        <div class="action-row">
-          <button id="verifyBtn" class="verify-btn" type="button">Verify via MCP Oracle</button>
-          <span class="hint">Tolerances: ±0.01 Ha · ±0.10 D · Web Crypto Ed25519</span>
-        </div>
-
-        <div id="resultWrap" class="result-wrap hidden">
-          <div id="verdictBanner" class="verdict-banner">
-            <div id="verdictTitle" class="verdict-title"></div>
-            <div id="verdictMeta" class="verdict-meta"></div>
+        <div class="composer">
+          <div class="composer-top">
+            <label class="label-sm" for="claimText">Paste an AI chatbot&apos;s chemistry claim</label>
+            <button id="originToggle" class="link-toggle" type="button">Oracle endpoint ▾</button>
           </div>
-
-          <div id="checksGrid" class="checks-grid"></div>
-
-          <div id="cryptoBar" class="crypto-bar">
-            <span id="cryptoStatus"></span>
-            <span id="cryptoMeta"></span>
+          <div id="originDrawer" class="hidden">
+            <input id="oracleOrigin" value="https://suksma-alpha.vercel.app" aria-label="MCP Oracle Origin" />
           </div>
-
-          <details>
-            <summary>Inspect raw JSON receipt &amp; MCP payload</summary>
-            <pre id="out"></pre>
-          </details>
+          <textarea id="claimText" rows="3">At HF/STO-3G, water has total energy -76.42 Ha and dipole moment 2.95 D.</textarea>
+          <div id="parsedTokens" class="tokens" aria-live="polite"></div>
+          <div class="composer-actions">
+            <button id="verifyBtn" class="verify-btn" type="button">Audit Against Physics →</button>
+            <span class="label-sm">±0.01 Ha · ±0.10 D tolerance</span>
+          </div>
         </div>
 
-        <p id="errorBox" class="hidden" style="margin-top:16px;color:#fda4af;font-family:var(--mono);font-size:0.8rem;"></p>
-      </main>
+        <div class="pipeline" aria-label="Cross-origin verification pipeline">
+          <div class="step" data-step="parse">
+            <div class="step-num"><span>01</span><span class="step-dot"></span></div>
+            <div class="step-name">Parse claim</div>
+            <div class="step-ms" id="ms-parse">Local regex</div>
+          </div>
+          <div class="step" data-step="mcp">
+            <div class="step-num"><span>02</span><span class="step-dot"></span></div>
+            <div class="step-name">POST /api/mcp</div>
+            <div class="step-ms" id="ms-mcp">Cross-origin</div>
+          </div>
+          <div class="step" data-step="key">
+            <div class="step-num"><span>03</span><span class="step-dot"></span></div>
+            <div class="step-name">Oracle JWK</div>
+            <div class="step-ms" id="ms-key">/.well-known</div>
+          </div>
+          <div class="step" data-step="verify">
+            <div class="step-num"><span>04</span><span class="step-dot"></span></div>
+            <div class="step-name">Ed25519 verify</div>
+            <div class="step-ms" id="ms-verify">Web Crypto</div>
+          </div>
+        </div>
 
-      <footer class="footer">
-        <span>Powered live by <a href="https://suksma-alpha.vercel.app/" target="_blank" rel="noreferrer">Sūkṣma</a> · zero-dependency static site</span>
-        <a href="https://suksma-alpha.vercel.app/embed/verify-receipt.js" target="_blank" rel="noreferrer">&lt;suksma-receipt-badge&gt; ↗</a>
-      </footer>
-    </div>
+        <div id="errorBox" class="error-box hidden"></div>
+
+        <div id="historyWrap" class="hidden" style="display:flex;flex-direction:column;gap:8px;">
+          <div class="label-sm">Session audits</div>
+          <div id="historyList" class="history-list"></div>
+        </div>
+      </section>
+
+      <!-- RIGHT: Live Visual Verdict Stage + Scenario Gallery -->
+      <section class="right-col">
+        <div class="stage-card">
+          <div class="stage-head">
+            <div class="stage-title">Live Physics Verdict</div>
+            <span id="stageHint" class="label-sm">Pick a scenario or run your own claim</span>
+          </div>
+          <div class="stage-body">
+            <!-- Verdict Area (hidden until first audit finishes) -->
+            <div id="resultWrap" class="hidden" style="display:flex;flex-direction:column;gap:14px;">
+              <div id="verdictSlab" class="verdict-slab">
+                <div>
+                  <div id="verdictWord" class="verdict-word"></div>
+                  <div id="verdictSub" class="verdict-sub"></div>
+                </div>
+                <div id="enginePill" class="engine-pill"></div>
+              </div>
+
+              <div id="checksList" style="display:flex;flex-direction:column;gap:10px;"></div>
+
+              <div id="proofBar" class="proof-bar">
+                <span id="proofMain" class="proof-main"></span>
+                <span id="proofMeta" class="proof-meta"></span>
+              </div>
+
+              <details>
+                <summary>
+                  <span>Raw MCP response &amp; Ed25519 receipt</span>
+                  <button id="copyJsonBtn" class="link-toggle" type="button">Copy JSON</button>
+                </summary>
+                <pre id="out"></pre>
+              </details>
+            </div>
+
+            <!-- Scenario Gallery (clickable anytime, compact underneath after running) -->
+            <div style="display:flex;flex-direction:column;gap:10px;">
+              <div class="label-sm">Test cases (click to load &amp; audit immediately)</div>
+              <div class="gallery">
+                <button type="button" class="scen-card selected" data-sample="water-bad">
+                  <div class="scen-top">
+                    <span class="scen-name">Water · Hallucinated</span>
+                    <span class="scen-tag bad">REFUTE</span>
+                  </div>
+                  <div class="scen-desc">HF/STO-3G · claims −76.42 Ha &amp; 2.95 D</div>
+                </button>
+                <button type="button" class="scen-card" data-sample="methane-bad">
+                  <div class="scen-top">
+                    <span class="scen-name">Methane · Fake dipole</span>
+                    <span class="scen-tag bad">REFUTE</span>
+                  </div>
+                  <div class="scen-desc">HF/STO-3G · violates Td symmetry (0.85 D)</div>
+                </button>
+                <button type="button" class="scen-card" data-sample="formaldehyde-dft">
+                  <div class="scen-top">
+                    <span class="scen-name">Formaldehyde · DFT</span>
+                    <span class="scen-tag good">VERIFY</span>
+                  </div>
+                  <div class="scen-desc">B3LYP/6-31G* · −114.50 Ha &amp; 2.21 D</div>
+                </button>
+                <button type="button" class="scen-card" data-sample="water-ok">
+                  <div class="scen-top">
+                    <span class="scen-name">Water · Accurate</span>
+                    <span class="scen-tag good">VERIFY</span>
+                  </div>
+                  <div class="scen-desc">HF/STO-3G · −74.963 Ha &amp; 1.726 D</div>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <span>Zero-dependency static verifier · cross-origin consumer of <a href="https://suksma-alpha.vercel.app/" target="_blank" rel="noreferrer">Sūkṣma</a></span>
+      <span>
+        <a href="https://suksma-alpha.vercel.app/agent-mcp.json" target="_blank" rel="noreferrer">agent-mcp.json</a> ·
+        <a href="https://suksma-alpha.vercel.app/embed/verify-receipt.js" target="_blank" rel="noreferrer">verify-receipt.js</a>
+      </span>
+    </footer>
 
     <script src="https://suksma-alpha.vercel.app/embed/verify-receipt.js"></script>
     <script src="./app.js"></script>
