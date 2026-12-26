@@ -26,12 +26,13 @@
     "byok_router": "https://generativelanguage.googleapis.com/v1beta/openai"
   },
   "allowed_peers": [
-    "https://citeguard-desk.netlify.app"
+    "https://citeguard-desk.netlify.app",
+    "https://quantum-factcheck-tau.vercel.app"
   ],
   "peer_policy": {
     "mode": "closed",
     "deny_origins": [],
-    "note": "Closed peer allowlist: delegates scholarly DOI/retraction verification to CiteGuard Desk after visitor consent; local agents run deterministic compute actions."
+    "note": "Closed peer allowlist: delegates scholarly DOI/retraction verification to CiteGuard Desk after visitor consent; Quantum Fact-Checker (quantum-factcheck-tau.vercel.app) is a live second-origin MCP consumer that verifies Sūkṣma Ed25519 receipts via Web Crypto."
   },
   "agent_mcp": {
     "protocol": "nsdeploy-agent-mcp/v1",

@@ -2447,6 +2447,15 @@ export default function App() {
                   >
                     Check AI Answer
                   </button>
+                  <a
+                    href="https://quantum-factcheck-tau.vercel.app/"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="qb-interactive inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-sky-500/35 bg-white/70 dark:bg-white/[0.05] text-[11px] font-mono text-[#005fb8] dark:text-[#7dd3fc] hover:bg-sky-500/10"
+                  >
+                    Peer Verifier
+                    <ArrowUpRight className="w-3 h-3 opacity-80" aria-hidden="true" />
+                  </a>
                 </div>
               </div>
             </div>

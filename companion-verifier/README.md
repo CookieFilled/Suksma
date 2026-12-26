@@ -8,5 +8,5 @@ Standalone, zero-dependency static site ready to deploy on a second origin (Netl
 3. Fetches `/.well-known/suksma-oracle-key.json` and verifies Ed25519 receipts directly in the browser via Web Crypto (`crypto.subtle.verify`).
 4. Prints `REFUTED` / `VERIFIED` with exact deltas.
 
-## Deploying as a live second origin
-Deploy this folder (`companion-verifier/`) to Netlify/Vercel, then optionally add its HTTPS origin to Sūkṣma's `public/agent-manifest.json` `allowed_peers` and `public/links.json`.
+## Live second origin
+Deployed on Vercel at `https://quantum-factcheck-tau.vercel.app/` (Root Directory `companion-verifier`, static `vercel.json`) and registered in Sūkṣma's `public/agent-manifest.json` `allowed_peers`. Also embeds `<suksma-receipt-badge>` from `https://suksma-alpha.vercel.app/embed/verify-receipt.js` cross-origin.

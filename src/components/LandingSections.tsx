@@ -1467,6 +1467,14 @@ export const LandingStoryBelow: React.FC<LandingStoryBelowProps> = ({
             /workbench
           </button>
           <a
+            href="https://quantum-factcheck-tau.vercel.app/"
+            target="_blank"
+            rel="noreferrer"
+            className="hover:text-[#0f172a] dark:hover:text-white transition-colors"
+          >
+            Fact-Checker Peer ↗
+          </a>
+          <a
             href="https://citeguard-desk.netlify.app/"
             target="_blank"
             rel="noreferrer"

@@ -3,45 +3,228 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Quantum Fact-Checker · Companion Peer for Sūkṣma</title>
+    <title>Quantum Fact-Checker · Independent MCP Peer for Sūkṣma</title>
     <style>
-      :root { color-scheme: dark; font-family: ui-sans-serif, system-ui, sans-serif; }
-      body { margin: 0; background: #090d16; color: #e2e8f0; min-height: 100vh; display: grid; place-items: center; padding: 24px; }
-      main { max-width: 720px; width: 100%; background: #0f172a; border: 1px solid rgba(255,255,255,.12); border-radius: 16px; padding: 24px; box-shadow: 0 24px 60px -24px rgba(0,0,0,.7); }
-      h1 { margin: 0 0 6px; font-size: 1.4rem; }
-      p { color: #94a3b8; font-size: 0.9rem; line-height: 1.5; }
-      textarea, input { width: 100%; box-sizing: border-box; background: #070b14; color: #f8fafc; border: 1px solid rgba(255,255,255,.14); border-radius: 10px; padding: 10px 12px; font-family: ui-monospace, monospace; font-size: 0.84rem; }
-      .row { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0; align-items: center; }
-      button { background: #2563eb; color: #fff; border: 0; border-radius: 8px; padding: 9px 16px; font-weight: 600; cursor: pointer; }
-      button.secondary { background: rgba(255,255,255,.08); font-weight: 500; font-size: 0.8rem; padding: 6px 10px; }
-      pre { background: #070b14; border: 1px solid rgba(255,255,255,.1); border-radius: 10px; padding: 12px; overflow: auto; font-size: 0.8rem; }
-      .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; font-family: ui-monospace, monospace; font-size: 0.78rem; font-weight: 700; }
-      .refuted { background: rgba(244,63,94,.18); color: #fda4af; }
-      .verified { background: rgba(16,185,129,.18); color: #6ee7b7; }
-      .warn { background: rgba(245,158,11,.18); color: #fcd34d; }
+      :root {
+        color-scheme: dark;
+        --bg: #060913;
+        --surface: rgba(13, 19, 34, 0.78);
+        --surface-inner: rgba(6, 10, 20, 0.78);
+        --border: rgba(255, 255, 255, 0.11);
+        --border-strong: rgba(255, 255, 255, 0.18);
+        --fg: #f1f5f9;
+        --muted: #94a3b8;
+        --blue: #3b82f6;
+        --emerald: #10b981;
+        --rose: #f43f5e;
+        --amber: #f59e0b;
+        --sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+        --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: var(--sans);
+        color: var(--fg);
+        background-color: var(--bg);
+        background-image:
+          radial-gradient(50% 44% at 12% 10%, rgba(59, 130, 246, 0.22) 0%, transparent 70%),
+          radial-gradient(46% 42% at 88% 12%, rgba(139, 92, 246, 0.18) 0%, transparent 70%),
+          radial-gradient(52% 48% at 50% 94%, rgba(16, 185, 129, 0.14) 0%, transparent 72%);
+        padding: 24px 16px 48px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+      }
+      .shell { width: 100%; max-width: 820px; display: flex; flex-direction: column; gap: 18px; }
+      .topbar {
+        display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+        padding: 10px 14px; border-radius: 14px; border: 1px solid var(--border);
+        background: rgba(11, 16, 29, 0.72); backdrop-filter: blur(18px);
+      }
+      .brand { display: flex; align-items: center; gap: 10px; }
+      .orb {
+        width: 28px; height: 28px; border-radius: 8px;
+        background: linear-gradient(135deg, #2563eb 0%, #6366f1 55%, #10b981 100%);
+        display: grid; place-items: center; font-weight: 800; font-size: 13px; color: #fff;
+        box-shadow: 0 0 20px -4px rgba(59, 130, 246, 0.75);
+      }
+      .brand-title { font-weight: 700; font-size: 0.92rem; letter-spacing: -0.01em; }
+      .brand-sub { font-family: var(--mono); font-size: 0.7rem; color: var(--muted); }
+      .nav-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+      .link-btn {
+        display: inline-flex; align-items: center; gap: 5px; padding: 6px 11px; border-radius: 8px;
+        border: 1px solid var(--border); background: rgba(255,255,255,0.05); color: #cbd5e1;
+        text-decoration: none; font-family: var(--mono); font-size: 0.75rem; transition: border-color .15s, color .15s;
+      }
+      .link-btn:hover { border-color: rgba(59,130,246,0.55); color: #fff; }
+      .card {
+        border-radius: 20px; border: 1px solid var(--border); background: var(--surface);
+        backdrop-filter: blur(22px) saturate(160%); padding: 24px;
+        box-shadow: 0 30px 80px -36px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255,255,255,0.07);
+      }
+      h1 { margin: 0 0 8px; font-size: clamp(1.55rem, 3.2vw, 2.05rem); letter-spacing: -0.025em; line-height: 1.1; }
+      .lead { margin: 0 0 18px; color: var(--muted); font-size: 0.92rem; line-height: 1.55; max-width: 64ch; }
+      .lead code {
+        font-family: var(--mono); font-size: 0.82rem; color: #7dd3fc;
+        background: rgba(56,189,248,0.1); padding: 1px 5px; border-radius: 5px;
+      }
+      .field-label { display: block; font-family: var(--mono); font-size: 0.72rem; color: var(--muted); margin-bottom: 6px; }
+      input, textarea {
+        width: 100%; background: var(--surface-inner); color: var(--fg);
+        border: 1px solid var(--border); border-radius: 12px; padding: 10px 13px;
+        font-family: var(--mono); font-size: 0.83rem; line-height: 1.5; outline: none;
+        transition: border-color .15s, box-shadow .15s;
+      }
+      input:focus, textarea:focus {
+        border-color: rgba(59, 130, 246, 0.65);
+        box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.14);
+      }
+      .samples { display: flex; flex-wrap: wrap; gap: 7px; margin: 14px 0 10px; }
+      .sample-btn {
+        background: rgba(255,255,255,0.045); color: #cbd5e1; border: 1px solid var(--border);
+        border-radius: 999px; padding: 6px 12px; font-family: var(--mono); font-size: 0.73rem;
+        cursor: pointer; transition: border-color .15s, background .15s, color .15s;
+      }
+      .sample-btn:hover { border-color: rgba(59,130,246,0.55); background: rgba(59,130,246,0.12); color: #fff; }
+      .action-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; }
+      .verify-btn {
+        background: linear-gradient(135deg, #2563eb 0%, #6366f1 100%);
+        color: #fff; border: 1px solid rgba(255,255,255,0.18); border-radius: 11px;
+        padding: 10px 18px; font-size: 0.88rem; font-weight: 600; cursor: pointer;
+        box-shadow: 0 8px 24px -8px rgba(59, 130, 246, 0.7);
+        transition: transform .12s, filter .15s;
+      }
+      .verify-btn:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.07); }
+      .verify-btn:disabled { opacity: 0.6; cursor: default; }
+      .hint { font-family: var(--mono); font-size: 0.72rem; color: var(--muted); }
+      .result-wrap { margin-top: 20px; display: flex; flex-direction: column; gap: 14px; }
+      .verdict-banner {
+        display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+        padding: 14px 16px; border-radius: 14px; border: 1px solid var(--border);
+      }
+      .verdict-banner.verified { border-color: rgba(16,185,129,0.4); background: rgba(16,185,129,0.1); }
+      .verdict-banner.refuted { border-color: rgba(244,63,94,0.42); background: rgba(244,63,94,0.1); }
+      .verdict-banner.warn { border-color: rgba(245,158,11,0.4); background: rgba(245,158,11,0.1); }
+      .verdict-title { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.05rem; letter-spacing: 0.02em; }
+      .verdict-banner.verified .verdict-title { color: #6ee7b7; }
+      .verdict-banner.refuted .verdict-title { color: #fda4af; }
+      .verdict-banner.warn .verdict-title { color: #fcd34d; }
+      .verdict-meta { font-family: var(--mono); font-size: 0.75rem; color: #cbd5e1; }
+      .checks-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; }
+      .metric-card {
+        border-radius: 14px; border: 1px solid var(--border); background: var(--surface-inner);
+        padding: 14px; display: flex; flex-direction: column; gap: 8px;
+      }
+      .metric-card.ok { border-color: rgba(16,185,129,0.34); }
+      .metric-card.bad { border-color: rgba(244,63,94,0.36); }
+      .metric-head { display: flex; align-items: center; justify-content: space-between; font-family: var(--mono); font-size: 0.75rem; color: var(--muted); }
+      .pill { padding: 2px 8px; border-radius: 999px; font-size: 0.68rem; font-weight: 700; font-family: var(--mono); }
+      .pill.ok { background: rgba(16,185,129,0.18); color: #6ee7b7; }
+      .pill.bad { background: rgba(244,63,94,0.18); color: #fda4af; }
+      .vals { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-family: var(--mono); }
+      .val-lbl { font-size: 0.65rem; color: var(--muted); margin-bottom: 2px; }
+      .val-num { font-size: 1rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+      .delta { font-family: var(--mono); font-size: 0.74rem; color: #cbd5e1; padding-top: 6px; border-top: 1px solid rgba(255,255,255,0.07); }
+      .crypto-bar {
+        display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+        padding: 11px 14px; border-radius: 12px; border: 1px solid rgba(16,185,129,0.28);
+        background: rgba(16,185,129,0.07); font-family: var(--mono); font-size: 0.75rem; color: #a7f3d0;
+      }
+      .crypto-bar.invalid { border-color: rgba(244,63,94,0.34); background: rgba(244,63,94,0.08); color: #fecdd3; }
+      .crypto-bar.unsigned { border-color: rgba(245,158,11,0.34); background: rgba(245,158,11,0.08); color: #fde68a; }
+      details {
+        border-radius: 12px; border: 1px solid var(--border); background: var(--surface-inner);
+        overflow: hidden;
+      }
+      summary {
+        padding: 10px 14px; font-family: var(--mono); font-size: 0.75rem; color: var(--muted);
+        cursor: pointer; user-select: none;
+      }
+      summary:hover { color: #fff; }
+      pre {
+        margin: 0; padding: 12px 14px; border-top: 1px solid var(--border);
+        overflow: auto; font-family: var(--mono); font-size: 0.76rem; line-height: 1.5; color: #cbd5e1;
+      }
+      .footer {
+        display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+        font-family: var(--mono); font-size: 0.72rem; color: var(--muted); padding: 0 4px;
+      }
+      .footer a { color: #7dd3fc; text-decoration: none; }
+      .footer a:hover { text-decoration: underline; }
+      .hidden { display: none !important; }
     </style>
   </head>
   <body>
-    <main>
-      <h1>Quantum Fact-Checker (Cross-Origin MCP Peer)</h1>
-      <p>Calls Sūkṣma's public Streamable HTTP MCP oracle (<code>POST /api/mcp</code> → <code>verify_molecule_properties</code>) and checks Ed25519 receipts directly in your browser using Web Crypto.</p>
-      <div class="row">
-        <label style="flex:1;min-width:220px;font-size:0.78rem;color:#94a3b8;">Oracle Origin
-          <input id="oracleOrigin" value="https://suksma-alpha.vercel.app" />
-        </label>
-      </div>
-      <div class="row">
-        <button type="button" class="secondary" data-sample="water-bad">Water (wrong energy/dipole)</button>
-        <button type="button" class="secondary" data-sample="methane-bad">Methane (fake dipole)</button>
-        <button type="button" class="secondary" data-sample="water-ok">Water (accurate)</button>
-      </div>
-      <textarea id="claimText" rows="3">At HF/STO-3G, water has total energy -76.42 Ha and dipole moment 2.95 D.</textarea>
-      <div class="row">
-        <button id="verifyBtn" type="button">Verify via MCP Oracle</button>
-        <span id="verdict"></span>
-      </div>
-      <pre id="out">Ready. Paste a chemistry claim and click Verify via MCP Oracle.</pre>
-    </main>
+    <div class="shell">
+      <header class="topbar">
+        <div class="brand">
+          <div class="orb" aria-hidden="true">Q</div>
+          <div>
+            <div class="brand-title">Quantum Fact-Checker</div>
+            <div class="brand-sub">Independent cross-origin MCP verifier</div>
+          </div>
+        </div>
+        <div class="nav-right">
+          <suksma-receipt-badge molecule="water" method="HF" basis="sto-3g"></suksma-receipt-badge>
+          <a class="link-btn" href="https://suksma-alpha.vercel.app/workbench" target="_blank" rel="noreferrer">Open Sūkṣma ↗</a>
+        </div>
+      </header>
+
+      <main class="card">
+        <h1>Catch hallucinated quantum chemistry.</h1>
+        <p class="lead">
+          Paste any AI chatbot answer below. This standalone second-origin site calls Sūkṣma's public MCP oracle (<code>POST /api/mcp</code> → <code>verify_molecule_properties</code>) and independently verifies the <strong>Ed25519</strong> signature using browser Web Crypto.
+        </p>
+
+        <label class="field-label" for="oracleOrigin">MCP Oracle Origin</label>
+        <input id="oracleOrigin" value="https://suksma-alpha.vercel.app" />
+
+        <div class="samples">
+          <button type="button" class="sample-btn" data-sample="water-bad">Water (wrong energy &amp; dipole)</button>
+          <button type="button" class="sample-btn" data-sample="methane-bad">Methane (fake dipole)</button>
+          <button type="button" class="sample-btn" data-sample="formaldehyde-dft">Formaldehyde (B3LYP/6-31G*)</button>
+          <button type="button" class="sample-btn" data-sample="water-ok">Water (accurate)</button>
+        </div>
+
+        <label class="field-label" for="claimText">Claimed Chemistry Answer</label>
+        <textarea id="claimText" rows="3">At HF/STO-3G, water has total energy -76.42 Ha and dipole moment 2.95 D.</textarea>
+
+        <div class="action-row">
+          <button id="verifyBtn" class="verify-btn" type="button">Verify via MCP Oracle</button>
+          <span class="hint">Tolerances: ±0.01 Ha · ±0.10 D · Web Crypto Ed25519</span>
+        </div>
+
+        <div id="resultWrap" class="result-wrap hidden">
+          <div id="verdictBanner" class="verdict-banner">
+            <div id="verdictTitle" class="verdict-title"></div>
+            <div id="verdictMeta" class="verdict-meta"></div>
+          </div>
+
+          <div id="checksGrid" class="checks-grid"></div>
+
+          <div id="cryptoBar" class="crypto-bar">
+            <span id="cryptoStatus"></span>
+            <span id="cryptoMeta"></span>
+          </div>
+
+          <details>
+            <summary>Inspect raw JSON receipt &amp; MCP payload</summary>
+            <pre id="out"></pre>
+          </details>
+        </div>
+
+        <p id="errorBox" class="hidden" style="margin-top:16px;color:#fda4af;font-family:var(--mono);font-size:0.8rem;"></p>
+      </main>
+
+      <footer class="footer">
+        <span>Powered live by <a href="https://suksma-alpha.vercel.app/" target="_blank" rel="noreferrer">Sūkṣma</a> · zero-dependency static site</span>
+        <a href="https://suksma-alpha.vercel.app/embed/verify-receipt.js" target="_blank" rel="noreferrer">&lt;suksma-receipt-badge&gt; ↗</a>
+      </footer>
+    </div>
+
+    <script src="https://suksma-alpha.vercel.app/embed/verify-receipt.js"></script>
     <script src="./app.js"></script>
   </body>
 </html>

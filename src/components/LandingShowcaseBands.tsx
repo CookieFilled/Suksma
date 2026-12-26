@@ -1418,6 +1418,15 @@ export const ProtocolConsoleBand: React.FC<{
               Script
               <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
             </a>
+            <a
+              href="https://quantum-factcheck-tau.vercel.app/"
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-sky-500/20 border border-sky-400/35 hover:bg-sky-500/30 text-xs font-mono text-sky-200 transition-colors"
+            >
+              Live Peer
+              <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
+            </a>
           </div>
         </div>
       </div>
