@@ -464,11 +464,11 @@ const WATER_COMPARE = {
   },
   'b3lyp-631gs': {
     label: 'B3LYP / 6-31g*',
-    energy: '-76.375013 Ha',
-    gap: '9.727 eV',
-    dipole: 2.062,
-    deltaExp: '+0.212 D vs exp',
-    time: '0.291 s',
+    energy: '-76.408393 Ha',
+    gap: '9.732 eV',
+    dipole: 2.08,
+    deltaExp: '+0.230 D vs exp',
+    time: '0.333 s',
     note: 'Hybrid DFT with polarization lowers the gap dramatically toward realistic optical scale.',
   },
 } as const;

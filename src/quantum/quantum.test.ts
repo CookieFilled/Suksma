@@ -23,18 +23,50 @@ test('Methane HF/STO-3G has zero dipole by Td symmetry', () => {
   assert.equal(res.validation.checks.symmetry_zero_dipole, true);
 });
 
-test('Water B3LYP/6-31G* converges with smaller gap than HF/STO-3G', () => {
+test('Water B3LYP/6-31G* converges with smaller gap than HF/STO-3G and matches PySCF cart=True', () => {
   const hf = runSingleCalculation('water', 'HF', 'sto-3g');
   const dft = runSingleCalculation('water', 'B3LYP', '6-31g*');
   assert.equal(dft.converged, true);
-  assert.ok(dft.energy_hartree < -76.0, `Expected < -76.0 Ha, got ${dft.energy_hartree}`);
+  // PySCF 2.15.1 b3lyp (VWN_RPA) cart=True: -76.408711 Ha, dipole 2.078 D
+  assert.ok(Math.abs(dft.energy_hartree - -76.408711) < 0.002, `Expected ~ -76.4087 Ha, got ${dft.energy_hartree}`);
+  assert.ok(Math.abs(dft.dipole_debye - 2.078) < 0.02, `Expected ~ 2.078 D, got ${dft.dipole_debye}`);
   assert.ok(dft.gap_ev < hf.gap_ev, 'B3LYP/6-31G* gap should be smaller than HF/STO-3G');
 });
 
-test('Formaldehyde B3LYP/6-31G* converges with nonzero dipole', () => {
-  const res = runSingleCalculation('formaldehyde', 'B3LYP', '6-31g*');
-  assert.equal(res.converged, true);
-  assert.ok(res.dipole_debye > 1.5);
+test('Ammonia B3LYP/6-31G* and Formaldehyde B3LYP/6-31G* match PySCF cart=True within 2 mHa', () => {
+  const nh3 = runSingleCalculation('ammonia', 'B3LYP', '6-31g*');
+  assert.equal(nh3.converged, true);
+  assert.ok(Math.abs(nh3.energy_hartree - -56.547877) < 0.002, `NH3 got ${nh3.energy_hartree}`);
+  assert.ok(Math.abs(nh3.dipole_debye - 1.879) < 0.02, `NH3 dipole got ${nh3.dipole_debye}`);
+
+  const ch2o = runSingleCalculation('formaldehyde', 'B3LYP', '6-31g*');
+  assert.equal(ch2o.converged, true);
+  assert.ok(Math.abs(ch2o.energy_hartree - -114.499491) < 0.002, `CH2O got ${ch2o.energy_hartree}`);
+  assert.ok(Math.abs(ch2o.dipole_debye - 2.215) < 0.02, `CH2O dipole got ${ch2o.dipole_debye}`);
+});
+
+test('HCl Period-3 exact EMSL basis matches PySCF HF/STO-3G and B3LYP/6-31G*', () => {
+  const hclHf = runSingleCalculation({
+    name: 'Hydrogen Chloride',
+    xyz: 'H 0 0 0\nCl 0 0 1.275',
+    method: 'HF',
+    basis: 'sto-3g',
+  });
+  assert.equal(hclHf.converged, true);
+  // PySCF 2.15.1 HF/sto-3g: -455.134835 Ha, dipole 1.734 D
+  assert.ok(Math.abs(hclHf.energy_hartree - -455.134835) < 0.002, `HCl HF got ${hclHf.energy_hartree}`);
+  assert.ok(Math.abs(hclHf.dipole_debye - 1.734) < 0.02, `HCl HF dipole got ${hclHf.dipole_debye}`);
+
+  const hclDft = runSingleCalculation({
+    name: 'Hydrogen Chloride',
+    xyz: 'H 0 0 0\nCl 0 0 1.275',
+    method: 'B3LYP',
+    basis: '6-31g*',
+  });
+  assert.equal(hclDft.converged, true);
+  // PySCF 2.15.1 B3LYP/6-31g* cart=True: -460.795572 Ha, dipole 1.461 D
+  assert.ok(Math.abs(hclDft.energy_hartree - -460.795572) < 0.01, `HCl DFT got ${hclDft.energy_hartree}`);
+  assert.ok(Math.abs(hclDft.dipole_debye - 1.461) < 0.06, `HCl DFT dipole got ${hclDft.dipole_debye}`);
 });
 
 test('Open-shell UHF Hydrogen atom matches analytical STO-3G (-0.46658 Ha)', () => {

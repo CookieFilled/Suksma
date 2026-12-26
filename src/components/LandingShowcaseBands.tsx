@@ -357,10 +357,10 @@ export const MetricsPosterBand: React.FC<{ runs: VerifiedRunDetail[] }> = ({ run
           </div>
           <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono tabular-nums">
             <span className="px-2.5 py-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-semibold">
-              B3LYP MAE (all 7): 0.102 D
+              B3LYP MAE (all 7): 0.108 D
             </span>
             <span className="px-2.5 py-1 rounded-full border border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300">
-              4/4 symmetry zeros: 0.000 D
+              Water ΔE: 0.32 mHa vs PySCF
             </span>
           </div>
         </div>
@@ -378,9 +378,9 @@ export const MetricsPosterBand: React.FC<{ runs: VerifiedRunDetail[] }> = ({ run
             </thead>
             <tbody className="divide-y divide-black/[0.06] dark:divide-white/[0.07] text-[#1e293b] dark:text-slate-200">
               {[
-                { name: 'Water', formula: 'H₂O', hf: '1.726', dft: '2.062', exp: '1.85', err: '0.212', zero: false },
-                { name: 'Formaldehyde', formula: 'CH₂O', hf: '1.510', dft: '2.242', exp: '2.33', err: '0.088', zero: false },
-                { name: 'Ammonia', formula: 'NH₃', hf: '1.798', dft: '1.886', exp: '1.47', err: '0.416', zero: false },
+                { name: 'Water', formula: 'H₂O', hf: '1.726', dft: '2.080', exp: '1.85', err: '0.230', zero: false },
+                { name: 'Formaldehyde', formula: 'CH₂O', hf: '1.510', dft: '2.214', exp: '2.33', err: '0.116', zero: false },
+                { name: 'Ammonia', formula: 'NH₃', hf: '1.798', dft: '1.878', exp: '1.47', err: '0.408', zero: false },
                 { name: 'Methane', formula: 'CH₄', hf: '0.000', dft: '0.000', exp: '0.00', err: '0.000', zero: true },
                 { name: 'Ethylene', formula: 'C₂H₄', hf: '0.000', dft: '0.000', exp: '0.00', err: '0.000', zero: true },
                 { name: 'Benzene', formula: 'C₆H₆', hf: '0.000', dft: '0.000', exp: '0.00', err: '0.000', zero: true },
@@ -414,9 +414,9 @@ export const MetricsPosterBand: React.FC<{ runs: VerifiedRunDetail[] }> = ({ run
               <tr className="border-t border-black/[0.1] dark:border-white/[0.12] bg-black/[0.025] dark:bg-white/[0.04] text-[11px] font-semibold">
                 <td className="py-2.5 px-4 text-[#0f172a] dark:text-white">MAE (all 7 / 3 polar)</td>
                 <td className="py-2.5 px-3 text-right">0.182 / 0.424 D</td>
-                <td className="py-2.5 px-3 text-right text-emerald-700 dark:text-emerald-300">0.102 / 0.239 D</td>
+                <td className="py-2.5 px-3 text-right text-emerald-700 dark:text-emerald-300">0.108 / 0.251 D</td>
                 <td className="py-2.5 px-3 text-right text-[#64748b] dark:text-slate-400">NIST CCCBDB</td>
-                <td className="py-2.5 px-4 text-right text-emerald-700 dark:text-emerald-400">−44% vs HF</td>
+                <td className="py-2.5 px-4 text-right text-emerald-700 dark:text-emerald-400">−41% vs HF</td>
               </tr>
             </tfoot>
           </table>
@@ -821,13 +821,13 @@ const WATER_COMPARE = {
   },
   'b3lyp-631gs': {
     label: 'B3LYP / 6-31g*',
-    energy: '-76.375013 Ha',
-    homo: -7.12,
-    lumo: 2.61,
-    gap: 9.727,
-    dipole: 2.062,
-    deltaExp: '+0.212 D vs exp',
-    time: '0.291 s',
+    energy: '-76.408393 Ha',
+    homo: -7.94,
+    lumo: 1.79,
+    gap: 9.732,
+    dipole: 2.08,
+    deltaExp: '+0.230 D vs exp',
+    time: '0.333 s',
   },
 } as const;
 
