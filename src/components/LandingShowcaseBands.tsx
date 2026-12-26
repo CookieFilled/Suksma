@@ -19,6 +19,7 @@ import {
   Copy,
   Cpu,
   GitBranch,
+  KeyRound,
   Pause,
   Play,
   RotateCcw,
@@ -1204,21 +1205,6 @@ export const ProtocolConsoleBand: React.FC<{
 
   return (
     <section id="protocol-story" className="scroll-mt-20 space-y-5">
-      {/* Transparent Browser-First + Verified Oracle Architecture Statement */}
-      <div
-        data-testid="oracle-architecture-note"
-        className="rounded-2xl border border-black/[0.08] dark:border-white/[0.1] bg-white/60 dark:bg-white/[0.03] backdrop-blur-md px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs text-[#334155] dark:text-slate-200 leading-relaxed"
-      >
-        <p className="max-w-4xl">
-          <strong className="font-display font-semibold text-[#0f172a] dark:text-white">Browser-first architecture:</strong>{' '}
-          Orchestration and Ed25519 receipt verification run 100% in your browser. Swap to{' '}
-          <span className="font-mono text-[#005fb8] dark:text-[#7dd3fc]">14 BYOK providers</span> (or custom/Ollama endpoints) anytime; heavy ab-initio integrals optionally call a stateless PySCF 2.9.0 compute oracle with automatic built-in TS fallback.
-        </p>
-        <span className="shrink-0 text-[10.5px] font-mono px-2.5 py-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
-          Stateless Oracle · MIT
-        </span>
-      </div>
-
       {/* Unified Split Console Window with Angled Crystal Masthead */}
       <div className="rounded-3xl overflow-hidden border border-black/[0.12] dark:border-white/[0.14] bg-[#070b14] shadow-[0_30px_80px_-30px_rgba(139,92,246,0.36)]">
         {/* Diagonal Masthead Strip */}
@@ -1437,6 +1423,159 @@ export const ProtocolConsoleBand: React.FC<{
 /* ==========================================================================
    CLOSING HORIZON CTA
    ========================================================================== */
+
+/* ==========================================================================
+   BAND 3.5: #byo-story — Compact Dual Editorial Strip (BYOK + BYO-Compute)
+   ========================================================================== */
+
+const BYO_CMD = 'uvicorn app:app --host 127.0.0.1 --port 8000';
+const BYOK_CHIPS = ['OpenAI', 'Gemini', 'OpenRouter', 'Groq', 'Anthropic', 'Ollama', '+8 more'] as const;
+
+export const OwnYourStackBand: React.FC<{
+  onOpenWorkbench: () => void;
+}> = ({ onOpenWorkbench }) => {
+  const [copiedCmd, setCopiedCmd] = useState(false);
+
+  const copyCommand = async () => {
+    await navigator.clipboard?.writeText(BYO_CMD).catch(() => {});
+    setCopiedCmd(true);
+    setTimeout(() => setCopiedCmd(false), 1600);
+  };
+
+  return (
+    <section
+      id="byo-story"
+      data-testid="own-your-stack-band"
+      className="scroll-mt-20 space-y-4"
+    >
+      <div className="flex flex-wrap items-baseline justify-between gap-3">
+        <h2 className="text-2xl sm:text-3xl font-hero font-extrabold tracking-[-0.02em] text-[#0f172a] dark:text-[#f8fafc]">
+          Own your stack. Zero lock-in.
+        </h2>
+        <div className="text-[11px] font-mono text-[#64748b] dark:text-slate-400">
+          MIT · Browser-first · $0 to host
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        {/* Card 1: BYOK */}
+        <motion.div
+          initial={{ opacity: 0, y: 16 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.2 }}
+          transition={{ duration: 0.5, ease: EASE }}
+          className="group relative overflow-hidden rounded-3xl border border-black/[0.12] dark:border-white/[0.14] bg-[#070b14] min-h-[250px] sm:min-h-[268px] flex flex-col justify-between p-6 sm:p-7 shadow-[0_24px_60px_-32px_rgba(66,133,244,0.42)]"
+        >
+          <img
+            src="/images/byok-vault.webp"
+            alt="Faceted smoked-glass optical keycore prism resting in a brushed dark-titanium cradle"
+            loading="lazy"
+            className="absolute inset-0 w-full h-full object-cover object-right transition-transform duration-700 ease-out group-hover:scale-[1.035]"
+          />
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-gradient-to-r from-[#070b14] via-[#070b14]/88 to-[#070b14]/15"
+          />
+
+          <div className="relative z-10 max-w-[370px] space-y-2.5">
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-mono text-sky-300">
+              <KeyRound className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Bring Your Own Key</span>
+            </div>
+            <h3 className="font-display font-bold text-xl sm:text-2xl leading-tight tracking-[-0.02em] text-white">
+              Your AI model,{' '}<span className="whitespace-nowrap">browser-direct.</span>
+            </h3>
+            <p className="text-xs leading-relaxed text-slate-300 max-w-[310px]">
+              Keys stay in browser storage and call providers straight from your tab — or use the free site proxy with zero setup.
+            </p>
+          </div>
+
+          <div className="relative z-10 pt-5 space-y-3 max-w-[440px]">
+            <div className="flex flex-wrap gap-1.5">
+              {BYOK_CHIPS.map((chip) => (
+                <span
+                  key={chip}
+                  className="px-2 py-0.5 rounded-full border border-white/15 bg-white/[0.07] backdrop-blur-sm text-[10px] font-mono text-slate-200"
+                >
+                  {chip}
+                </span>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={onOpenWorkbench}
+              className="inline-flex items-center gap-1.5 text-xs font-mono font-medium text-sky-300 hover:text-sky-200 transition-colors cursor-pointer"
+            >
+              <span>Configure in Workbench</span>
+              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        </motion.div>
+
+        {/* Card 2: BYO-Compute */}
+        <motion.div
+          initial={{ opacity: 0, y: 16 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.2 }}
+          transition={{ duration: 0.5, delay: 0.08, ease: EASE }}
+          className="group relative overflow-hidden rounded-3xl border border-black/[0.12] dark:border-white/[0.14] bg-[#070b14] min-h-[250px] sm:min-h-[268px] flex flex-col justify-between p-6 sm:p-7 shadow-[0_24px_60px_-32px_rgba(16,185,129,0.36)]"
+        >
+          <img
+            src="/images/byo-compute.webp"
+            alt="Compact brushed dark-titanium desktop compute cube with glowing emerald and sky-blue optical fibers under frosted quartz glass"
+            loading="lazy"
+            className="absolute inset-0 w-full h-full object-cover object-right transition-transform duration-700 ease-out group-hover:scale-[1.035]"
+          />
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-gradient-to-r from-[#070b14] via-[#070b14]/88 to-[#070b14]/15"
+          />
+
+          <div className="relative z-10 max-w-[370px] space-y-2.5">
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-mono text-emerald-300">
+              <Cpu className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Bring Your Own Compute</span>
+            </div>
+            <h3 className="font-display font-bold text-xl sm:text-2xl leading-tight tracking-[-0.02em] text-white">
+              Your PySCF engine,{' '}<span className="whitespace-nowrap">zero server cost.</span>
+            </h3>
+            <p className="text-xs leading-relaxed text-slate-300 max-w-[315px]">
+              Run single calculations, benchmarks, and Matplotlib PDFs directly on your laptop or private HF Space (CORS + PNA ready).
+            </p>
+          </div>
+
+          <div className="relative z-10 pt-5 space-y-2 max-w-[400px]">
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-white/15 bg-black/55 backdrop-blur-md px-3 py-2">
+              <code className="text-[10.5px] font-mono text-emerald-200 truncate">
+                {BYO_CMD}
+              </code>
+              <button
+                type="button"
+                onClick={copyCommand}
+                className="shrink-0 inline-flex items-center gap-1 text-[10px] font-mono text-slate-200 hover:text-white cursor-pointer"
+              >
+                {copiedCmd ? (
+                  <>
+                    <Check className="w-3 h-3 text-emerald-400" aria-hidden="true" />
+                    Copied
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-3 h-3" aria-hidden="true" />
+                    Copy
+                  </>
+                )}
+              </button>
+            </div>
+            <p className="text-[10px] font-mono text-slate-400">
+              PubChem name lookups still resolve via /api/resolve-molecule.
+            </p>
+          </div>
+        </motion.div>
+      </div>
+    </section>
+  );
+};
 
 export const ClosingHorizonCta: React.FC<{
   githubUrl: string;

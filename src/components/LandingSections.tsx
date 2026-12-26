@@ -45,6 +45,7 @@ import {
   AgentsConstellationBand,
   ClosingHorizonCta,
   MetricsPosterBand,
+  OwnYourStackBand,
   PhysicsEditorialBand,
   ProtocolConsoleBand,
 } from './LandingShowcaseBands';
@@ -1440,6 +1441,8 @@ export const LandingStoryBelow: React.FC<LandingStoryBelowProps> = ({
           <QuantumContourCanvas className="w-full lg:w-[290px] shrink-0 self-center" />
         </div>
       </PopSection>
+
+      <OwnYourStackBand onOpenWorkbench={() => onOpenWorkbench('workbench')} />
 
       <ProtocolConsoleBand
         items={DISCOVERY_LINKS}
