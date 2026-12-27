@@ -108,10 +108,41 @@ const HEAVY_ECP_SYMBOLS = new Set([
 
 const SYMBOL_RE = /\b(He|Li|Be|Ne|Na|Mg|Al|Si|Cl|Ar|Ca|Sc|Ti|Cr|Mn|Fe|Co|Ni|Cu|Zn|Ga|Ge|As|Se|Br|Kr|Rb|Sr|Zr|Nb|Mo|Tc|Ru|Rh|Pd|Ag|Cd|In|Sn|Sb|Te|Xe|Cs|Ba|La|Ce|Hf|Ta|Re|Os|Ir|Pt|Au|Hg|Tl|Pb|Bi|Po|At|Rn|Fr|Ra|Og)\b/;
 
+const CHEM_TYPO_ALIASES: Record<string, string> = {
+  toulene: 'toluene',
+  toluen: 'toluene',
+  benezene: 'benzene',
+  benzin: 'benzene',
+  caffiene: 'caffeine',
+  cafine: 'caffeine',
+  asprin: 'aspirin',
+  aspirine: 'aspirin',
+  glcyine: 'glycine',
+  glycein: 'glycine',
+  glycin: 'glycine',
+  ethonal: 'ethanol',
+  ethanl: 'ethanol',
+  methonal: 'methanol',
+  aceton: 'acetone',
+  amonia: 'ammonia',
+  ammona: 'ammonia',
+  methan: 'methane',
+  formaldehide: 'formaldehyde',
+  formadehyde: 'formaldehyde',
+  ethelene: 'ethylene',
+  ethlene: 'ethylene',
+  watre: 'water',
+  wter: 'water',
+};
+
 const STOP_WORDS = new Set([
   'the', 'a', 'an', 'of', 'for', 'in', 'on', 'at', 'to', 'with', 'via', 'using', 'from', 'by',
-  'me', 'us', 'my', 'its', 'this', 'that', 'is', 'are', 'was', 'be', 'please', 'can', 'you',
-  'sutra', 'kana', 'energy', 'total', 'homo', 'lumo', 'gap', 'dipole', 'moment', 'charge',
+  'me', 'us', 'my', 'your', 'our', 'their', 'his', 'its', 'this', 'that', 'is', 'are', 'was', 'be', 'please', 'can', 'you',
+  'sutra', 'sutras', 'kana', 'kanas', 'sis', 'sister', 'her', 'she', 'ask', 'have', 'tell',
+  'say', 'said', 'let', 'want', 'wanted', 'would', 'could', 'should', 'maybe', 'try', 'just',
+  'now', 'next', 'about', 'like', 'do', 'does', 'did', 'make', 'something', 'some', 'thing',
+  'stuff', 'hey', 'hi', 'hii', 'yo', 'oh', 'um', 'umm', 'ok', 'okay', 'bro', 'dude', 'also',
+  'then', 'energy', 'total', 'homo', 'lumo', 'gap', 'dipole', 'moment', 'charge',
   'charges', 'mulliken', 'spin', 'scf', 'bond', 'orbitals', 'orbital', 'properties', 'property',
   'value', 'values', 'result', 'results', 'calculate', 'calc', 'compute', 'solve', 'run',
   'verify', 'check', 'find', 'get', 'give', 'tell', 'what', 'whats', 'show', 'molecule',
@@ -185,30 +216,57 @@ function extractCandidateTargets(rawText: string): string[] {
 
   if (found.length > 0) return found;
 
-  // Fallback PubChem compound name extraction (e.g. "glycine", "caffeine", "aspirin", "ethanol")
+  // Fallback PubChem compound name extraction (e.g. "glycine", "caffeine", "toluene", typo-corrected)
   const pubchemTokens = cleaned
     .replace(/[^a-zA-Z0-9- ]/g, ' ')
     .split(/\s+/)
-    .map((w) => w.trim())
-    .filter((w) => w.length >= 3 && !STOP_WORDS.has(w.toLowerCase()) && !/^\d+$/.test(w));
+    .map((w) => w.trim().toLowerCase())
+    .filter((w) => w.length >= 3 && !STOP_WORDS.has(w) && !/^\d+$/.test(w))
+    .map((w) => CHEM_TYPO_ALIASES[w] || w);
 
   for (const tok of pubchemTokens) {
-    pushUnique(tok.toLowerCase());
+    if (KNOWN_PRESETS[tok]) {
+      pushUnique(KNOWN_PRESETS[tok]);
+    } else if (ELEMENT_NAME_TO_SYMBOL[tok]) {
+      pushUnique(ELEMENT_NAME_TO_SYMBOL[tok]);
+    } else {
+      pushUnique(tok);
+    }
   }
   return found;
+}
+
+/**
+ * Detects LLM replies that promise to run a calculation ("Running B3LYP/6-31G* right now...")
+ * without actually returning any real numeric energy/orbital/dipole tool output.
+ */
+export function looksLikeUnfinishedPromise(replyText: string): boolean {
+  const txt = String(replyText || '').trim();
+  if (!txt) return false;
+  const hasRealNumbers = /[-+]?\d+\.\d{2,}\s*(?:ha\b|hartree|ev\b|d\b|debye)/i.test(txt);
+  if (hasRealNumbers) return false;
+  return /\b(running|calculating|computing|fetching|checking|solving)\b.{0,45}\b(right now|now|moment|sec(?:ond)?)\b|\.{3}\s*$/i.test(
+    txt
+  );
 }
 
 /**
  * Deterministic router that picks a direct read-only MCP tool call for Path A
  * (calculations, property lookups, PubChem coords, quick comparisons, capabilities),
  * or returns null for Path B (PDFs, full benchmarks, UI controls, CiteGuard, ambiguous text).
+ * Optional `originalUserText` ensures a delegated [[ASK_SUTRA:...]] rewrite never overrides
+ * basis/method choices the user did not specify (e.g. keeping def2-svp for heavy atoms).
  */
-export function parseMcpPromptIntent(rawInput: string): McpRoutePlan | null {
+export function parseMcpPromptIntent(
+  rawInput: string,
+  originalUserText?: string
+): McpRoutePlan | null {
   const text = stripRoutingPrefix(rawInput);
   if (!text) return null;
+  const userSource = originalUserText ? stripRoutingPrefix(originalUserText) : text;
 
   // UI/state-mutating/partner workflows always stay on Sūtra's live nsDeploy pane.
-  if (MUST_USE_NSDEPLOY_RE.test(text)) return null;
+  if (MUST_USE_NSDEPLOY_RE.test(text) || MUST_USE_NSDEPLOY_RE.test(userSource)) return null;
   // Multi-line custom XYZ stays on Sūtra's pane / workbench.
   if (text.includes('\n') && /-?\d+\.\d+/.test(text)) return null;
 
@@ -244,8 +302,11 @@ export function parseMcpPromptIntent(rawInput: string): McpRoutePlan | null {
     return null;
   }
 
-  const method = parseMethod(text);
-  const explicitBasis = parseBasis(text);
+  // Respect explicit method/basis typed by the user; do not let an ASK_SUTRA rewrite downgrade basis.
+  const userMethod = parseMethod(userSource);
+  const userBasis = parseBasis(userSource);
+  const method = userMethod ?? parseMethod(text);
+  const explicitBasis = userBasis ?? (originalUserText ? undefined : parseBasis(text));
   const targets = extractCandidateTargets(text);
 
   // Quick comparison (<= 3 molecules) over MCP compare_molecules
@@ -262,18 +323,20 @@ export function parseMcpPromptIntent(rawInput: string): McpRoutePlan | null {
     };
   }
 
-  // Single-point calculation, numeric property lookup, or fail-closed unsupported method refusal
+  // Single-point calculation, numeric property lookup, casual handoff ("ask your sis to do toluene"), or refusal
   const isCalcOrProp =
     Boolean(method) ||
     Boolean(explicitBasis) ||
-    /\b(calculate|calc|compute|solve|verify|check|energy|hartree|homo|lumo|gap|dipole|debye|mulliken|charges?)\b/i.test(text);
+    /\b(calculate|calc|compute|solve|verify|check|energy|hartree|homo|lumo|gap|dipole|debye|mulliken|charges?|do like|run|sis|sister)\b/i.test(
+      text
+    );
 
   if (!isCalcOrProp) return null;
 
   if (targets.length === 1) {
     const molecule = targets[0];
-    const chargeMatch = text.match(/\bcharge\s*[:=]?\s*([-+]?\d+)\b/i);
-    const spinMatch = text.match(/\bspin\s*[:=]?\s*(\d+)\b/i);
+    const chargeMatch = userSource.match(/\bcharge\s*[:=]?\s*([-+]?\d+)\b/i) ?? text.match(/\bcharge\s*[:=]?\s*([-+]?\d+)\b/i);
+    const spinMatch = userSource.match(/\bspin\s*[:=]?\s*(\d+)\b/i) ?? text.match(/\bspin\s*[:=]?\s*(\d+)\b/i);
     const isHeavy = HEAVY_ECP_SYMBOLS.has(molecule.toLowerCase());
     const chosenMethod = method || 'B3LYP';
     const chosenBasis = explicitBasis || (isHeavy ? 'def2-svp' : '6-31g*');

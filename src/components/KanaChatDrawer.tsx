@@ -9,6 +9,7 @@ import {
   callSuksmaMcp,
   dispatchOpenAgentLink,
   dispatchSutraMoodPulse,
+  looksLikeUnfinishedPromise,
   parseMcpPromptIntent,
   type ReceiptCheckState,
 } from '../utils/mcpClient';
@@ -44,6 +45,7 @@ interface KanaChatMessage {
   latencyMs?: number;
   sutraMood?: SutraMood;
   sutraOk?: boolean;
+  sutraPending?: boolean;
 }
 
 interface KanaChatDrawerProps {
@@ -287,7 +289,9 @@ export const KanaChatDrawer: React.FC<KanaChatDrawerProps> = ({
     guardBlocked = false
   ) => {
     const cleanTask = stripRoutingPrefix(sutraTask);
-    const mcpPlan = parseMcpPromptIntent(cleanTask);
+    const mcpPlan =
+      parseMcpPromptIntent(originalUserPrompt) ??
+      parseMcpPromptIntent(cleanTask, originalUserPrompt);
 
     // PATH A: Direct Streamable HTTP MCP backchannel (zero #ns-input hijacking!).
     if (mcpPlan) {
@@ -389,20 +393,21 @@ export const KanaChatDrawer: React.FC<KanaChatDrawerProps> = ({
       return;
     }
 
+    const isUnfinished = !bridgeRes.isError && looksLikeUnfinishedPromise(bridgeRes.reply);
     appendAgentLinkEntry({
       source: 'nsdeploy',
       toolName: 'nsdeploy_relay',
       kanaPrompt: cleanTask,
       sutraSummary: bridgeRes.reply,
-      sutraMood: bridgeRes.isError ? 'stern' : 'amused',
+      sutraMood: bridgeRes.isError ? 'stern' : isUnfinished ? 'skeptical' : 'amused',
       latencyMs: relayMs,
-      ok: !bridgeRes.isError,
+      ok: !bridgeRes.isError && !isUnfinished,
       receiptStatus: 'none',
       rawRequest: { channel: 'nsdeploy-panel', message: `[via Kaṇa] ${cleanTask}` },
-      rawResponse: { reply: bridgeRes.reply, isError: Boolean(bridgeRes.isError) },
+      rawResponse: { reply: bridgeRes.reply, isError: Boolean(bridgeRes.isError), unfinishedPromise: isUnfinished },
     });
 
-    // Show Sūtra's exact verified output first — 100% honest provenance!
+    // Show Sūtra's exact output — honestly flagged if she replied without calling a tool!
     setMessages((prev) => [
       ...prev,
       {
@@ -412,12 +417,13 @@ export const KanaChatDrawer: React.FC<KanaChatDrawerProps> = ({
         viaSource: 'nsdeploy',
         toolName: 'nsdeploy_relay',
         latencyMs: relayMs,
-        sutraMood: bridgeRes.isError ? 'stern' : 'amused',
+        sutraMood: bridgeRes.isError ? 'stern' : isUnfinished ? 'skeptical' : 'amused',
         sutraOk: !bridgeRes.isError,
+        sutraPending: isUnfinished,
       },
     ]);
 
-    if (bridgeRes.isError) {
+    if (bridgeRes.isError || isUnfinished) {
       setMood('curious');
       return;
     }
@@ -644,6 +650,7 @@ export const KanaChatDrawer: React.FC<KanaChatDrawerProps> = ({
                 }
                 if (m.role === 'sutra') {
                   const isRefused = m.sutraOk === false;
+                  const isPending = Boolean(m.sutraPending);
                   const isUnimpressed = isRefused && m.sutraMood === 'unimpressed';
                   return (
                     <div
@@ -652,9 +659,11 @@ export const KanaChatDrawer: React.FC<KanaChatDrawerProps> = ({
                       className={`rounded-xl border px-3 py-2 space-y-1.5 text-[#0f172a] dark:text-slate-100 ${
                         isUnimpressed
                           ? 'border-violet-500/35 bg-violet-500/[0.08]'
-                          : isRefused
-                            ? 'border-rose-500/35 bg-rose-500/[0.08]'
-                            : 'border-emerald-500/30 bg-emerald-500/[0.08]'
+                          : isPending
+                            ? 'border-amber-500/35 bg-amber-500/[0.08]'
+                            : isRefused
+                              ? 'border-rose-500/35 bg-rose-500/[0.08]'
+                              : 'border-emerald-500/30 bg-emerald-500/[0.08]'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-1.5 flex-wrap">
@@ -662,13 +671,15 @@ export const KanaChatDrawer: React.FC<KanaChatDrawerProps> = ({
                           className={`flex items-center gap-1.5 text-[9.5px] font-mono font-semibold ${
                             isUnimpressed
                               ? 'text-violet-700 dark:text-violet-300'
-                              : isRefused
-                                ? 'text-rose-700 dark:text-rose-300'
-                                : 'text-emerald-700 dark:text-emerald-300'
+                              : isPending
+                                ? 'text-amber-700 dark:text-amber-300'
+                                : isRefused
+                                  ? 'text-rose-700 dark:text-rose-300'
+                                  : 'text-emerald-700 dark:text-emerald-300'
                           }`}
                         >
                           <SutraAvatar mood={m.sutraMood ?? 'idle'} size={18} expandOnHover />
-                          {isRefused ? (
+                          {isRefused || isPending ? (
                             <ShieldAlert className="w-3 h-3" aria-hidden="true" />
                           ) : (
                             <ShieldCheck className="w-3 h-3" aria-hidden="true" />
@@ -676,9 +687,11 @@ export const KanaChatDrawer: React.FC<KanaChatDrawerProps> = ({
                           <span>
                             {isUnimpressed
                               ? 'Refused by Sūtra'
-                              : isRefused
-                                ? 'Error from Sūtra'
-                                : 'Verified by Sūtra'}
+                              : isPending
+                                ? 'No tool result returned'
+                                : isRefused
+                                  ? 'Error from Sūtra'
+                                  : 'Verified by Sūtra'}
                           </span>
                         </div>
                         <div className="flex items-center gap-1 text-[8.5px] font-mono">

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { callSuksmaMcp, parseMcpPromptIntent } from './mcpClient';
+import { callSuksmaMcp, looksLikeUnfinishedPromise, parseMcpPromptIntent } from './mcpClient';
 
 test('parseMcpPromptIntent routes single-point calcs, heavy ECP defaults, comparisons, lookups, and refusals', () => {
   const water = parseMcpPromptIntent('calculate water at HF/sto-3g');
@@ -38,6 +38,23 @@ test('parseMcpPromptIntent routes single-point calcs, heavy ECP defaults, compar
   const lookup = parseMcpPromptIntent('what is the pubchem cid for caffeine?');
   assert.equal(lookup?.tool, 'resolve_molecule_geometry');
   assert.equal(lookup?.args.name, 'caffeine');
+
+  // Casual handoff with typo -> still routes directly to MCP toluene calculation!
+  const toluene = parseMcpPromptIntent('ask your sis to do like toulene');
+  assert.equal(toluene?.tool, 'verify_molecule_properties');
+  assert.equal(toluene?.args.molecule, 'toluene');
+  assert.equal(toluene?.args.method, 'B3LYP');
+  assert.equal(toluene?.args.basis, '6-31g*');
+
+  // Delegated rewrite must NOT downgrade heavy atom basis when user omitted basis
+  const goldSafe = parseMcpPromptIntent('calculate gold at HF/sto-3g', 'tell your sister to verify gold');
+  assert.equal(goldSafe?.tool, 'verify_molecule_properties');
+  assert.equal(goldSafe?.args.molecule, 'Au');
+  assert.equal(goldSafe?.args.basis, 'def2-svp');
+
+  // Unfinished LLM promise detection
+  assert.equal(looksLikeUnfinishedPromise('Running B3LYP/6-31G* right now...'), true);
+  assert.equal(looksLikeUnfinishedPromise('Toluene converged at -271.5612 Ha, gap 6.45 eV.'), false);
 
   // UI/state-mutating/partner workflows MUST fall back to nsDeploy pane (null)
   assert.equal(parseMcpPromptIntent('download the report pdf'), null);
