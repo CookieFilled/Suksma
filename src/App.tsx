@@ -46,7 +46,9 @@ import { ReceiptBadgeCard } from './components/ReceiptBadgeCard';
 import { AiClaimVerifierModal } from './components/AiClaimVerifierModal';
 import { KanaMascot } from './components/KanaMascot';
 import { KanaChatDrawer } from './components/KanaChatDrawer';
+import { KanaHighlightOverlay, type KanaHighlightState } from './components/KanaHighlightOverlay';
 import { WorkbenchTour, type TourStepId } from './components/WorkbenchTour';
+import type { UiGuideAction } from './utils/kanaBridge';
 import {
   GITHUB_REPO_URL,
   LandingHero,
@@ -166,6 +168,7 @@ export default function App() {
   const [tourReplayTick, setTourReplayTick] = useState<number>(0);
   const [tourVisible, setTourVisible] = useState<boolean>(false);
   const [kanaChatOpen, setKanaChatOpen] = useState<boolean>(false);
+  const [kanaHighlight, setKanaHighlight] = useState<KanaHighlightState | null>(null);
   const [activeSplitter, setActiveSplitter] = useState<'left' | 'right' | 'bottom' | null>(null);
   const [secSystemOpen, setSecSystemOpen] = useState<boolean>(true);
   const [secChargeOpen, setSecChargeOpen] = useState<boolean>(true);
@@ -304,6 +307,57 @@ export default function App() {
     if (step === 'analysis') setBottomPanelOpen(true);
     if (step === 'sutra') setRightSidebarOpen(true);
   }, []);
+
+  const handleClearKanaHighlight = useCallback(() => {
+    setKanaHighlight(null);
+  }, []);
+
+  // Strictly scoped to /workbench: Kaṇa can switch tabs/inspectors/system modes and
+  // highlight controls, but NEVER leave /workbench or click compute/export actions.
+  const handleKanaUiGuide = useCallback((action: UiGuideAction) => {
+    if (action.tab) {
+      setWorkspaceTab(action.tab);
+      if (action.tab === 'workbench') {
+        scrollTo(0, { offset: 0 });
+      }
+    }
+    if (action.inspector) {
+      setWorkspaceTab('workbench');
+      setBottomPanelOpen(true);
+      setInspectorTab(action.inspector);
+    }
+    if (action.systemMode) {
+      setWorkspaceTab('workbench');
+      setLeftSidebarOpen(true);
+      setSystemMode(action.systemMode);
+    }
+    if (action.periodicTable !== undefined) {
+      setPeriodicOpen(action.periodicTable);
+    }
+    if (action.highlight) {
+      if (
+        action.highlight === 'run-calculation' ||
+        action.highlight === 'run-benchmark' ||
+        action.highlight === 'systems-panel'
+      ) {
+        setWorkspaceTab('workbench');
+        setLeftSidebarOpen(true);
+      } else if (action.highlight === 'byok-settings' || action.highlight === 'sutra-panel') {
+        setRightSidebarOpen(true);
+      } else if (
+        action.highlight === 'report-pdf' ||
+        action.highlight === 'csv-export' ||
+        action.highlight === 'permalink'
+      ) {
+        setWorkspaceTab('workbench');
+      }
+      setKanaHighlight({
+        target: action.highlight,
+        label: action.label,
+        nonce: Date.now(),
+      });
+    }
+  }, [scrollTo]);
 
   const parsedSpin = spinMode === 'auto' ? undefined : Number(spinMode);
 
@@ -990,6 +1044,7 @@ export default function App() {
           {/* Center Frosted Quick Open Trigger */}
           <button
             type="button"
+            data-kana-target="periodic-table"
             onClick={() => setPeriodicOpen(true)}
             title="Open Periodic Table (118 elements) or search targets"
             className="rainbow-glass-track hidden md:flex items-center justify-between gap-2 w-full max-w-md h-7 px-3 rounded-lg text-[11px] font-mono text-[#5c6370] dark:text-[#d4d7e0] hover:border-[#4285F4]/50 transition-colors cursor-pointer"
@@ -1246,6 +1301,7 @@ export default function App() {
           {/* Left Primary Side Bar (Resizable Frosted Glass Explorer) */}
           <aside
             data-tour="systems"
+            data-kana-target="systems-panel"
             aria-label="Quantum systems explorer"
             style={{ '--pane-w': `${leftPanelWidth}px` } as React.CSSProperties}
             className={
@@ -1695,6 +1751,7 @@ export default function App() {
               <Magnetic className="block w-full" strength={0.12} maxOffset={4} disabled={calcLoading}>
                 <button
                   type="button"
+                  data-kana-target="run-calculation"
                   onClick={() => runCalculation()}
                   disabled={calcLoading}
                   className="qb-interactive rainbow-cta-btn w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium disabled:opacity-50 cursor-pointer"
@@ -1706,6 +1763,7 @@ export default function App() {
               <Magnetic className="block w-full" strength={0.1} maxOffset={3} disabled={benchLoading}>
                 <button
                   type="button"
+                  data-kana-target="run-benchmark"
                   onClick={runFullBenchmark}
                   disabled={benchLoading}
                   className="qb-interactive rainbow-glass-track w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md disabled:opacity-50 cursor-pointer"
@@ -1825,6 +1883,7 @@ export default function App() {
                       type="button"
                       role="tab"
                       aria-selected={active}
+                      data-kana-target={tab.id === 'workbench' ? undefined : `${tab.id}-tab`}
                       onClick={() => switchWorkspaceTab(tab.id)}
                       className={`relative h-full px-3 border-r border-black/[0.07] dark:border-white/[0.08] inline-flex items-center gap-1.5 text-xs whitespace-nowrap transition-colors shrink-0 cursor-pointer ${
                         active
@@ -1858,6 +1917,7 @@ export default function App() {
                 <div data-tour="export" className="flex items-center gap-1 px-2 shrink-0">
                   <button
                     type="button"
+                    data-kana-target="permalink"
                     onClick={copyWorkbenchPermalink}
                     title="Copy shareable permalink for this molecule, method, basis, and view"
                     aria-label="Copy shareable permalink"
@@ -1869,6 +1929,7 @@ export default function App() {
                   <Magnetic strength={0.14} maxOffset={3} disabled={!calculation || calcLoading}>
                     <button
                       type="button"
+                      data-kana-target="csv-export"
                       disabled={!calculation || calcLoading}
                       onClick={() => calculation && downloadMoleculeCsv(calculation)}
                       className="qb-interactive ide-btn-secondary inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-mono disabled:opacity-40 cursor-pointer"
@@ -1881,6 +1942,7 @@ export default function App() {
                     <Magnetic strength={0.14} maxOffset={3} disabled={!calculation || calcLoading || pdfLoading}>
                       <button
                         type="button"
+                        data-kana-target="report-pdf"
                         disabled={!calculation || calcLoading || pdfLoading}
                         aria-describedby="report-pdf-preview"
                         onClick={triggerReportPdf}
@@ -2066,6 +2128,7 @@ export default function App() {
                 <div
                   data-testid="viewport-window"
                   data-tour="viewport"
+                  data-kana-target="viewport"
                   className={
                     isLanding
                       ? 'px-3.5 py-3 flex-1 min-h-[360px] lg:min-h-[160px] flex flex-col overflow-hidden'
@@ -2458,6 +2521,7 @@ export default function App() {
           {/* Right Secondary Side Bar (Shared Agentic Copilot on / and /workbench) */}
           <aside
             data-tour="sutra"
+            data-kana-target="sutra-panel"
             aria-label="Secondary agent sidebar"
             style={isWorkbench ? ({ '--pane-w': `${rightPanelWidth}px` } as React.CSSProperties) : undefined}
             className={
@@ -2677,9 +2741,25 @@ export default function App() {
           active={isWorkbench}
           open={kanaChatOpen}
           hiddenForTour={tourVisible}
+          shiftRightPx={
+            kanaHighlight &&
+            (kanaHighlight.target === 'run-calculation' ||
+              kanaHighlight.target === 'run-benchmark' ||
+              kanaHighlight.target === 'systems-panel') &&
+            leftSidebarOpen &&
+            workspaceTab === 'workbench'
+              ? leftPanelWidth + 62
+              : undefined
+          }
           latestCalculation={calculation}
           onClose={() => setKanaChatOpen(false)}
           onEnsureSutraOpen={() => setRightSidebarOpen(true)}
+          onUiGuide={handleKanaUiGuide}
+        />
+
+        <KanaHighlightOverlay
+          highlight={isWorkbench && !tourVisible ? kanaHighlight : null}
+          onClear={handleClearKanaHighlight}
         />
 
         <AiClaimVerifierModal

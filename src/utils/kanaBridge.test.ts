@@ -2,9 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   auditKanaReplyForUnverifiedNumbers,
+  matchLocalUiGuide,
   parseDelegationToken,
+  parseUiGuideToken,
   scrubSecrets,
   shouldDelegateToSutra,
+  stripUiGuideToken,
 } from './kanaBridge';
 
 test('shouldDelegateToSutra routes calculations, property lookups, and actions to Sūtra while keeping tutoring with Kaṇa', () => {
@@ -66,4 +69,41 @@ test('scrubSecrets redacts pasted API keys before storing shared lab log', () =>
   assert.ok(!out.includes('AIzaSyFakeKey123456'));
   assert.ok(!out.includes('secretToken12345'));
   assert.ok(out.includes('[redacted-key]'));
+});
+
+test('matchLocalUiGuide handles how/where questions without triggering Sūtra compute', () => {
+  const howBench = matchLocalUiGuide('yo how do I do a benchmark run?');
+  assert.equal(howBench?.action.highlight, 'run-benchmark');
+  assert.equal(howBench?.action.tab, 'workbench');
+
+  const seeBench = matchLocalUiGuide('where can I see that benchmark I ran?');
+  assert.equal(seeBench?.action.tab, 'benchmarks');
+  assert.equal(seeBench?.action.highlight, 'benchmarks-tab');
+
+  const byok = matchLocalUiGuide("where's BYOK?");
+  assert.equal(byok?.action.highlight, 'byok-settings');
+
+  const scf = matchLocalUiGuide('show me the scf curve');
+  assert.equal(scf?.action.inspector, 'scf');
+
+  // Imperative compute commands must NOT be intercepted by local UI guide
+  assert.equal(matchLocalUiGuide('run a benchmark for water and methane'), null);
+  assert.equal(matchLocalUiGuide('calculate benzene at B3LYP/6-31G*'), null);
+  assert.equal(matchLocalUiGuide('download the report pdf'), null);
+});
+
+test('parseUiGuideToken strictly enforces allowlist and strips tokens cleanly', () => {
+  const good = parseUiGuideToken(
+    'Right here! [[UI_GUIDE: {"tab":"benchmarks","highlight":"benchmarks-tab","route":"landing","selector":"script","label":"Benchmarks"}]]'
+  );
+  assert.deepEqual(good, { tab: 'benchmarks', highlight: 'benchmarks-tab', label: 'Benchmarks' });
+  assert.equal(
+    stripUiGuideToken('Check this out. [[UI_GUIDE: {"tab":"protocol"}]]'),
+    'Check this out.'
+  );
+
+  // Invalid JSON or non-allowlisted route/selector yields null
+  assert.equal(parseUiGuideToken('[[UI_GUIDE: {"route":"landing"}]]'), null);
+  assert.equal(parseUiGuideToken('[[UI_GUIDE: {"selector":".evil"}]]'), null);
+  assert.equal(parseUiGuideToken('[[UI_GUIDE: {bad json}]]'), null);
 });

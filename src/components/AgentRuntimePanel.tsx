@@ -867,6 +867,7 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
           <Magnetic strength={0.14} maxOffset={3}>
             <button
               type="button"
+              data-kana-target="byok-settings"
               onClick={openByokSettings}
               title="Optional: supply your own LLM API key instead of the site default Gemini proxy"
               className="qb-interactive rainbow-glass-track inline-flex items-center gap-1 px-2 py-0.5 text-[10.5px] font-mono rounded-md whitespace-nowrap shrink-0 cursor-pointer"

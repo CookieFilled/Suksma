@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowRight, Send, ShieldAlert, ShieldCheck, Trash2, X } from 'lucide-react';
+import { ArrowRight, Compass, Send, ShieldAlert, ShieldCheck, Trash2, X } from 'lucide-react';
 import { KanaMascot, type KanaMood } from './KanaMascot';
 import { getActiveTabByokSummary } from '../utils/byokProviders';
 import {
@@ -10,17 +10,21 @@ import {
   buildVerifiedEvidenceText,
   clearSharedLog,
   loadSharedLog,
+  matchLocalUiGuide,
   parseDelegationToken,
+  parseUiGuideToken,
   SHARED_LAB_LOG_EVENT,
   shouldDelegateToSutra,
+  stripUiGuideToken,
   syncSutraDomToSharedLog,
   type SharedMemoryEntry,
+  type UiGuideAction,
 } from '../utils/kanaBridge';
 import type { CalculationOutput } from '../types/quantum';
 
 interface KanaChatMessage {
   id: string;
-  role: 'user' | 'kana' | 'bridge' | 'sutra';
+  role: 'user' | 'kana' | 'bridge' | 'sutra' | 'guide';
   text: string;
   guardBlocked?: boolean;
 }
@@ -29,10 +33,12 @@ interface KanaChatDrawerProps {
   active: boolean;
   open: boolean;
   hiddenForTour: boolean;
+  shiftRightPx?: number;
   latestCalculation: CalculationOutput | null;
   defaultModel?: string;
   onClose: () => void;
   onEnsureSutraOpen: () => void;
+  onUiGuide: (action: UiGuideAction) => void;
 }
 
 function makeMsgId(): string {
@@ -157,10 +163,12 @@ export const KanaChatDrawer: React.FC<KanaChatDrawerProps> = ({
   active,
   open,
   hiddenForTour,
+  shiftRightPx,
   latestCalculation,
   defaultModel = 'gemini-3.5-flash-lite',
   onClose,
   onEnsureSutraOpen,
+  onUiGuide,
 }) => {
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
@@ -263,6 +271,20 @@ export const KanaChatDrawer: React.FC<KanaChatDrawerProps> = ({
     setMessages((prev) => [...prev, { id: makeMsgId(), role: 'user', text }]);
 
     try {
+      // UI GUIDE SHORTCUT (0 ms, allowlisted navigation & highlight only — never computes!).
+      const localGuide = matchLocalUiGuide(text);
+      if (localGuide) {
+        onUiGuide(localGuide.action);
+        appendSharedLog('kana', localGuide.reply, 'kana-chat', false);
+        setMessages((prev) => [
+          ...prev,
+          { id: makeMsgId(), role: 'guide', text: localGuide.badge },
+          { id: makeMsgId(), role: 'kana', text: localGuide.reply },
+        ]);
+        setMood('happy');
+        return;
+      }
+
       // FAIL-SAFE LAYER 1: Deterministic pre-LLM check before Kaṇa's model ever runs.
       const route = shouldDelegateToSutra(text);
       if (route.delegate) {
@@ -280,16 +302,38 @@ export const KanaChatDrawer: React.FC<KanaChatDrawerProps> = ({
         return;
       }
 
+      // Allowlisted UI-guide token from Kaṇa's LLM (strictly inside /workbench, stripped cleanly).
+      const uiAction = parseUiGuideToken(rawReply);
+      const cleanReply = stripUiGuideToken(rawReply);
+
       // FAIL-SAFE LAYER 3: Post-LLM firewall blocks ANY unverified chemistry number!
       const evidence = buildVerifiedEvidenceText(logSnapshot, latestCalculation);
-      const audit = auditKanaReplyForUnverifiedNumbers(rawReply, evidence);
+      const audit = auditKanaReplyForUnverifiedNumbers(cleanReply, evidence);
       if (!audit.safe) {
         await bridgeThroughSutra(text, text, true);
         return;
       }
 
-      appendSharedLog('kana', rawReply, 'kana-chat', false);
-      setMessages((prev) => [...prev, { id: makeMsgId(), role: 'kana', text: rawReply }]);
+      if (uiAction) {
+        onUiGuide(uiAction);
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: makeMsgId(),
+            role: 'guide',
+            text: uiAction.label
+              ? `Pointed to → ${uiAction.label}`
+              : uiAction.tab
+                ? `Opened ${uiAction.tab} tab`
+                : 'Updated workbench view',
+          },
+        ]);
+      }
+
+      if (cleanReply) {
+        appendSharedLog('kana', cleanReply, 'kana-chat', false);
+        setMessages((prev) => [...prev, { id: makeMsgId(), role: 'kana', text: cleanReply }]);
+      }
       setMood('happy');
     } catch (err) {
       setMood('curious');
@@ -320,8 +364,15 @@ export const KanaChatDrawer: React.FC<KanaChatDrawerProps> = ({
 
   if (!active || hiddenForTour || !open) return null;
 
+  const applyShift =
+    Boolean(shiftRightPx) &&
+    (typeof window === 'undefined' || window.innerWidth >= 1024);
+
   return (
-    <div className="fixed bottom-9 left-3 lg:left-[56px] z-[80] flex flex-col items-start">
+    <div
+      style={applyShift && shiftRightPx ? ({ left: shiftRightPx } as React.CSSProperties) : undefined}
+      className="fixed bottom-9 left-3 lg:left-[56px] z-[80] flex flex-col items-start transition-[left] duration-200 ease-out"
+    >
       <AnimatePresence>
         {open && (
           <motion.section
@@ -345,7 +396,7 @@ export const KanaChatDrawer: React.FC<KanaChatDrawerProps> = ({
                       Kaṇa (कण)
                     </span>
                     <span className="text-[9px] font-mono px-1.5 py-0.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 whitespace-nowrap">
-                      No tools
+                      Guide · No compute
                     </span>
                   </div>
                   <div className="text-[9.5px] font-mono text-[#64748b] dark:text-slate-400 truncate">
@@ -387,6 +438,18 @@ export const KanaChatDrawer: React.FC<KanaChatDrawerProps> = ({
                       <div className="max-w-[85%] rounded-2xl rounded-br-sm bg-gradient-to-r from-[#2563eb] to-[#4f46e5] text-white px-3 py-1.5 shadow-sm">
                         {m.text}
                       </div>
+                    </div>
+                  );
+                }
+                if (m.role === 'guide') {
+                  return (
+                    <div
+                      key={m.id}
+                      data-testid="kana-guide-badge"
+                      className="rounded-xl px-2.5 py-1.5 text-[10.5px] font-mono flex items-center gap-1.5 border bg-violet-500/10 border-violet-500/30 text-violet-800 dark:text-violet-200"
+                    >
+                      <Compass className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      <span>{m.text}</span>
                     </div>
                   );
                 }
@@ -443,7 +506,7 @@ export const KanaChatDrawer: React.FC<KanaChatDrawerProps> = ({
             {/* Quick starters */}
             {messages.length <= 1 && !busy && (
               <div className="px-3 pb-1.5 flex flex-wrap gap-1 shrink-0">
-                {['What is a HOMO-LUMO gap?', 'Explain active result', 'Calculate methane HF'].map((q) => (
+                {['How do I run a benchmark?', 'Where is my benchmark?', 'What is a HOMO-LUMO gap?'].map((q) => (
                   <button
                     key={q}
                     type="button"

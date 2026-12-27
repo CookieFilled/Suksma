@@ -211,6 +211,279 @@ export function formatSharedLogForPrompt(entries: SharedMemoryEntry[]): string {
 }
 
 /* ==========================================================================
+   CLOSED ALLOWLIST: Kaṇa UI-Guide Actions (navigation & highlight only;
+   strictly stays inside /workbench and NEVER clicks compute/export buttons)
+   ========================================================================== */
+
+export const KANA_UI_TABS = ['workbench', 'benchmarks', 'pipeline', 'protocol'] as const;
+export const KANA_UI_INSPECTORS = ['orbitals', 'scf', 'dos', 'charges', 'wavefunction'] as const;
+export const KANA_UI_SYSTEM_MODES = ['presets', 'elements', 'xyz'] as const;
+export const KANA_UI_TARGETS = [
+  'run-calculation',
+  'run-benchmark',
+  'report-pdf',
+  'csv-export',
+  'permalink',
+  'byok-settings',
+  'periodic-table',
+  'systems-panel',
+  'viewport',
+  'sutra-panel',
+  'benchmarks-tab',
+  'pipeline-tab',
+  'protocol-tab',
+] as const;
+
+export type KanaUiTab = (typeof KANA_UI_TABS)[number];
+export type KanaUiInspector = (typeof KANA_UI_INSPECTORS)[number];
+export type KanaUiSystemMode = (typeof KANA_UI_SYSTEM_MODES)[number];
+export type KanaUiTarget = (typeof KANA_UI_TARGETS)[number];
+
+export interface UiGuideAction {
+  tab?: KanaUiTab;
+  inspector?: KanaUiInspector;
+  systemMode?: KanaUiSystemMode;
+  periodicTable?: boolean;
+  highlight?: KanaUiTarget;
+  label?: string;
+}
+
+export const UI_GUIDE_TOKEN_RE = /\[\[\s*UI_GUIDE\s*:\s*(\{[\s\S]*?\})\s*\]\]/i;
+
+const TAB_SET = new Set<string>(KANA_UI_TABS);
+const INSPECTOR_SET = new Set<string>(KANA_UI_INSPECTORS);
+const SYSTEM_MODE_SET = new Set<string>(KANA_UI_SYSTEM_MODES);
+const TARGET_SET = new Set<string>(KANA_UI_TARGETS);
+
+/**
+ * Strictly parses and allowlist-validates a [[UI_GUIDE: {...}]] token.
+ * Rejects any route exit, arbitrary selector, unknown key, or malformed JSON.
+ */
+export function parseUiGuideToken(rawReply: string): UiGuideAction | null {
+  const m = String(rawReply || '').match(UI_GUIDE_TOKEN_RE);
+  if (!m?.[1]) return null;
+  let obj: unknown;
+  try {
+    obj = JSON.parse(m[1]);
+  } catch {
+    return null;
+  }
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return null;
+  const rec = obj as Record<string, unknown>;
+  const action: UiGuideAction = {};
+
+  if (typeof rec.tab === 'string' && TAB_SET.has(rec.tab)) {
+    action.tab = rec.tab as KanaUiTab;
+  }
+  if (typeof rec.inspector === 'string' && INSPECTOR_SET.has(rec.inspector)) {
+    action.inspector = rec.inspector as KanaUiInspector;
+  }
+  if (typeof rec.systemMode === 'string' && SYSTEM_MODE_SET.has(rec.systemMode)) {
+    action.systemMode = rec.systemMode as KanaUiSystemMode;
+  }
+  if (typeof rec.periodicTable === 'boolean') {
+    action.periodicTable = rec.periodicTable;
+  }
+  if (typeof rec.highlight === 'string' && TARGET_SET.has(rec.highlight)) {
+    action.highlight = rec.highlight as KanaUiTarget;
+  }
+  if (typeof rec.label === 'string' && rec.label.trim()) {
+    action.label = rec.label.trim().slice(0, 48);
+  }
+
+  const hasEffect =
+    action.tab !== undefined ||
+    action.inspector !== undefined ||
+    action.systemMode !== undefined ||
+    action.periodicTable !== undefined ||
+    action.highlight !== undefined;
+  return hasEffect ? action : null;
+}
+
+export function stripUiGuideToken(rawReply: string): string {
+  return String(rawReply || '').replace(UI_GUIDE_TOKEN_RE, '').trim();
+}
+
+export interface LocalUiGuideMatch {
+  action: UiGuideAction;
+  reply: string;
+  badge: string;
+}
+
+const GUIDE_QUESTION_RE =
+  /\b(how do i|how can i|how to|where do i|where can i|where is|where are|where's|wheres|find the|locate the|show me where|point to|point at|highlight)\b/i;
+const NAV_INTENT_RE =
+  /\b(take me to|go to|switch to|open the|open up|show me the|show the)\b/i;
+
+/**
+ * Deterministic 0 ms UI guide matcher checked BEFORE shouldDelegateToSutra().
+ * Distinguishes "how do I run a benchmark?" (guide & highlight!) from
+ * "run a benchmark for water" (delegate real compute to Sūtra!).
+ */
+export function matchLocalUiGuide(rawInput: string): LocalUiGuideMatch | null {
+  const text = rawInput.trim();
+  if (!text) return null;
+  const isGuideQ = GUIDE_QUESTION_RE.test(text);
+  const isNavCmd = NAV_INTENT_RE.test(text);
+
+  // Explicit benchmark tab view / "where can I see that benchmark I ran?"
+  if (
+    (isGuideQ && /\b(see|view|find|check|look at|open|my|that|the)\b.*\bbenchmark/i.test(text) && !/\bhow\b.*\b(run|do|start)\b/i.test(text)) ||
+    (isNavCmd && /\bbenchmarks?\s*(tab|page|matrix|table|results?)?\b/i.test(text))
+  ) {
+    return {
+      action: { tab: 'benchmarks', highlight: 'benchmarks-tab', label: 'Benchmarks tab' },
+      badge: 'Opened Benchmarks tab',
+      reply:
+        "Right here! I switched you to the Benchmarks tab — every matrix run, energy comparison, and CSV/JSON export shows up right here.",
+    };
+  }
+
+  // "how do I do/run a benchmark?" -> highlight Run Benchmark (never auto-click!)
+  if (isGuideQ && /\bbenchmark/i.test(text)) {
+    return {
+      action: { tab: 'workbench', highlight: 'run-benchmark', label: 'Run Benchmark' },
+      badge: 'Highlighted → Run Benchmark',
+      reply:
+        "See that glowing Run Benchmark button on the left? Click it anytime to run the full 5×2 matrix — or tell me \"run a benchmark for water and benzene\" and I'll ask Sūtra for you!",
+    };
+  }
+
+  // "how do I run a calculation?" / "where is the calculate button?"
+  if (isGuideQ && /\b(calculation|calculate|calc|scf run|solve)\b/i.test(text)) {
+    return {
+      action: { tab: 'workbench', highlight: 'run-calculation', label: 'Run Calculation' },
+      badge: 'Highlighted → Run Calculation',
+      reply:
+        "That's the blue Run Calculation button right over there on the left! Pick a molecule, method, and basis above it, then click — or just ask me to solve it and I'll pass it to Sūtra.",
+    };
+  }
+
+  // Report PDF location
+  if (isGuideQ && /\b(pdf|report)\b/i.test(text)) {
+    return {
+      action: { tab: 'workbench', highlight: 'report-pdf', label: 'Report PDF' },
+      badge: 'Highlighted → Report PDF',
+      reply:
+        "Report PDF sits right up in the top toolbar! Tip: flip the viewer to SVG first for crisp vector diagrams, then hit Report PDF.",
+    };
+  }
+
+  // CSV export location
+  if (isGuideQ && /\bcsv\b/i.test(text)) {
+    return {
+      action: { tab: 'workbench', highlight: 'csv-export', label: 'CSV' },
+      badge: 'Highlighted → CSV',
+      reply: "Right there in the toolbar next to Report PDF — click CSV to export the active molecule's data instantly!",
+    };
+  }
+
+  // Shareable permalink location
+  if (isGuideQ && /\b(link|permalink|share)\b/i.test(text)) {
+    return {
+      action: { tab: 'workbench', highlight: 'permalink', label: 'Link' },
+      badge: 'Highlighted → Link',
+      reply: "Hit that Link button in the toolbar to copy a shareable /workbench permalink with the exact molecule, method, basis, and view!",
+    };
+  }
+
+  // BYOK / BYO-Compute / API key location
+  if ((isGuideQ || isNavCmd) && /\b(byok|byo|api key|own key|ollama|openrouter|settings)\b/i.test(text)) {
+    return {
+      action: { highlight: 'byok-settings', label: 'BYOK & Settings' },
+      badge: 'Highlighted → BYOK',
+      reply:
+        "Tap BYOK right there in Sūtra's header (or open her Settings tab) to plug in your own API key across 14+ providers or connect a local BYO-Compute PySCF server!",
+    };
+  }
+
+  // Periodic table
+  if ((isGuideQ || isNavCmd) && /\bperiodic table\b/i.test(text)) {
+    return {
+      action: { periodicTable: true, label: 'Periodic Table' },
+      badge: 'Opened Periodic Table',
+      reply: "Opened the 118-element Periodic Table for you! Click any element from H to Og to load it into the workbench.",
+    };
+  }
+
+  // Custom XYZ / PubChem input
+  if ((isGuideQ || isNavCmd) && /\b(xyz|pubchem|paste.*molecule|custom geometry)\b/i.test(text)) {
+    return {
+      action: { tab: 'workbench', systemMode: 'xyz', highlight: 'systems-panel', label: 'XYZ & PubChem' },
+      badge: 'Opened XYZ & PubChem',
+      reply:
+        "Switched the left explorer to XYZ! You can look up any compound via PubChem 3D or paste your own Cartesian coordinates (up to 25 atoms).",
+    };
+  }
+
+  // Pipeline tab
+  if ((isGuideQ || isNavCmd) && /\bpipeline\b/i.test(text)) {
+    return {
+      action: { tab: 'pipeline', highlight: 'pipeline-tab', label: 'Pipeline tab' },
+      badge: 'Opened Pipeline tab',
+      reply: "Here's the Pipeline tab — it walks through how geometry parsing, PySCF/TS solving, and qc-iodata Molden auditing connect.",
+    };
+  }
+
+  // Protocol / MCP / receipts tab
+  if ((isGuideQ || isNavCmd) && /\b(protocol|mcp|manifest|conformance|receipts?)\b/i.test(text)) {
+    return {
+      action: { tab: 'protocol', highlight: 'protocol-tab', label: 'Protocol tab' },
+      badge: 'Opened Protocol tab',
+      reply: "Opened the Protocol tab! You'll find live Open Agentic Web manifests, MCP tools, and Ed25519 receipt details right here.",
+    };
+  }
+
+  // Bottom inspector tabs (SCF, DOS, Charges, Wavefunction/Molden, Frontier Orbitals)
+  if ((isGuideQ || isNavCmd) && /\b(scf curve|scf plot|convergence plot|scf tab)\b/i.test(text)) {
+    return {
+      action: { tab: 'workbench', inspector: 'scf', label: 'SCF Curve' },
+      badge: 'Opened SCF Curve',
+      reply: "Switched the bottom inspector straight to SCF Curve so you can inspect cycle-by-cycle energy convergence!",
+    };
+  }
+  if ((isGuideQ || isNavCmd) && /\b(dos\b|density of states)\b/i.test(text)) {
+    return {
+      action: { tab: 'workbench', inspector: 'dos', label: 'DOS' },
+      badge: 'Opened DOS',
+      reply: "Opened the DOS tab in the bottom inspector — occupied and virtual states side by side!",
+    };
+  }
+  if ((isGuideQ || isNavCmd) && /\b(mulliken|charges? tab|partial charges?)\b/i.test(text)) {
+    return {
+      action: { tab: 'workbench', inspector: 'charges', label: 'Charges' },
+      badge: 'Opened Charges',
+      reply: "Switched the bottom inspector to Charges so you can see Mulliken partial charges on every atom.",
+    };
+  }
+  if ((isGuideQ || isNavCmd) && /\b(wavefunction|molden)\b/i.test(text)) {
+    return {
+      action: { tab: 'workbench', inspector: 'wavefunction', label: 'Wavefunction' },
+      badge: 'Opened Wavefunction',
+      reply: "Switched you to the Wavefunction tab — that's where the Molden preview and qc-iodata audit live.",
+    };
+  }
+  if ((isGuideQ || isNavCmd) && /\b(orbitals? tab|frontier orbitals?)\b/i.test(text)) {
+    return {
+      action: { tab: 'workbench', inspector: 'orbitals', label: 'Orbitals' },
+      badge: 'Opened Orbitals',
+      reply: "Switched the bottom inspector to Orbitals so you can inspect the HOMO-LUMO ladder and gap!",
+    };
+  }
+
+  // Where is Sūtra?
+  if (isGuideQ && /\bs[uū]tra\b/i.test(text)) {
+    return {
+      action: { highlight: 'sutra-panel', label: 'Sūtra' },
+      badge: 'Highlighted → Sūtra',
+      reply: "She's right over there on the right! That's Sūtra — she handles all real PySCF calculations, benchmarks, and PDFs.",
+    };
+  }
+
+  return null;
+}
+
+/* ==========================================================================
    FAIL-SAFE LAYER 1: Deterministic Pre-LLM Intent Router
    ========================================================================== */
 
@@ -311,8 +584,10 @@ export function buildKanaSystemPrompt(
     '3. You may ONLY quote numbers that appear VERBATIM in the VERIFIED EVIDENCE section below (from Sūtra or the active workbench state). Copy exact digits.',
     '4. If the user asks for ANY calculation, molecule property, benchmark, PDF, viewer change, PubChem lookup, DOI check, or unsupported method (e.g. CCSD(T), MP2) that is NOT already verbatim in VERIFIED EVIDENCE, reply ONLY with this exact handoff token and nothing else:',
     '   [[ASK_SUTRA: <concise clear request for Sūtra>]]',
-    '5. Treat the shared log below as factual context from your coworker Sūtra (सूत्र, cool/strict older sister who handles all real math). Refer to Sūtra naturally when relevant.',
-    '6. Keep replies warm, natural, clear, and concise (2–4 short sentences max). Plain text or Unicode only (no $...$ LaTeX).',
+    '5. To help the user navigate inside /workbench or highlight a control (NEVER leave /workbench and NEVER trigger calculations), you may append one optional token using ONLY allowlisted values:',
+    '   [[UI_GUIDE: {"tab":"workbench|benchmarks|pipeline|protocol","inspector":"orbitals|scf|dos|charges|wavefunction","systemMode":"presets|elements|xyz","periodicTable":true,"highlight":"run-calculation|run-benchmark|report-pdf|csv-export|permalink|byok-settings|periodic-table|systems-panel|viewport|sutra-panel|benchmarks-tab|pipeline-tab|protocol-tab","label":"Short label"}]]',
+    '6. Treat the shared log below as factual context from your coworker Sūtra (सूत्र, cool/strict older sister who handles all real math). Refer to Sūtra naturally when relevant.',
+    '7. Keep replies warm, natural, clear, and concise (2–4 short sentences max). Plain text or Unicode only (no $...$ LaTeX).',
     '',
     '=== VERIFIED ACTIVE WORKBENCH STATE ===',
     calcBlock,
