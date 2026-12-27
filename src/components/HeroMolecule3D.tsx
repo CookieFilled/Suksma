@@ -25,6 +25,7 @@ interface HeroMol3D {
   pointGroup: string;
   note: string;
   accent: string;
+  textAccent: string;
   aromaticRing?: boolean;
   atoms: Atom3DTarget[];
   bonds: Bond3DEdge[];
@@ -52,6 +53,7 @@ const HERO_MOLECULES: HeroMol3D[] = [
     pointGroup: 'C₂v · 104.5°',
     note: 'Bent polar · μ = 1.85 D',
     accent: '#38bdf8',
+    textAccent: 'text-sky-700 dark:text-sky-400',
     atoms: [
       { pos: [0, 0.34, 0], el: 'O', r: 0.62, active: true },
       { pos: [-1.18, -0.58, 0.15], el: 'H', r: 0.36, active: true },
@@ -78,6 +80,7 @@ const HERO_MOLECULES: HeroMol3D[] = [
     pointGroup: 'C₂v · C=O Carbonyl',
     note: 'Polar ketone · μ = 2.88 D',
     accent: '#fb7185',
+    textAccent: 'text-rose-700 dark:text-rose-400',
     atoms: [
       { pos: [0, 1.38, 0], el: 'O', r: 0.54, active: true }, // 0 carbonyl O
       { pos: [-2.12, -0.78, 0.45], el: 'H', r: 0.3, active: true }, // 1
@@ -111,6 +114,7 @@ const HERO_MOLECULES: HeroMol3D[] = [
     pointGroup: 'D₆h · Aromatic π',
     note: 'Delocalized sextet · μ = 0.00 D',
     accent: '#818cf8',
+    textAccent: 'text-indigo-700 dark:text-indigo-400',
     aromaticRing: true,
     atoms: [
       ...Array.from({ length: 6 }, (_, i): Atom3DTarget => {
@@ -154,6 +158,7 @@ const HERO_MOLECULES: HeroMol3D[] = [
     pointGroup: 'T_d · 109.5°',
     note: 'Tetrahedral · μ = 0.00 D',
     accent: '#34d399',
+    textAccent: 'text-emerald-700 dark:text-emerald-400',
     atoms: [
       { pos: [0, 0, 0], el: 'C', r: 0.58, active: true },
       { pos: [1.02, 1.02, 1.02], el: 'H', r: 0.36, active: true },
@@ -263,7 +268,7 @@ export const HeroMolecule3D: React.FC = () => {
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 100);
-    camera.position.set(0, 0.75, 9.8);
+    camera.position.set(0, 0.32, 10.45);
 
     // Three-point studio lighting giving glossy clearcoat PBR depth
     const amb = new THREE.AmbientLight(0xdbeafe, 0.65);
@@ -567,41 +572,51 @@ export const HeroMolecule3D: React.FC = () => {
       ref={cardRef}
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
-      className="relative w-full max-w-[500px] mx-auto rounded-3xl border border-black/[0.1] dark:border-white/[0.14] bg-white/60 dark:bg-[#0d1220]/70 backdrop-blur-xl shadow-[0_28px_72px_-24px_rgba(37,99,235,0.28)] overflow-hidden"
+      className="relative w-full max-w-[580px] mx-auto overflow-visible flex flex-col items-center"
     >
-      {/* Dynamic subtle ambient aura matched to active molecule */}
+      {/* Seamless atmospheric aura radiating behind the free-floating 3D molecule (zero card edges) */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -top-20 -right-20 w-72 h-72 rounded-full blur-3xl opacity-30 transition-colors duration-700"
-        style={{ backgroundColor: mol.accent }}
+        className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-[54%] w-[128%] h-[112%] transition-opacity duration-700"
+        style={{
+          background: `radial-gradient(closest-side, ${mol.accent}33 0%, ${mol.accent}18 36%, rgba(66,133,244,0.08) 62%, transparent 100%)`,
+          filter: 'blur(36px)',
+        }}
       />
+      {/* Subtle tilted ambient depth halo matching the orbiting rings */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -bottom-24 -left-20 w-64 h-64 rounded-full blur-3xl opacity-20 bg-[#4285F4]"
+        className="pointer-events-none absolute top-[44%] left-1/2 -translate-x-1/2 -translate-y-1/2 w-[78%] h-[58%] rounded-full border border-black/[0.05] dark:border-white/[0.055] opacity-65"
+        style={{
+          transform: 'translate(-50%, -50%) rotate(-18deg)',
+          maskImage: 'radial-gradient(ellipse at center, black 40%, transparent 100%)',
+          WebkitMaskImage: 'radial-gradient(ellipse at center, black 40%, transparent 100%)',
+        }}
       />
 
-      {/* Top label strip */}
-      <div className="relative px-4 pt-3.5 pb-1 flex items-center justify-between gap-2 z-10">
-        <div className="inline-flex items-center gap-1.5 text-[10.5px] font-mono uppercase tracking-wider text-[#5c6370] dark:text-[#94a3b8]">
-          <span
-            aria-hidden="true"
-            className={`w-1.5 h-1.5 rounded-full ${paused ? 'bg-amber-400' : 'animate-pulse'}`}
-            style={paused ? undefined : { backgroundColor: mol.accent }}
-          />
-          {paused ? 'Drag to rotate · paused' : 'Interactive 3D Morph'}
-        </div>
-        <span className="text-[10.5px] font-mono text-[#475569] dark:text-[#cbd5e1] px-2 py-0.5 rounded-full border border-black/[0.08] dark:border-white/[0.1] bg-white/60 dark:bg-white/[0.05]">
-          {mol.pointGroup}
+      {/* Quiet floating interaction whisper (visible on hover / subtle at rest) */}
+      <div className="relative z-10 h-5 flex items-center justify-center gap-2 text-[10px] font-mono tracking-wider text-[#64748b] dark:text-[#94a3b8]/85 transition-opacity duration-300">
+        <span
+          aria-hidden="true"
+          className={`w-1.5 h-1.5 rounded-full ${paused ? 'bg-amber-400' : 'animate-pulse'}`}
+          style={paused ? undefined : { backgroundColor: mol.accent }}
+        />
+        <span className={paused ? 'opacity-100' : 'opacity-70'}>
+          {paused ? 'Drag to rotate' : mol.pointGroup}
         </span>
       </div>
 
-      {/* Real Three.js PBR 3D Stage */}
-      <div className="relative h-[320px] sm:h-[348px] w-full">
+      {/* Real Three.js PBR 3D Stage — fully transparent, floating directly on the hero canvas */}
+      <div className="relative h-[340px] sm:h-[385px] lg:h-[410px] w-full">
         {webglFallback ? (
           <img
             src="/images/orbital-glass.webp"
             alt="Glowing 3D quantum orbital density cloud"
             className="w-full h-full object-cover opacity-90"
+            style={{
+              maskImage: 'radial-gradient(ellipse 68% 68% at 50% 50%, black 42%, transparent 95%)',
+              WebkitMaskImage: 'radial-gradient(ellipse 68% 68% at 50% 50%, black 42%, transparent 95%)',
+            }}
           />
         ) : (
           <div
@@ -613,23 +628,25 @@ export const HeroMolecule3D: React.FC = () => {
         )}
       </div>
 
-      {/* Bottom descriptor & selector tabs */}
-      <div className="relative px-4 pb-4 pt-2.5 border-t border-black/[0.06] dark:border-white/[0.08] flex flex-col gap-2.5 z-10">
-        <div className="flex items-baseline justify-between gap-2">
-          <div>
-            <span className="text-base font-display font-bold text-[#0f172a] dark:text-white">
-              {mol.label}
-            </span>
-            <span className="ml-2 text-xs font-mono font-semibold" style={{ color: mol.accent }}>
-              {mol.formula}
-            </span>
-          </div>
-          <span className="text-[10.5px] font-mono text-[#5c6370] dark:text-[#94a3b8]">
+      {/* Borderless floating molecule caption + minimal frosted pill switcher */}
+      <div className="relative z-10 mt-2 flex flex-col items-center gap-2.5 px-2">
+        <div className="flex flex-wrap items-baseline justify-center gap-x-2.5 gap-y-0.5 text-center">
+          <span className="text-base sm:text-lg font-display font-bold text-[#0f172a] dark:text-white">
+            {mol.label}
+          </span>
+          <span className={`text-xs font-mono font-semibold ${mol.textAccent}`}>
+            {mol.formula}
+          </span>
+          <span className="text-[11px] font-mono text-[#64748b] dark:text-[#94a3b8]">
             {mol.note}
           </span>
         </div>
 
-        <div className="grid grid-cols-4 gap-1.5" role="tablist" aria-label="Choose hero 3D molecule">
+        <div
+          className="inline-flex items-center gap-1 rounded-full border border-black/[0.08] dark:border-white/[0.1] bg-white/45 dark:bg-white/[0.04] backdrop-blur-md p-1"
+          role="tablist"
+          aria-label="Choose hero 3D molecule"
+        >
           {HERO_MOLECULES.map((item, idx) => {
             const active = idx === index;
             return (
@@ -639,7 +656,7 @@ export const HeroMolecule3D: React.FC = () => {
                 role="tab"
                 aria-selected={active}
                 onClick={() => setIndex(idx)}
-                className={`relative py-1 px-1.5 rounded-lg text-[10.5px] font-mono transition-colors cursor-pointer whitespace-nowrap ${
+                className={`relative px-3 py-1 rounded-full text-[10.5px] font-mono transition-colors cursor-pointer whitespace-nowrap ${
                   active
                     ? 'text-[#0f172a] dark:text-white font-semibold'
                     : 'text-[#64748b] dark:text-[#94a3b8] hover:text-[#0f172a] dark:hover:text-white'
@@ -649,7 +666,7 @@ export const HeroMolecule3D: React.FC = () => {
                   <motion.span
                     layoutId="hero-mol-3d-pill"
                     transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                    className="absolute inset-0 rounded-lg border border-black/[0.1] dark:border-white/[0.16] bg-white/80 dark:bg-white/[0.1] -z-10"
+                    className="absolute inset-0 rounded-full border border-black/[0.1] dark:border-white/[0.16] bg-white/85 dark:bg-white/[0.12] -z-10"
                   />
                 )}
                 {item.id === 'acetone' ? 'Acetone' : item.formula}

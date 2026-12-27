@@ -566,7 +566,7 @@ export const LandingHero: React.FC<LandingHeroProps> = ({ onTryLive, onOpenWorkb
           animate={{ opacity: 1, scale: 1, y: 0 }}
           transition={{ duration: 0.75, delay: 0.16, ease: REVEAL_EASE }}
           style={{ y: stageY, scale: stageScale, willChange: 'transform' }}
-          className="lg:col-span-5"
+          className="lg:col-span-5 lg:-mx-4 overflow-visible"
         >
           <HeroMolecule3D />
         </motion.div>
