@@ -27,9 +27,11 @@ interface KanaChatMessage {
 
 interface KanaChatDrawerProps {
   active: boolean;
+  open: boolean;
   hiddenForTour: boolean;
   latestCalculation: CalculationOutput | null;
   defaultModel?: string;
+  onClose: () => void;
   onEnsureSutraOpen: () => void;
 }
 
@@ -153,12 +155,13 @@ async function sendToSutraAndAwaitReply(promptText: string): Promise<
 
 export const KanaChatDrawer: React.FC<KanaChatDrawerProps> = ({
   active,
+  open,
   hiddenForTour,
   latestCalculation,
   defaultModel = 'gemini-3.5-flash-lite',
+  onClose,
   onEnsureSutraOpen,
 }) => {
-  const [open, setOpen] = useState(false);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
   const [mood, setMood] = useState<KanaMood>('invite');
@@ -315,10 +318,10 @@ export const KanaChatDrawer: React.FC<KanaChatDrawerProps> = ({
     setMood('invite');
   };
 
-  if (!active || hiddenForTour) return null;
+  if (!active || hiddenForTour || !open) return null;
 
   return (
-    <div className="fixed bottom-9 left-4 z-[70] flex flex-col items-start gap-2">
+    <div className="fixed bottom-9 left-3 lg:left-[56px] z-[80] flex flex-col items-start">
       <AnimatePresence>
         {open && (
           <motion.section
@@ -362,7 +365,7 @@ export const KanaChatDrawer: React.FC<KanaChatDrawerProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setOpen(false)}
+                  onClick={onClose}
                   aria-label="Close Kaṇa chat"
                   className="p-1.5 rounded-md text-[#64748b] hover:text-[#0f172a] dark:text-slate-400 dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.08] cursor-pointer"
                 >
@@ -481,25 +484,6 @@ export const KanaChatDrawer: React.FC<KanaChatDrawerProps> = ({
           </motion.section>
         )}
       </AnimatePresence>
-
-      {/* Collapsed floating Kaṇa pill — zero clutter until clicked */}
-      {!open && (
-        <motion.button
-          type="button"
-          data-testid="kana-chat-launcher"
-          onClick={() => setOpen(true)}
-          initial={{ opacity: 0, scale: 0.9 }}
-          animate={{ opacity: 1, scale: 1 }}
-          whileHover={{ scale: 1.04 }}
-          whileTap={{ scale: 0.97 }}
-          className="flex items-center gap-1.5 pl-1 pr-3 py-1 rounded-full border border-black/[0.12] dark:border-white/[0.16] bg-white/90 dark:bg-[#0d1424]/92 backdrop-blur-xl shadow-[0_14px_34px_-12px_rgba(139,92,246,0.55)] cursor-pointer overflow-visible"
-        >
-          <KanaMascot mood={mood} size={38} className="-my-1.5" />
-          <span className="text-[11px] font-display font-semibold text-[#0f172a] dark:text-white whitespace-nowrap">
-            Ask Kaṇa
-          </span>
-        </motion.button>
-      )}
     </div>
   );
 };

@@ -6,7 +6,7 @@ import { KanaMascot, type KanaMood } from './KanaMascot';
 export const TOUR_STORAGE_KEY = 'suksma_workbench_tour_v1';
 const TOUR_VERSION = 1;
 
-export type TourStepId = 'intro' | 'systems' | 'viewport' | 'analysis' | 'sutra' | 'export';
+export type TourStepId = 'intro' | 'systems' | 'viewport' | 'analysis' | 'sutra' | 'kana' | 'export';
 
 interface TourStepDef {
   id: TourStepId;
@@ -61,6 +61,14 @@ const TOUR_STEPS: TourStepDef[] = [
     body: "Sūtra means 'thread' or 'formula' in Sanskrit. I like her very much, even though she can be really mean sometimes! Ask in plain English — she runs PySCF, builds benchmarks, and grabs PDFs. Just… maybe skip saying 'hlo'.",
     mood: 'excited',
     preferredSide: 'left',
+  },
+  {
+    id: 'kana',
+    selector: '[data-tour="kana-button"]',
+    title: 'Talk to me anytime!',
+    body: "I live right here in the left bar! I have zero calculation tools so I'll never guess a number — ask me to explain concepts simply, or I'll automatically pass real math straight to Sūtra.",
+    mood: 'happy',
+    preferredSide: 'right',
   },
   {
     id: 'export',

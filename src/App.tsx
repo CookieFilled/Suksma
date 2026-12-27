@@ -165,6 +165,7 @@ export default function App() {
   const [claimVerifierOpen, setClaimVerifierOpen] = useState<boolean>(false);
   const [tourReplayTick, setTourReplayTick] = useState<number>(0);
   const [tourVisible, setTourVisible] = useState<boolean>(false);
+  const [kanaChatOpen, setKanaChatOpen] = useState<boolean>(false);
   const [activeSplitter, setActiveSplitter] = useState<'left' | 'right' | 'bottom' | null>(null);
   const [secSystemOpen, setSecSystemOpen] = useState<boolean>(true);
   const [secChargeOpen, setSecChargeOpen] = useState<boolean>(true);
@@ -1019,6 +1020,20 @@ export default function App() {
               <KanaMascot mood="curious" size={16} />
               <span className="hidden xl:inline">Tour</span>
             </button>
+            <button
+              type="button"
+              onClick={() => setKanaChatOpen((v) => !v)}
+              aria-label="Toggle Kaṇa tutor chat"
+              aria-pressed={kanaChatOpen}
+              title="Ask Kaṇa (tutor chat)"
+              className={`lg:hidden inline-flex items-center justify-center p-1 rounded-md border transition-colors cursor-pointer ${
+                kanaChatOpen
+                  ? 'border-violet-500/50 bg-violet-500/15'
+                  : 'border-transparent hover:bg-black/[0.05] dark:hover:bg-white/[0.08]'
+              }`}
+            >
+              <KanaMascot mood={kanaChatOpen ? 'happy' : 'invite'} size={18} />
+            </button>
             <a
               href={GITHUB_REPO_URL}
               target="_blank"
@@ -1193,8 +1208,25 @@ export default function App() {
               </button>
             </div>
 
-            {/* Single Dark / Light Theme Toggle at Left Bottom */}
-            <div className="flex flex-col items-center w-full border-t border-black/[0.08] dark:border-white/[0.09] pt-2 pb-1">
+            {/* Kaṇa Tutor Chat + Dark / Light Theme Toggle at Left Bottom */}
+            <div className="flex flex-col items-center gap-2 w-full border-t border-black/[0.08] dark:border-white/[0.09] pt-2 pb-1">
+              <button
+                type="button"
+                data-tour="kana-button"
+                data-testid="kana-chat-launcher"
+                title="Ask Kaṇa — zero-tool tutor chat (auto-asks Sūtra for math)"
+                aria-label="Ask Kaṇa tutor chat"
+                aria-pressed={kanaChatOpen}
+                onClick={() => setKanaChatOpen((v) => !v)}
+                className={`relative w-9 h-9 rounded-xl border flex items-center justify-center transition-all cursor-pointer ${
+                  kanaChatOpen
+                    ? 'border-violet-400/70 bg-violet-500/18 shadow-[0_0_16px_rgba(139,92,246,0.45)]'
+                    : 'border-black/[0.09] dark:border-white/[0.12] bg-white/60 dark:bg-white/[0.04] hover:border-violet-400/60 hover:bg-violet-500/10'
+                }`}
+              >
+                <KanaMascot mood={kanaChatOpen ? 'happy' : 'invite'} size={28} />
+              </button>
+
               <button
                 type="button"
                 title={darkMode ? 'Switch to light theme' : 'Switch to dark theme'}
@@ -2643,8 +2675,10 @@ export default function App() {
 
         <KanaChatDrawer
           active={isWorkbench}
+          open={kanaChatOpen}
           hiddenForTour={tourVisible}
           latestCalculation={calculation}
+          onClose={() => setKanaChatOpen(false)}
           onEnsureSutraOpen={() => setRightSidebarOpen(true)}
         />
 
