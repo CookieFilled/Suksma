@@ -2,8 +2,16 @@ import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowRight, Compass, Send, ShieldAlert, ShieldCheck, Trash2, X } from 'lucide-react';
 import { KanaMascot, type KanaMood } from './KanaMascot';
-import { SutraAvatar } from './SutraAvatar';
+import { SutraAvatar, type SutraMood } from './SutraAvatar';
 import { getActiveTabByokSummary } from '../utils/byokProviders';
+import {
+  appendAgentLinkEntry,
+  callSuksmaMcp,
+  dispatchOpenAgentLink,
+  dispatchSutraMoodPulse,
+  parseMcpPromptIntent,
+  type ReceiptCheckState,
+} from '../utils/mcpClient';
 import {
   appendSharedLog,
   auditKanaReplyForUnverifiedNumbers,
@@ -30,6 +38,12 @@ interface KanaChatMessage {
   role: 'user' | 'kana' | 'bridge' | 'sutra' | 'guide';
   text: string;
   guardBlocked?: boolean;
+  viaSource?: 'mcp' | 'byo' | 'nsdeploy';
+  toolName?: string;
+  receiptStatus?: ReceiptCheckState;
+  latencyMs?: number;
+  sutraMood?: SutraMood;
+  sutraOk?: boolean;
 }
 
 interface KanaChatDrawerProps {
@@ -42,6 +56,7 @@ interface KanaChatDrawerProps {
   onClose: () => void;
   onEnsureSutraOpen: () => void;
   onUiGuide: (action: UiGuideAction) => void;
+  onCalculationResult?: (calc: CalculationOutput) => void;
 }
 
 function makeMsgId(): string {
@@ -149,6 +164,12 @@ async function sendToSutraAndAwaitReply(promptText: string): Promise<
   if (inputBar?.dataset.turnActive === 'true') {
     return { ok: false, error: 'Sūtra is mid-calculation right now — give her a second!' };
   }
+  if (input.value.trim()) {
+    return {
+      ok: false,
+      error: "You have an unsent draft in Sūtra's input box — send or clear it first so I don't overwrite your message!",
+    };
+  }
 
   const prevNodes = getCompletedBotNodes(msgsEl);
   const prevCount = prevNodes.length;
@@ -203,6 +224,7 @@ export const KanaChatDrawer: React.FC<KanaChatDrawerProps> = ({
   onClose,
   onEnsureSutraOpen,
   onUiGuide,
+  onCalculationResult,
 }) => {
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
@@ -230,60 +252,23 @@ export const KanaChatDrawer: React.FC<KanaChatDrawerProps> = ({
     }
   }, [messages, open, busy]);
 
-  const bridgeThroughSutra = async (
+  const runKanaFollowUp = async (
     originalUserPrompt: string,
-    sutraTask: string,
-    guardBlocked = false
+    sutraReplyText: string,
+    calcForEvidence: CalculationOutput | null
   ) => {
-    const cleanTask = stripRoutingPrefix(sutraTask);
-    setMood('excited');
-    setMessages((prev) => [
-      ...prev,
-      {
-        id: makeMsgId(),
-        role: 'bridge',
-        guardBlocked,
-        text: guardBlocked
-          ? `Caught an unverified number — asking Sūtra for real proof: "${cleanTask}"`
-          : `Ooh, math time! Passing this to Sūtra: "${cleanTask}"`,
-      },
-    ]);
-
-    onEnsureSutraOpen();
-    const bridgeRes = await sendToSutraAndAwaitReply(`[via Kaṇa] ${cleanTask}`);
-    if (!bridgeRes.ok) {
-      setMood('curious');
-      setMessages((prev) => [
-        ...prev,
-        { id: makeMsgId(), role: 'kana', text: bridgeRes.error },
-      ]);
-      return;
-    }
-
-    // Show Sūtra's exact verified output first — 100% honest provenance!
-    setMessages((prev) => [
-      ...prev,
-      { id: makeMsgId(), role: 'sutra', text: bridgeRes.reply },
-    ]);
-
-    if (bridgeRes.isError) {
-      setMood('curious');
-      return;
-    }
-
-    // Then let Kaṇa give a short, warm, strictly grounded takeaway using ONLY verified log.
     const latestLog = loadSharedLog();
-    const evidence = buildVerifiedEvidenceText(latestLog, latestCalculation);
+    const evidence = buildVerifiedEvidenceText(latestLog, calcForEvidence);
     try {
       const followUp = await callKanaLlm(
-        `The user asked: "${originalUserPrompt}". Sūtra just returned this verified reply: "${bridgeRes.reply.slice(0, 500)}". Give a warm, super brief (1–2 sentences) plain-English reaction or tip. Do NOT invent any number not literally inside Sūtra's reply.`,
+        `The user asked: "${originalUserPrompt}". Sūtra just returned this verified reply: "${sutraReplyText.slice(0, 500)}". Give a warm, super brief (1–2 sentences) plain-English reaction or tip. Do NOT invent any number not literally inside Sūtra's reply.`,
         latestLog,
-        latestCalculation,
+        calcForEvidence,
         defaultModel
       );
       const token = parseDelegationToken(followUp);
       const check = !token
-        ? auditKanaReplyForUnverifiedNumbers(followUp, `${evidence}\n${bridgeRes.reply}`)
+        ? auditKanaReplyForUnverifiedNumbers(followUp, `${evidence}\n${sutraReplyText}`)
         : { safe: false, flaggedTokens: [] };
       if (!token && check.safe) {
         appendSharedLog('kana', followUp, 'kana-chat', false);
@@ -294,6 +279,150 @@ export const KanaChatDrawer: React.FC<KanaChatDrawerProps> = ({
       // Sūtra's exact verified result is already displayed cleanly above!
       setMood('happy');
     }
+  };
+
+  const bridgeThroughSutra = async (
+    originalUserPrompt: string,
+    sutraTask: string,
+    guardBlocked = false
+  ) => {
+    const cleanTask = stripRoutingPrefix(sutraTask);
+    const mcpPlan = parseMcpPromptIntent(cleanTask);
+
+    // PATH A: Direct Streamable HTTP MCP backchannel (zero #ns-input hijacking!).
+    if (mcpPlan) {
+      setMood('excited');
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: makeMsgId(),
+          role: 'bridge',
+          guardBlocked,
+          text: guardBlocked
+            ? `Caught an unverified number — checking via MCP: ${mcpPlan.displayLabel}`
+            : `Calling Sūtra directly via MCP: ${mcpPlan.displayLabel}`,
+        },
+      ]);
+
+      dispatchSutraMoodPulse(
+        mcpPlan.tool === 'compare_molecules' ? 'analyzing' : 'working',
+        12_000
+      );
+      const outcome = await callSuksmaMcp(mcpPlan);
+      dispatchSutraMoodPulse(outcome.mood, 40_000);
+
+      if (outcome.calculation && onCalculationResult) {
+        onCalculationResult(outcome.calculation);
+      }
+
+      appendAgentLinkEntry({
+        source: outcome.source,
+        toolName: outcome.toolName,
+        kanaPrompt: cleanTask,
+        sutraSummary: outcome.summaryText,
+        sutraMood: outcome.mood,
+        latencyMs: outcome.latencyMs,
+        ok: outcome.ok,
+        engineMode: outcome.engineMode,
+        validationStatus: outcome.validationStatus,
+        receiptStatus: outcome.receiptStatus,
+        receiptId: outcome.receiptId,
+        receiptReason: outcome.receiptReason,
+        rawRequest: outcome.rawRequest,
+        rawResponse: outcome.rawResponse,
+      });
+
+      appendSharedLog('sutra', outcome.summaryText, 'sutra-chat', outcome.ok);
+
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: makeMsgId(),
+          role: 'sutra',
+          text: outcome.summaryText,
+          viaSource: outcome.source,
+          toolName: outcome.toolName,
+          receiptStatus: outcome.receiptStatus,
+          latencyMs: outcome.latencyMs,
+          sutraMood: outcome.mood,
+          sutraOk: outcome.ok,
+        },
+      ]);
+
+      if (!outcome.ok) {
+        setMood('curious');
+        return;
+      }
+      await runKanaFollowUp(
+        originalUserPrompt,
+        outcome.summaryText,
+        outcome.calculation ?? latestCalculation
+      );
+      return;
+    }
+
+    // PATH B: Visible Sūtra nsDeploy pane (Report PDF, full benchmark consent, UI actions, CiteGuard).
+    setMood('excited');
+    setMessages((prev) => [
+      ...prev,
+      {
+        id: makeMsgId(),
+        role: 'bridge',
+        guardBlocked,
+        text: guardBlocked
+          ? `Caught an unverified number — relaying to Sūtra's pane: "${cleanTask}"`
+          : `Passing this action to Sūtra's pane: "${cleanTask}"`,
+      },
+    ]);
+
+    const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    onEnsureSutraOpen();
+    const bridgeRes = await sendToSutraAndAwaitReply(`[via Kaṇa] ${cleanTask}`);
+    const relayMs = Math.max(1, Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0));
+
+    if (!bridgeRes.ok) {
+      setMood('curious');
+      setMessages((prev) => [
+        ...prev,
+        { id: makeMsgId(), role: 'kana', text: bridgeRes.error },
+      ]);
+      return;
+    }
+
+    appendAgentLinkEntry({
+      source: 'nsdeploy',
+      toolName: 'nsdeploy_relay',
+      kanaPrompt: cleanTask,
+      sutraSummary: bridgeRes.reply,
+      sutraMood: bridgeRes.isError ? 'stern' : 'amused',
+      latencyMs: relayMs,
+      ok: !bridgeRes.isError,
+      receiptStatus: 'none',
+      rawRequest: { channel: 'nsdeploy-panel', message: `[via Kaṇa] ${cleanTask}` },
+      rawResponse: { reply: bridgeRes.reply, isError: Boolean(bridgeRes.isError) },
+    });
+
+    // Show Sūtra's exact verified output first — 100% honest provenance!
+    setMessages((prev) => [
+      ...prev,
+      {
+        id: makeMsgId(),
+        role: 'sutra',
+        text: bridgeRes.reply,
+        viaSource: 'nsdeploy',
+        toolName: 'nsdeploy_relay',
+        latencyMs: relayMs,
+        sutraMood: bridgeRes.isError ? 'stern' : 'amused',
+        sutraOk: !bridgeRes.isError,
+      },
+    ]);
+
+    if (bridgeRes.isError) {
+      setMood('curious');
+      return;
+    }
+
+    await runKanaFollowUp(originalUserPrompt, bridgeRes.reply, latestCalculation);
   };
 
   const handleSend = async (rawText?: string) => {
@@ -514,17 +643,69 @@ export const KanaChatDrawer: React.FC<KanaChatDrawerProps> = ({
                   );
                 }
                 if (m.role === 'sutra') {
+                  const isRefused = m.sutraOk === false;
+                  const isUnimpressed = isRefused && m.sutraMood === 'unimpressed';
                   return (
                     <div
                       key={m.id}
-                      className="rounded-xl border border-emerald-500/30 bg-emerald-500/[0.08] px-3 py-2 space-y-1 text-[#0f172a] dark:text-slate-100"
+                      data-testid="kana-sutra-card"
+                      className={`rounded-xl border px-3 py-2 space-y-1.5 text-[#0f172a] dark:text-slate-100 ${
+                        isUnimpressed
+                          ? 'border-violet-500/35 bg-violet-500/[0.08]'
+                          : isRefused
+                            ? 'border-rose-500/35 bg-rose-500/[0.08]'
+                            : 'border-emerald-500/30 bg-emerald-500/[0.08]'
+                      }`}
                     >
-                      <div className="flex items-center gap-1.5 text-[9.5px] font-mono font-semibold text-emerald-700 dark:text-emerald-300">
-                        <SutraAvatar mood="idle" size={18} expandOnHover />
-                        <ShieldCheck className="w-3 h-3" aria-hidden="true" />
-                        <span>Verified by Sūtra</span>
+                      <div className="flex items-center justify-between gap-1.5 flex-wrap">
+                        <div
+                          className={`flex items-center gap-1.5 text-[9.5px] font-mono font-semibold ${
+                            isUnimpressed
+                              ? 'text-violet-700 dark:text-violet-300'
+                              : isRefused
+                                ? 'text-rose-700 dark:text-rose-300'
+                                : 'text-emerald-700 dark:text-emerald-300'
+                          }`}
+                        >
+                          <SutraAvatar mood={m.sutraMood ?? 'idle'} size={18} expandOnHover />
+                          {isRefused ? (
+                            <ShieldAlert className="w-3 h-3" aria-hidden="true" />
+                          ) : (
+                            <ShieldCheck className="w-3 h-3" aria-hidden="true" />
+                          )}
+                          <span>
+                            {isUnimpressed
+                              ? 'Refused by Sūtra'
+                              : isRefused
+                                ? 'Error from Sūtra'
+                                : 'Verified by Sūtra'}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1 text-[8.5px] font-mono">
+                          {m.viaSource && (
+                            <span className="px-1.5 py-0.2 rounded-full border border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300 uppercase">
+                              {m.viaSource === 'mcp' ? 'MCP' : m.viaSource === 'byo' ? 'BYO' : 'Relay'}
+                            </span>
+                          )}
+                          {m.receiptStatus === 'valid' && (
+                            <span className="px-1.5 py-0.2 rounded-full border border-emerald-500/35 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+                              Ed25519
+                            </span>
+                          )}
+                        </div>
                       </div>
-                      <p className="whitespace-pre-wrap break-words text-[11px]">{m.text}</p>
+                      <p className="whitespace-pre-wrap break-words text-[10.5px] font-mono leading-relaxed">{m.text}</p>
+                      <button
+                        type="button"
+                        data-testid="open-agent-link-btn"
+                        onClick={() => {
+                          onEnsureSutraOpen();
+                          dispatchOpenAgentLink();
+                        }}
+                        className="inline-flex items-center gap-1 text-[9px] font-mono text-sky-700 dark:text-sky-300 hover:underline cursor-pointer"
+                      >
+                        Inspect in Agent Link →
+                      </button>
                     </div>
                   );
                 }

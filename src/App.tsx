@@ -2761,6 +2761,7 @@ export default function App() {
           onClose={() => setKanaChatOpen(false)}
           onEnsureSutraOpen={() => setRightSidebarOpen(true)}
           onUiGuide={handleKanaUiGuide}
+          onCalculationResult={(res) => applyCalculationToWorkbench(res)}
         />
 
         <KanaHighlightOverlay

@@ -299,6 +299,10 @@ function ellipseKeyframes(rx: number, ry: number, steps = 24, dir: 1 | -1 = 1) {
 
 const ORBIT_A_KF = ellipseKeyframes(46, 16.5, 24, 1);
 const ORBIT_B_KF = ellipseKeyframes(44, 15, 24, -1);
+const ORBIT_A_CX_VALUES = ORBIT_A_KF.cx.join(';');
+const ORBIT_A_CY_VALUES = ORBIT_A_KF.cy.join(';');
+const ORBIT_B_CX_VALUES = ORBIT_B_KF.cx.join(';');
+const ORBIT_B_CY_VALUES = ORBIT_B_KF.cy.join(';');
 
 /**
  * Sūtra — high-detail 9-mood cross-fading WebP portrait wrapped in live
@@ -396,50 +400,46 @@ export const SutraAvatar: React.FC<SutraAvatarProps> = ({
   const electronAR = isLarge ? 3.2 : 3.8;
   const electronBR = isLarge ? 2.6 : 3.2;
 
-  const renderOrbitingElectrons = () => (
-    <>
-      <g transform="rotate(-24 50 50)">
-        <motion.circle
-          cx={ORBIT_A_KF.cx[0]}
-          cy={ORBIT_A_KF.cy[0]}
-          r={electronAR * 1.95}
-          fill={theme.electronA}
-          fillOpacity="0.24"
-          animate={{ cx: ORBIT_A_KF.cx, cy: ORBIT_A_KF.cy }}
-          transition={{ duration: theme.spinDur, repeat: Infinity, ease: 'linear' }}
-        />
-        <motion.circle
-          cx={ORBIT_A_KF.cx[0]}
-          cy={ORBIT_A_KF.cy[0]}
-          r={electronAR}
-          fill={theme.electronA}
-          style={{ filter: `drop-shadow(0 0 4px ${theme.electronA})` }}
-          animate={{ cx: ORBIT_A_KF.cx, cy: ORBIT_A_KF.cy }}
-          transition={{ duration: theme.spinDur, repeat: Infinity, ease: 'linear' }}
-        />
-      </g>
-      <g transform="rotate(28 50 50)">
-        <motion.circle
-          cx={ORBIT_B_KF.cx[0]}
-          cy={ORBIT_B_KF.cy[0]}
-          r={electronBR * 1.95}
-          fill={theme.electronB}
-          fillOpacity="0.22"
-          animate={{ cx: ORBIT_B_KF.cx, cy: ORBIT_B_KF.cy }}
-          transition={{ duration: theme.spinDur * 1.35, repeat: Infinity, ease: 'linear' }}
-        />
-        <motion.circle
-          cx={ORBIT_B_KF.cx[0]}
-          cy={ORBIT_B_KF.cy[0]}
-          r={electronBR}
-          fill={theme.electronB}
-          style={{ filter: `drop-shadow(0 0 4px ${theme.electronB})` }}
-          animate={{ cx: ORBIT_B_KF.cx, cy: ORBIT_B_KF.cy }}
-          transition={{ duration: theme.spinDur * 1.35, repeat: Infinity, ease: 'linear' }}
-        />
-      </g>
-    </>
-  );
+  const renderOrbitingElectrons = () => {
+    const durA = `${theme.spinDur}s`;
+    const durB = `${(theme.spinDur * 1.35).toFixed(2)}s`;
+    return (
+      <>
+        <g transform="rotate(-24 50 50)">
+          <circle cx={ORBIT_A_KF.cx[0]} cy={ORBIT_A_KF.cy[0]} r={electronAR * 1.95} fill={theme.electronA} fillOpacity="0.24">
+            <animate attributeName="cx" values={ORBIT_A_CX_VALUES} dur={durA} repeatCount="indefinite" />
+            <animate attributeName="cy" values={ORBIT_A_CY_VALUES} dur={durA} repeatCount="indefinite" />
+          </circle>
+          <circle
+            cx={ORBIT_A_KF.cx[0]}
+            cy={ORBIT_A_KF.cy[0]}
+            r={electronAR}
+            fill={theme.electronA}
+            style={{ filter: `drop-shadow(0 0 4px ${theme.electronA})` }}
+          >
+            <animate attributeName="cx" values={ORBIT_A_CX_VALUES} dur={durA} repeatCount="indefinite" />
+            <animate attributeName="cy" values={ORBIT_A_CY_VALUES} dur={durA} repeatCount="indefinite" />
+          </circle>
+        </g>
+        <g transform="rotate(28 50 50)">
+          <circle cx={ORBIT_B_KF.cx[0]} cy={ORBIT_B_KF.cy[0]} r={electronBR * 1.95} fill={theme.electronB} fillOpacity="0.22">
+            <animate attributeName="cx" values={ORBIT_B_CX_VALUES} dur={durB} repeatCount="indefinite" />
+            <animate attributeName="cy" values={ORBIT_B_CY_VALUES} dur={durB} repeatCount="indefinite" />
+          </circle>
+          <circle
+            cx={ORBIT_B_KF.cx[0]}
+            cy={ORBIT_B_KF.cy[0]}
+            r={electronBR}
+            fill={theme.electronB}
+            style={{ filter: `drop-shadow(0 0 4px ${theme.electronB})` }}
+          >
+            <animate attributeName="cx" values={ORBIT_B_CX_VALUES} dur={durB} repeatCount="indefinite" />
+            <animate attributeName="cy" values={ORBIT_B_CY_VALUES} dur={durB} repeatCount="indefinite" />
+          </circle>
+        </g>
+      </>
+    );
+  };
 
   const floatAnimate = isLarge
     ? mood === 'unimpressed'

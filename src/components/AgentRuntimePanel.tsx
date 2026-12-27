@@ -21,7 +21,15 @@ import {
 import { MaskedText } from './MaskedText';
 import { Magnetic } from './Magnetic';
 import { AgentTraceView } from './AgentTraceView';
+import { AgentLinkFeed } from './AgentLinkFeed';
 import { AgentSettingsPanel } from './AgentSettingsPanel';
+import {
+  AGENT_LINK_EVENT,
+  loadAgentLinkFeed,
+  OPEN_AGENT_LINK_EVENT,
+  SUTRA_MOOD_PULSE_EVENT,
+  type SutraMoodPulseDetail,
+} from '../utils/mcpClient';
 import {
   classifySutraTurnMood,
   SUTRA_MOOD_META,
@@ -291,6 +299,10 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
   const [turnActive, setTurnActive] = useState(false);
   const [showQuickPrompts, setShowQuickPrompts] = useState(false);
   const [presenceCollapsed, setPresenceCollapsed] = useState(false);
+  const [agentsSubTab, setAgentsSubTab] = useState<'swimlanes' | 'link'>('swimlanes');
+  const [agentLinkCount, setAgentLinkCount] = useState<number>(() => loadAgentLinkFeed().length);
+  const [externalPulseMood, setExternalPulseMood] = useState<SutraMood | null>(null);
+  const externalPulseTimerRef = useRef<number | null>(null);
   const [transientMood, setTransientMood] = useState<TransientSutraMood | null>(null);
   const transientTimerRef = useRef<number | null>(null);
   const prevCalcRef = useRef<CalculationOutput | null>(latestCalculation);
@@ -318,6 +330,38 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
       transientTimerRef.current = null;
     }, durationMs);
   };
+
+  useEffect(() => {
+    const syncCount = () => setAgentLinkCount(loadAgentLinkFeed().length);
+    const onOpenLink = () => {
+      setSidebarTab('agents');
+      setAgentsSubTab('link');
+    };
+    const onMoodPulse = (ev: Event) => {
+      const detail = (ev as CustomEvent<SutraMoodPulseDetail>).detail;
+      if (!detail?.mood) return;
+      if (externalPulseTimerRef.current !== null) {
+        window.clearTimeout(externalPulseTimerRef.current);
+      }
+      setExternalPulseMood(detail.mood);
+      externalPulseTimerRef.current = window.setTimeout(() => {
+        setExternalPulseMood(null);
+        externalPulseTimerRef.current = null;
+      }, detail.durationMs ?? 20_000);
+    };
+    syncCount();
+    window.addEventListener(AGENT_LINK_EVENT, syncCount);
+    window.addEventListener(OPEN_AGENT_LINK_EVENT, onOpenLink);
+    window.addEventListener(SUTRA_MOOD_PULSE_EVENT, onMoodPulse);
+    return () => {
+      window.removeEventListener(AGENT_LINK_EVENT, syncCount);
+      window.removeEventListener(OPEN_AGENT_LINK_EVENT, onOpenLink);
+      window.removeEventListener(SUTRA_MOOD_PULSE_EVENT, onMoodPulse);
+      if (externalPulseTimerRef.current !== null) {
+        window.clearTimeout(externalPulseTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -929,19 +973,21 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
       ? 'analyzing'
       : turnActive || traceState.hasRunning
         ? 'working'
-        : transientMood === 'blush'
-          ? 'blush'
-          : llmBadge.state === 'error' || valStatus === 'fail'
-            ? 'stern'
-            : transientMood === 'unimpressed'
-              ? 'unimpressed'
-              : transientMood === 'amused'
-                ? 'amused'
-                : valStatus === 'warn'
-                  ? 'skeptical'
-                  : transientMood === 'smug'
-                    ? 'smug'
-                    : 'idle';
+        : externalPulseMood
+          ? externalPulseMood
+          : transientMood === 'blush'
+            ? 'blush'
+            : llmBadge.state === 'error' || valStatus === 'fail'
+              ? 'stern'
+              : transientMood === 'unimpressed'
+                ? 'unimpressed'
+                : transientMood === 'amused'
+                  ? 'amused'
+                  : valStatus === 'warn'
+                    ? 'skeptical'
+                    : transientMood === 'smug'
+                      ? 'smug'
+                      : 'idle';
   const moodMeta = SUTRA_MOOD_META[sutraMood];
 
   return (
@@ -1432,15 +1478,51 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
           )}
         </div>
 
-        {/* Dedicated Live Multi-Agent Swimlane View */}
+        {/* Dedicated Live Multi-Agent Swimlane & Direct MCP Agent Link View */}
         {sidebarTab === 'agents' && (
-          <div className="p-2.5 flex-1 min-h-0 flex flex-col">
-            <AgentTraceView
-              traceState={traceState}
-              onExportTrace={exportTraceJson}
-              onClearTrace={() => setTraceState(createInitialTraceState())}
-              onSwitchToChat={() => setSidebarTab('chat')}
-            />
+          <div className="p-2.5 flex-1 min-h-0 flex flex-col gap-2">
+            <div className="flex items-center gap-1 p-0.5 rounded-lg border border-black/[0.08] dark:border-white/[0.1] bg-black/[0.03] dark:bg-white/[0.04] shrink-0">
+              <button
+                type="button"
+                data-testid="agents-subtab-swimlanes"
+                onClick={() => setAgentsSubTab('swimlanes')}
+                className={`flex-1 py-1 px-2 rounded-md text-[10px] font-mono transition-colors cursor-pointer ${
+                  agentsSubTab === 'swimlanes'
+                    ? 'bg-white dark:bg-white/[0.12] text-[#0f172a] dark:text-white shadow-sm font-semibold'
+                    : 'text-[#64748b] dark:text-slate-400 hover:text-[#0f172a] dark:hover:text-white'
+                }`}
+              >
+                Swimlanes
+              </button>
+              <button
+                type="button"
+                data-testid="agents-subtab-link"
+                onClick={() => setAgentsSubTab('link')}
+                className={`flex-1 py-1 px-2 rounded-md text-[10px] font-mono inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                  agentsSubTab === 'link'
+                    ? 'bg-white dark:bg-white/[0.12] text-[#0f172a] dark:text-white shadow-sm font-semibold'
+                    : 'text-[#64748b] dark:text-slate-400 hover:text-[#0f172a] dark:hover:text-white'
+                }`}
+              >
+                <span>Agent Link</span>
+                {agentLinkCount > 0 && (
+                  <span className="px-1 rounded-full bg-sky-500/20 text-sky-700 dark:text-sky-300 text-[8.5px]">
+                    {agentLinkCount}
+                  </span>
+                )}
+              </button>
+            </div>
+
+            {agentsSubTab === 'swimlanes' ? (
+              <AgentTraceView
+                traceState={traceState}
+                onExportTrace={exportTraceJson}
+                onClearTrace={() => setTraceState(createInitialTraceState())}
+                onSwitchToChat={() => setSidebarTab('chat')}
+              />
+            ) : (
+              <AgentLinkFeed />
+            )}
           </div>
         )}
 
