@@ -296,6 +296,7 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
   const prevCalcRef = useRef<CalculationOutput | null>(latestCalculation);
   const prevBenchRef = useRef<BenchmarkResponse | null>(benchmark);
   const prevTurnActiveRef = useRef(false);
+  const calcRanThisTurnRef = useRef(false);
   const [llmBadge, setLlmBadge] = useState<{
     state: LlmBadgeState;
     text: string;
@@ -336,8 +337,9 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
   // Brief proud smug reaction when a fresh green calculation or benchmark completes.
   useEffect(() => {
     if (latestCalculation && latestCalculation !== prevCalcRef.current) {
+      calcRanThisTurnRef.current = true;
       if (latestCalculation.validation.status === 'pass') {
-        triggerTransientMood('smug', 18_000);
+        triggerTransientMood('smug', 45_000);
       } else {
         setTransientMood((cur) => (cur === 'smug' ? null : cur));
       }
@@ -347,8 +349,9 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
 
   useEffect(() => {
     if (benchmark && benchmark !== prevBenchRef.current) {
+      calcRanThisTurnRef.current = true;
       if (benchmark.summary.failed === 0 && benchmark.summary.warned === 0) {
-        triggerTransientMood('smug', 18_000);
+        triggerTransientMood('smug', 45_000);
       }
     }
     prevBenchRef.current = benchmark;
@@ -358,6 +361,16 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
   useEffect(() => {
     const wasActive = prevTurnActiveRef.current;
     prevTurnActiveRef.current = turnActive;
+    if (turnActive && !wasActive) {
+      // Starting a fresh turn clears stale reaction mood and resets per-turn calc flag.
+      if (transientTimerRef.current !== null) {
+        window.clearTimeout(transientTimerRef.current);
+        transientTimerRef.current = null;
+      }
+      setTransientMood(null);
+      calcRanThisTurnRef.current = false;
+      return;
+    }
     if (!wasActive || turnActive) return;
 
     const msgsEl = document.querySelector<HTMLElement>('#agent-app #ns-msgs');
@@ -372,10 +385,13 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
     );
     const lastUser = allUsers[allUsers.length - 1]?.textContent?.trim() || '';
     const lastBot = allBots[allBots.length - 1]?.textContent?.trim() || '';
+    const calcRan = calcRanThisTurnRef.current;
+    calcRanThisTurnRef.current = false;
     const classified = classifySutraTurnMood(
       lastUser,
       lastBot,
-      stateRef.current.latestCalculation?.validation.status
+      stateRef.current.latestCalculation?.validation.status,
+      calcRan
     );
     if (classified) {
       triggerTransientMood(classified.mood, classified.durationMs);
@@ -859,7 +875,14 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
   const isBenchmarkRunning = activeLanes.some((lane) =>
     lane.tools.some((t) => t.status === 'running' && /benchmark/i.test(t.tool))
   );
-  const isHeavyEcpActive = Boolean(latestCalculation?.basis_model?.includes('ECP'));
+  const isHeavyEcpRunning = activeLanes.some((lane) =>
+    lane.tools.some(
+      (t) =>
+        t.status === 'running' &&
+        /run_calculation/i.test(t.tool) &&
+        /def2-|(?:"|')(?:Au|Ag|Pt|Pd|Hg|Pb|Ba|Ir|Os|W|Re|I|Bi|Rn|U|Og)(?:"|')/i.test(t.argsPreview)
+    )
+  );
 
   const badgeDotColor =
     llmBadge.state === 'error'
@@ -902,7 +925,7 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
   const valStatus = latestCalculation?.validation.status;
   const sutraMood: SutraMood = forceBlush
     ? 'blush'
-    : pdfLoading || isBenchmarkRunning || (turnActive && isHeavyEcpActive)
+    : pdfLoading || isBenchmarkRunning || isHeavyEcpRunning
       ? 'analyzing'
       : turnActive || traceState.hasRunning
         ? 'working'

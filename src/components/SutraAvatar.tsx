@@ -232,46 +232,55 @@ export const SUTRA_MOOD_META: Record<
 };
 
 const BLUSH_USER_RE =
-  /\b(like you|love you|you(?:'re| are) (?:so )?(?:cute|pretty|cool|gorgeous|hot|amazing|nice|kind|sweet|the best)|blush(?:ing)?|ka[nṇ]a (?:likes|loves|adores) you|do you (?:like|love|miss) ka[nṇ]a|secretly (?:care|like|sweet)|so fond of|shy)\b/i;
+  /\b(like you|love you|you(?:'re| are) (?:so |really |kinda |kind of )?(?:cute|pretty|cool|gorgeous|hot|amazing|nice|kind|sweet|adorable|the best|soft)|blush(?:ing)?|ka[nṇ]a (?:likes|loves|adores|misses) you|do you (?:like|love|miss) ka[nṇ]a|secretly (?:care|like|sweet|love)|so fond of|shy|tsundere|compliment)\b/i;
 const BLUSH_BOT_RE =
-  /\b(don'?t read into|not.*blush|stop (?:looking|staring|saying that)|only because|she'?s? exhausting.{0,35}fine|secretly.{0,20}care|flatter(?:ing|y))\b/i;
+  /\b(don'?t read into|not.*blush|stop (?:looking|staring|saying that|it)|only because|she'?s? exhausting.{0,40}fine|secretly.{0,20}care|flatter(?:ing|y)|who said i (?:like|care)|don'?t get the wrong idea)\b/i;
+const REFUSAL_USER_RE =
+  /\b(ccsd(?:\(t\))?|mp2|mp3|mp4|geometry opt(?:imization)?|solvation|pcm|cosmo)\b/i;
 const REFUSAL_BOT_RE =
-  /\b(ccsd\(t\)|mp2|mp3|mp4|geometry opt(?:imization)?|solvation|>\s*25 atoms|not supported|unsupported|cannot run|can'?t run|won'?t fake|refuse to|fail-closed|does(?:n'?t| not) support)\b/i;
+  /\b(isn'?t supported|not supported|unsupported|cannot run|can'?t run|won'?t run|doesn'?t support|does not support|fail-closed|exceeds? (?:the )?25[- ]atom|>\s*25 atoms|no geometry optimization|no solvation)\b/i;
 const SISTER_OR_BANTER_RE =
-  /\b(who is ka[nṇ]a|who's ka[nṇ]a|tell me about ka[nṇ]a|via ka[nṇ]a|thank(?:s| you)|hii+|hlo|hey+|hello|yo\b|sup\b|lol|haha)\b/i;
+  /\b(who is ka[nṇ]a|who's ka[nṇ]a|tell me about ka[nṇ]a|via ka[nṇ]a|thank(?:s| you)|hi+|hlo|hey+|hiya|hello|yo|sup|how are you|good (?:morning|evening|night)|lol|haha|nice|cool|good job)\b/i;
 
 export type TransientSutraMood = 'smug' | 'unimpressed' | 'amused' | 'blush';
 
 /**
- * Classifies a completed Sūtra turn into an expressive short-lived reaction mood
- * (or null to let live status/validation drive idle/skeptical/stern).
+ * Classifies a completed Sūtra turn into an expressive reaction mood
+ * (or null to let live validation/status drive idle, skeptical, or stern).
+ * `calcRanThisTurn` prevents a stale earlier calculation from turning ordinary
+ * chat replies into "smug", and prevents refusal keywords inside valid calc
+ * prose from overriding a real pass/warn/fail verdict.
  */
 export function classifySutraTurnMood(
   lastUserText: string,
   lastBotText: string,
-  valStatus?: 'pass' | 'warn' | 'fail'
+  valStatus?: 'pass' | 'warn' | 'fail',
+  calcRanThisTurn = false
 ): { mood: TransientSutraMood; durationMs: number } | null {
   const user = String(lastUserText || '');
   const bot = String(lastBotText || '');
 
-  // Playful sisterly/compliment blush comes first (rare Easter-egg reaction).
+  // Playful sisterly/compliment blush (rare Easter-egg reaction).
   if (BLUSH_USER_RE.test(user) || BLUSH_BOT_RE.test(bot)) {
-    return { mood: 'blush', durationMs: 18_000 };
+    return { mood: 'blush', durationMs: 45_000 };
+  }
+
+  // If a real calculation/benchmark just executed this turn, let its true physics verdict lead!
+  if (calcRanThisTurn) {
+    if (valStatus === 'pass') {
+      return { mood: 'smug', durationMs: 45_000 };
+    }
+    return null;
   }
 
   // Fail-closed refusals -> dry side-eye unimpressed.
-  if (REFUSAL_BOT_RE.test(bot)) {
-    return { mood: 'unimpressed', durationMs: 18_000 };
+  if (REFUSAL_BOT_RE.test(bot) || (REFUSAL_USER_RE.test(user) && /\b(no|not|won'?t|can'?t|cannot|refuse|drop)\b/i.test(bot))) {
+    return { mood: 'unimpressed', durationMs: 45_000 };
   }
 
-  // Kaṇa handoffs or sister banter -> rare softened amused warmth.
+  // Kaṇa handoffs, greetings, or sister banter -> rare softened amused warmth.
   if (SISTER_OR_BANTER_RE.test(user)) {
-    return { mood: 'amused', durationMs: 16_000 };
-  }
-
-  // Clean verified green calculation -> proud smug half-smile.
-  if (valStatus === 'pass') {
-    return { mood: 'smug', durationMs: 18_000 };
+    return { mood: 'amused', durationMs: 45_000 };
   }
 
   return null;
@@ -583,21 +592,25 @@ export const SutraAvatar: React.FC<SutraAvatarProps> = ({
         }}
         className="absolute rounded-full overflow-hidden bg-[#060d12] transition-shadow duration-500"
       >
-        {ALL_SUTRA_MOODS.map((m) => (
-          <img
-            key={m}
-            src={PORTRAITS[m]}
-            alt=""
-            aria-hidden="true"
-            decoding="async"
-            loading="eager"
-            style={{
-              opacity: mood === m ? 1 : 0,
-              transform: mood === m ? `scale(${theme.scale})` : 'scale(1.09)',
-            }}
-            className="absolute inset-0 w-full h-full object-cover object-[50%_20%] transition-all duration-300 ease-out"
-          />
-        ))}
+        {ALL_SUTRA_MOODS.map((m) => {
+          const isActive = mood === m;
+          return (
+            <img
+              key={m}
+              src={PORTRAITS[m]}
+              alt=""
+              aria-hidden="true"
+              decoding="async"
+              loading="eager"
+              style={{
+                opacity: isActive ? 1 : 0,
+                zIndex: isActive ? 1 : 0,
+                transform: isActive ? `scale(${theme.scale})` : 'scale(1.09)',
+              }}
+              className="absolute inset-0 w-full h-full object-cover object-[50%_20%] transition-opacity duration-250 ease-out"
+            />
+          );
+        })}
 
         {/* Subtle glossy upper-rim reflection */}
         <div
