@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowRight, Compass, Send, ShieldAlert, ShieldCheck, Trash2, X } from 'lucide-react';
 import { KanaMascot, type KanaMood } from './KanaMascot';
+import { SutraAvatar } from './SutraAvatar';
 import { getActiveTabByokSummary } from '../utils/byokProviders';
 import {
   appendSharedLog,
@@ -479,7 +480,8 @@ export const KanaChatDrawer: React.FC<KanaChatDrawerProps> = ({
                       key={m.id}
                       className="rounded-xl border border-emerald-500/30 bg-emerald-500/[0.08] px-3 py-2 space-y-1 text-[#0f172a] dark:text-slate-100"
                     >
-                      <div className="flex items-center gap-1 text-[9.5px] font-mono font-semibold text-emerald-700 dark:text-emerald-300">
+                      <div className="flex items-center gap-1.5 text-[9.5px] font-mono font-semibold text-emerald-700 dark:text-emerald-300">
+                        <SutraAvatar mood="idle" size={18} />
                         <ShieldCheck className="w-3 h-3" aria-hidden="true" />
                         <span>Verified by Sūtra</span>
                       </div>

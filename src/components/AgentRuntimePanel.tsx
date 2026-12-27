@@ -20,6 +20,7 @@ import { MaskedText } from './MaskedText';
 import { Magnetic } from './Magnetic';
 import { AgentTraceView } from './AgentTraceView';
 import { AgentSettingsPanel } from './AgentSettingsPanel';
+import { SutraAvatar, type SutraMood } from './SutraAvatar';
 import { getActiveTabByokSummary } from '../utils/byokProviders';
 import { syncSutraDomToSharedLog } from '../utils/kanaBridge';
 import {
@@ -802,6 +803,12 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
     : null;
 
   const valStatus = latestCalculation?.validation.status;
+  const sutraMood: SutraMood =
+    turnActive || traceState.hasRunning
+      ? 'working'
+      : llmBadge.state === 'error' || valStatus === 'fail'
+        ? 'stern'
+        : 'idle';
 
   return (
     <aside
@@ -825,7 +832,7 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
       {/* Unified Top Header Bar */}
       <div className="relative z-10 h-10 px-3 flex items-center justify-between gap-2 border-b border-black/[0.08] dark:border-white/[0.08] shrink-0">
         <div className="flex items-center gap-1.5 min-w-0">
-          <Sparkles className="w-3.5 h-3.5 text-[#4285F4] shrink-0" aria-hidden="true" />
+          <SutraAvatar mood={sutraMood} size={30} />
           <MaskedText
             as="h2"
             text="Sūtra"
@@ -1047,21 +1054,9 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
                 className="pointer-events-auto absolute inset-x-0 top-0 bottom-[62px] z-10 overflow-y-auto px-3 py-3 flex flex-col"
               >
                 <div className="my-auto space-y-3.5">
-                  {/* Orbital Emblem + Short Invitation */}
-                  <div className="flex flex-col items-center text-center gap-2">
-                    <div className="relative w-12 h-12 flex items-center justify-center">
-                      <span
-                        aria-hidden="true"
-                        className="suksma-orbit-a absolute inset-0 rounded-full border border-dashed border-sky-500/35 dark:border-sky-400/35"
-                      />
-                      <span
-                        aria-hidden="true"
-                        className="suksma-orbit-b absolute inset-1.5 rounded-full border border-violet-500/35 dark:border-violet-400/40"
-                      />
-                      <div className="relative w-7 h-7 rounded-full bg-gradient-to-br from-[#2563eb] via-[#6366f1] to-[#10b981] flex items-center justify-center shadow-[0_0_20px_-4px_rgba(66,133,244,0.65)]">
-                        <Atom className="w-3.5 h-3.5 text-white" aria-hidden="true" />
-                      </div>
-                    </div>
+                  {/* Live Animated Sūtra Portrait Centerpiece */}
+                  <div className="flex flex-col items-center text-center gap-2 pt-1">
+                    <SutraAvatar mood={sutraMood} size={136} />
                     <div className="space-y-0.5 max-w-[260px]">
                       <div className="text-[13.5px] font-display font-semibold text-[#0f172a] dark:text-[#f8fafc] leading-snug">
                         Ask for real quantum physics
