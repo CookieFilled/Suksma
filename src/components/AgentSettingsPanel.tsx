@@ -732,7 +732,7 @@ export const AgentSettingsPanel: React.FC<AgentSettingsPanelProps> = ({
                   Connect with OpenRouter (OAuth · Free Tier)
                 </button>
                 <p className="text-[9.5px] font-mono text-[#64748b] dark:text-[#94a3b8] leading-snug">
-                  Note: Otari OAuth returns HTTP 404 upstream — use OpenRouter above or paste any key below.
+                  Otari (US &amp; EU) presets are in the provider list below — paste an <code className="text-[#005fb8] dark:text-[#7dd3fc]">otk_</code> key (Otari OAuth returns HTTP 404 upstream).
                 </p>
               </div>
 

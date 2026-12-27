@@ -422,6 +422,47 @@ export const MetricsPosterBand: React.FC<{ runs: VerifiedRunDetail[] }> = ({ run
             </tfoot>
           </table>
         </div>
+
+        {/* 3-Column Sample Claim Refutation Proof Strip */}
+        <div
+          data-testid="claim-refutation-strip"
+          className="rounded-2xl border border-rose-500/20 dark:border-rose-400/20 bg-rose-500/[0.04] dark:bg-rose-500/[0.05] px-4 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
+        >
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 flex-1 text-xs font-mono tabular-nums">
+            <div className="space-y-0.5">
+              <div className="text-[10px] uppercase tracking-wider text-rose-700 dark:text-rose-300 font-semibold">
+                Sample unverified claim
+              </div>
+              <div className="text-[#1e293b] dark:text-slate-200">
+                H₂O HF/sto-3g: <span className="line-through opacity-80">−76.42 Ha · 2.95 D</span>
+              </div>
+            </div>
+            <div className="space-y-0.5">
+              <div className="text-[10px] uppercase tracking-wider text-emerald-700 dark:text-emerald-300 font-semibold">
+                Sūkṣma PySCF 2.9.0
+              </div>
+              <div className="text-[#0f172a] dark:text-white font-semibold">
+                −74.962947 Ha · 1.726 D
+              </div>
+            </div>
+            <div className="space-y-0.5">
+              <div className="text-[10px] uppercase tracking-wider text-sky-700 dark:text-sky-300 font-semibold">
+                NIST CCCBDB Ref.
+              </div>
+              <div className="text-[#334155] dark:text-slate-200">
+                Gas-phase μ = 1.85 D · Δ = −0.124 D
+              </div>
+            </div>
+          </div>
+          <a
+            href="https://quantum-factcheck-tau.vercel.app/"
+            target="_blank"
+            rel="noreferrer"
+            className="qb-interactive shrink-0 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-500/35 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-800 dark:text-emerald-200 text-[11px] font-mono font-semibold whitespace-nowrap transition-colors"
+          >
+            Reproduce on Peer Origin ↗
+          </a>
+        </div>
       </div>
     </section>
   );

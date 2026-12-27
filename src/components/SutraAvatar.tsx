@@ -391,6 +391,8 @@ export const SutraAvatar: React.FC<SutraAvatarProps> = ({
     <>
       <g transform="rotate(-24 50 50)">
         <motion.circle
+          cx={ORBIT_A_KF.cx[0]}
+          cy={ORBIT_A_KF.cy[0]}
           r={electronAR * 1.95}
           fill={theme.electronA}
           fillOpacity="0.24"
@@ -398,6 +400,8 @@ export const SutraAvatar: React.FC<SutraAvatarProps> = ({
           transition={{ duration: theme.spinDur, repeat: Infinity, ease: 'linear' }}
         />
         <motion.circle
+          cx={ORBIT_A_KF.cx[0]}
+          cy={ORBIT_A_KF.cy[0]}
           r={electronAR}
           fill={theme.electronA}
           style={{ filter: `drop-shadow(0 0 4px ${theme.electronA})` }}
@@ -407,6 +411,8 @@ export const SutraAvatar: React.FC<SutraAvatarProps> = ({
       </g>
       <g transform="rotate(28 50 50)">
         <motion.circle
+          cx={ORBIT_B_KF.cx[0]}
+          cy={ORBIT_B_KF.cy[0]}
           r={electronBR * 1.95}
           fill={theme.electronB}
           fillOpacity="0.22"
@@ -414,6 +420,8 @@ export const SutraAvatar: React.FC<SutraAvatarProps> = ({
           transition={{ duration: theme.spinDur * 1.35, repeat: Infinity, ease: 'linear' }}
         />
         <motion.circle
+          cx={ORBIT_B_KF.cx[0]}
+          cy={ORBIT_B_KF.cy[0]}
           r={electronBR}
           fill={theme.electronB}
           style={{ filter: `drop-shadow(0 0 4px ${theme.electronB})` }}

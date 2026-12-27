@@ -432,7 +432,7 @@ interface LandingHeroProps {
   onOpenWorkbench: () => void;
 }
 
-export const LandingHero: React.FC<LandingHeroProps> = ({ onTryLive, onOpenWorkbench }) => {
+export const LandingHero: React.FC<LandingHeroProps> = ({ onTryLive, onOpenWorkbench: _onOpenWorkbench }) => {
   const heroRef = useRef<HTMLElement | null>(null);
   const { scrollYProgress: heroScroll } = useScroll({
     target: heroRef,
@@ -497,15 +497,16 @@ export const LandingHero: React.FC<LandingHeroProps> = ({ onTryLive, onOpenWorkb
             </Magnetic>
 
             <Magnetic strength={0.14} maxOffset={4}>
-              <button
-                type="button"
-                onClick={onOpenWorkbench}
+              <a
+                href="https://quantum-factcheck-tau.vercel.app/"
+                target="_blank"
+                rel="noreferrer"
                 className="qb-interactive ide-btn-secondary inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium cursor-pointer"
               >
-                <Layers className="w-4 h-4 text-[#4285F4]" aria-hidden="true" />
-                <span>Open Full Workbench</span>
-                <ArrowRight className="w-4 h-4" aria-hidden="true" />
-              </button>
+                <ShieldCheck className="w-4 h-4 text-emerald-500" aria-hidden="true" />
+                <span>Try Fact-Checker</span>
+                <ArrowUpRight className="w-3.5 h-3.5 opacity-75" aria-hidden="true" />
+              </a>
             </Magnetic>
 
             <a
