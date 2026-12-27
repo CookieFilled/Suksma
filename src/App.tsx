@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import {
   Play,
@@ -44,6 +44,8 @@ import { BrandMark } from './components/BrandMark';
 import { Magnetic } from './components/Magnetic';
 import { ReceiptBadgeCard } from './components/ReceiptBadgeCard';
 import { AiClaimVerifierModal } from './components/AiClaimVerifierModal';
+import { KanaMascot } from './components/KanaMascot';
+import { WorkbenchTour, type TourStepId } from './components/WorkbenchTour';
 import {
   GITHUB_REPO_URL,
   LandingHero,
@@ -160,6 +162,7 @@ export default function App() {
   const [rightPanelWidth, setRightPanelWidth] = useState<number>(380);
   const [bottomPanelRatio, setBottomPanelRatio] = useState<number>(0.42);
   const [claimVerifierOpen, setClaimVerifierOpen] = useState<boolean>(false);
+  const [tourReplayTick, setTourReplayTick] = useState<number>(0);
   const [activeSplitter, setActiveSplitter] = useState<'left' | 'right' | 'bottom' | null>(null);
   const [secSystemOpen, setSecSystemOpen] = useState<boolean>(true);
   const [secChargeOpen, setSecChargeOpen] = useState<boolean>(true);
@@ -291,6 +294,13 @@ export default function App() {
       return next;
     });
   };
+
+  const handlePrepareTourStep = useCallback((step: TourStepId) => {
+    setWorkspaceTab('workbench');
+    if (step === 'systems') setLeftSidebarOpen(true);
+    if (step === 'analysis') setBottomPanelOpen(true);
+    if (step === 'sutra') setRightSidebarOpen(true);
+  }, []);
 
   const parsedSpin = spinMode === 'auto' ? undefined : Number(spinMode);
 
@@ -996,6 +1006,17 @@ export default function App() {
 
           {/* Right IDE Panel Controls & Magnetic Actions */}
           <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              data-testid="kana-tour-replay-btn"
+              onClick={() => setTourReplayTick((n) => n + 1)}
+              title="Replay Kaṇa's 25s workbench tour"
+              aria-label="Replay workbench tour with Kaṇa"
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-mono text-[#475569] dark:text-[#cbd5e1] hover:text-[#0f172a] dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.08] transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <KanaMascot mood="curious" size={16} />
+              <span className="hidden xl:inline">Tour</span>
+            </button>
             <a
               href={GITHUB_REPO_URL}
               target="_blank"
@@ -1190,6 +1211,7 @@ export default function App() {
 
           {/* Left Primary Side Bar (Resizable Frosted Glass Explorer) */}
           <aside
+            data-tour="systems"
             aria-label="Quantum systems explorer"
             style={{ '--pane-w': `${leftPanelWidth}px` } as React.CSSProperties}
             className={
@@ -1799,7 +1821,7 @@ export default function App() {
               </div>
 
               {workspaceTab === 'workbench' && (
-                <div className="flex items-center gap-1 px-2 shrink-0">
+                <div data-tour="export" className="flex items-center gap-1 px-2 shrink-0">
                   <button
                     type="button"
                     onClick={copyWorkbenchPermalink}
@@ -2009,6 +2031,7 @@ export default function App() {
                 {/* Middle Panel 1: Edge-to-Edge Docked 3D Molecular Viewport */}
                 <div
                   data-testid="viewport-window"
+                  data-tour="viewport"
                   className={
                     isLanding
                       ? 'px-3.5 py-3 flex-1 min-h-[360px] lg:min-h-[160px] flex flex-col overflow-hidden'
@@ -2058,6 +2081,7 @@ export default function App() {
                 {/* Middle Panel 2: Merged Docked VS Code Analysis Panel */}
                 <div
                   data-testid="analysis-window"
+                  data-tour="analysis"
                   style={
                     bottomPanelOpen
                       ? ({ '--pane-h': `${(bottomPanelRatio * 100).toFixed(2)}%` } as React.CSSProperties)
@@ -2399,6 +2423,7 @@ export default function App() {
 
           {/* Right Secondary Side Bar (Shared Agentic Copilot on / and /workbench) */}
           <aside
+            data-tour="sutra"
             aria-label="Secondary agent sidebar"
             style={isWorkbench ? ({ '--pane-w': `${rightPanelWidth}px` } as React.CSSProperties) : undefined}
             className={
@@ -2601,6 +2626,17 @@ export default function App() {
             </motion.div>
           )}
         </AnimatePresence>
+
+        <WorkbenchTour
+          active={isWorkbench}
+          replayTick={tourReplayTick}
+          hasHomo={Boolean(calculation?.frontier_orbitals?.homo)}
+          onPrepareStep={handlePrepareTourStep}
+          onPreviewHomo={() => {
+            setWorkspaceTab('workbench');
+            setViewerRenderMode('homo');
+          }}
+        />
 
         <AiClaimVerifierModal
           open={claimVerifierOpen}
