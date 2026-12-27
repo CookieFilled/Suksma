@@ -167,6 +167,7 @@ export default function App() {
   const [claimVerifierOpen, setClaimVerifierOpen] = useState<boolean>(false);
   const [tourReplayTick, setTourReplayTick] = useState<number>(0);
   const [tourVisible, setTourVisible] = useState<boolean>(false);
+  const [sutraIntroActive, setSutraIntroActive] = useState<boolean>(false);
   const [kanaChatOpen, setKanaChatOpen] = useState<boolean>(false);
   const [kanaHighlight, setKanaHighlight] = useState<KanaHighlightState | null>(null);
   const [activeSplitter, setActiveSplitter] = useState<'left' | 'right' | 'bottom' | null>(null);
@@ -303,6 +304,7 @@ export default function App() {
 
   const handlePrepareTourStep = useCallback((step: TourStepId) => {
     setWorkspaceTab('workbench');
+    setSutraIntroActive(step === 'sutra');
     if (step === 'systems') setLeftSidebarOpen(true);
     if (step === 'analysis') setBottomPanelOpen(true);
     if (step === 'sutra') setRightSidebarOpen(true);
@@ -2545,6 +2547,7 @@ export default function App() {
               benchmark={benchmark}
               viewEngine={viewerEngine}
               pdfLoading={pdfLoading}
+              forceBlush={sutraIntroActive}
               onDownloadReportPdf={triggerReportPdf}
               onSwitchToSvg={() => setViewerEngine('svg')}
               onControlUiView={handleControlUiView}
@@ -2734,7 +2737,10 @@ export default function App() {
             setWorkspaceTab('workbench');
             setViewerRenderMode('homo');
           }}
-          onActiveChange={setTourVisible}
+          onActiveChange={(visible) => {
+            setTourVisible(visible);
+            if (!visible) setSutraIntroActive(false);
+          }}
         />
 
         <KanaChatDrawer

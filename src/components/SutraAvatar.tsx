@@ -1,7 +1,28 @@
 import React from 'react';
 import { motion } from 'motion/react';
 
-export type SutraMood = 'idle' | 'working' | 'stern';
+export type SutraMood =
+  | 'idle'
+  | 'working'
+  | 'analyzing'
+  | 'smug'
+  | 'skeptical'
+  | 'unimpressed'
+  | 'amused'
+  | 'blush'
+  | 'stern';
+
+export const ALL_SUTRA_MOODS: readonly SutraMood[] = [
+  'idle',
+  'working',
+  'analyzing',
+  'smug',
+  'skeptical',
+  'unimpressed',
+  'amused',
+  'blush',
+  'stern',
+] as const;
 
 interface SutraAvatarProps {
   mood?: SutraMood;
@@ -12,33 +33,40 @@ interface SutraAvatarProps {
 const PORTRAITS: Record<SutraMood, string> = {
   idle: '/images/sutra-idle.webp',
   working: '/images/sutra-working.webp',
+  analyzing: '/images/sutra-analyzing.webp',
+  smug: '/images/sutra-smug.webp',
+  skeptical: '/images/sutra-skeptical.webp',
+  unimpressed: '/images/sutra-unimpressed.webp',
+  amused: '/images/sutra-amused.webp',
+  blush: '/images/sutra-blush.webp',
   stern: '/images/sutra-stern.webp',
 };
 
-const MOOD_THEME: Record<
-  SutraMood,
-  {
-    ringPrimary: string;
-    ringSecondary: string;
-    electronA: string;
-    electronB: string;
-    haloA: string;
-    haloB: string;
-    bezel: string;
-    dot: string;
-    spinDur: number;
-  }
-> = {
+interface MoodTheme {
+  ringPrimary: string;
+  ringSecondary: string;
+  electronA: string;
+  electronB: string;
+  haloA: string;
+  haloB: string;
+  bezel: string;
+  dot: string;
+  spinDur: number;
+  scale: number;
+}
+
+const MOOD_THEME: Record<SutraMood, MoodTheme> = {
   idle: {
     ringPrimary: '#34d399',
     ringSecondary: '#38bdf8',
     electronA: '#6ee7b7',
     electronB: '#7dd3fc',
-    haloA: 'rgba(16,185,129,0.42)',
-    haloB: 'rgba(56,189,248,0.16)',
+    haloA: 'rgba(16,185,129,0.40)',
+    haloB: 'rgba(56,189,248,0.14)',
     bezel: 'rgba(52,211,153,0.68)',
     dot: '#10b981',
     spinDur: 7.4,
+    scale: 1.09,
   },
   working: {
     ringPrimary: '#22d3ee',
@@ -47,22 +75,193 @@ const MOOD_THEME: Record<
     electronB: '#6ee7b7',
     haloA: 'rgba(34,211,238,0.58)',
     haloB: 'rgba(16,185,129,0.28)',
-    bezel: 'rgba(34,211,238,0.9)',
+    bezel: 'rgba(34,211,238,0.90)',
     dot: '#22d3ee',
     spinDur: 2.3,
+    scale: 1.12,
+  },
+  analyzing: {
+    ringPrimary: '#38bdf8',
+    ringSecondary: '#818cf8',
+    electronA: '#bae6fd',
+    electronB: '#a5b4fc',
+    haloA: 'rgba(56,189,248,0.56)',
+    haloB: 'rgba(99,102,241,0.32)',
+    bezel: 'rgba(96,165,250,0.92)',
+    dot: '#38bdf8',
+    spinDur: 1.9,
+    scale: 1.14,
+  },
+  smug: {
+    ringPrimary: '#34d399',
+    ringSecondary: '#fbbf24',
+    electronA: '#6ee7b7',
+    electronB: '#fde68a',
+    haloA: 'rgba(16,185,129,0.48)',
+    haloB: 'rgba(251,191,36,0.24)',
+    bezel: 'rgba(110,231,183,0.88)',
+    dot: '#10b981',
+    spinDur: 6.4,
+    scale: 1.11,
+  },
+  skeptical: {
+    ringPrimary: '#f59e0b',
+    ringSecondary: '#fde047',
+    electronA: '#fcd34d',
+    electronB: '#fef08a',
+    haloA: 'rgba(245,158,11,0.48)',
+    haloB: 'rgba(253,224,71,0.18)',
+    bezel: 'rgba(245,158,11,0.84)',
+    dot: '#f59e0b',
+    spinDur: 5.8,
+    scale: 1.1,
+  },
+  unimpressed: {
+    ringPrimary: '#a78bfa',
+    ringSecondary: '#94a3b8',
+    electronA: '#c4b5fd',
+    electronB: '#cbd5e1',
+    haloA: 'rgba(139,92,246,0.36)',
+    haloB: 'rgba(148,163,184,0.18)',
+    bezel: 'rgba(167,139,250,0.72)',
+    dot: '#a78bfa',
+    spinDur: 9.4,
+    scale: 1.09,
+  },
+  amused: {
+    ringPrimary: '#34d399',
+    ringSecondary: '#818cf8',
+    electronA: '#6ee7b7',
+    electronB: '#c4b5fd',
+    haloA: 'rgba(16,185,129,0.44)',
+    haloB: 'rgba(129,140,248,0.28)',
+    bezel: 'rgba(52,211,153,0.80)',
+    dot: '#34d399',
+    spinDur: 5.6,
+    scale: 1.1,
+  },
+  blush: {
+    ringPrimary: '#fb7185',
+    ringSecondary: '#34d399',
+    electronA: '#fecdd3',
+    electronB: '#6ee7b7',
+    haloA: 'rgba(251,113,133,0.52)',
+    haloB: 'rgba(52,211,153,0.22)',
+    bezel: 'rgba(251,113,133,0.88)',
+    dot: '#fb7185',
+    spinDur: 5.0,
+    scale: 1.1,
   },
   stern: {
     ringPrimary: '#fb7185',
     ringSecondary: '#f59e0b',
     electronA: '#fda4af',
     electronB: '#fcd34d',
-    haloA: 'rgba(244,63,94,0.46)',
-    haloB: 'rgba(245,158,11,0.2)',
-    bezel: 'rgba(251,113,133,0.82)',
-    dot: '#fb7185',
+    haloA: 'rgba(244,63,94,0.48)',
+    haloB: 'rgba(245,158,11,0.20)',
+    bezel: 'rgba(251,113,133,0.85)',
+    dot: '#f43f5e',
     spinDur: 5.2,
+    scale: 1.1,
   },
 };
+
+export const SUTRA_MOOD_META: Record<
+  SutraMood,
+  { label: string; pillClass: string; dotClass: string }
+> = {
+  idle: {
+    label: 'Standby',
+    pillClass: 'border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
+    dotClass: 'bg-emerald-500',
+  },
+  working: {
+    label: 'Computing…',
+    pillClass: 'border-cyan-500/35 bg-cyan-500/12 text-cyan-700 dark:text-cyan-300',
+    dotClass: 'bg-cyan-400 animate-pulse',
+  },
+  analyzing: {
+    label: 'Analyzing…',
+    pillClass: 'border-indigo-500/35 bg-indigo-500/12 text-indigo-700 dark:text-indigo-300',
+    dotClass: 'bg-sky-400 animate-pulse',
+  },
+  smug: {
+    label: 'Verified ✓',
+    pillClass: 'border-emerald-500/35 bg-emerald-500/14 text-emerald-700 dark:text-emerald-200',
+    dotClass: 'bg-emerald-400',
+  },
+  skeptical: {
+    label: 'Caution',
+    pillClass: 'border-amber-500/35 bg-amber-500/12 text-amber-800 dark:text-amber-300',
+    dotClass: 'bg-amber-400',
+  },
+  unimpressed: {
+    label: 'Refused',
+    pillClass: 'border-violet-500/30 bg-violet-500/10 text-violet-700 dark:text-violet-300',
+    dotClass: 'bg-violet-400',
+  },
+  amused: {
+    label: 'With Kaṇa',
+    pillClass: 'border-teal-500/30 bg-teal-500/12 text-teal-700 dark:text-teal-200',
+    dotClass: 'bg-teal-400',
+  },
+  blush: {
+    label: 'Flustered',
+    pillClass: 'border-rose-400/40 bg-rose-400/14 text-rose-700 dark:text-rose-200',
+    dotClass: 'bg-rose-400 animate-pulse',
+  },
+  stern: {
+    label: 'Error / Fail',
+    pillClass: 'border-rose-500/40 bg-rose-500/14 text-rose-700 dark:text-rose-300',
+    dotClass: 'bg-rose-500',
+  },
+};
+
+const BLUSH_USER_RE =
+  /\b(like you|love you|you(?:'re| are) (?:so )?(?:cute|pretty|cool|gorgeous|hot|amazing|nice|kind|sweet|the best)|blush(?:ing)?|ka[nṇ]a (?:likes|loves|adores) you|do you (?:like|love|miss) ka[nṇ]a|secretly (?:care|like|sweet)|so fond of|shy)\b/i;
+const BLUSH_BOT_RE =
+  /\b(don'?t read into|not.*blush|stop (?:looking|staring|saying that)|only because|she'?s? exhausting.{0,35}fine|secretly.{0,20}care|flatter(?:ing|y))\b/i;
+const REFUSAL_BOT_RE =
+  /\b(ccsd\(t\)|mp2|mp3|mp4|geometry opt(?:imization)?|solvation|>\s*25 atoms|not supported|unsupported|cannot run|can'?t run|won'?t fake|refuse to|fail-closed|does(?:n'?t| not) support)\b/i;
+const SISTER_OR_BANTER_RE =
+  /\b(who is ka[nṇ]a|who's ka[nṇ]a|tell me about ka[nṇ]a|via ka[nṇ]a|thank(?:s| you)|hii+|hlo|hey+|hello|yo\b|sup\b|lol|haha)\b/i;
+
+export type TransientSutraMood = 'smug' | 'unimpressed' | 'amused' | 'blush';
+
+/**
+ * Classifies a completed Sūtra turn into an expressive short-lived reaction mood
+ * (or null to let live status/validation drive idle/skeptical/stern).
+ */
+export function classifySutraTurnMood(
+  lastUserText: string,
+  lastBotText: string,
+  valStatus?: 'pass' | 'warn' | 'fail'
+): { mood: TransientSutraMood; durationMs: number } | null {
+  const user = String(lastUserText || '');
+  const bot = String(lastBotText || '');
+
+  // Playful sisterly/compliment blush comes first (rare Easter-egg reaction).
+  if (BLUSH_USER_RE.test(user) || BLUSH_BOT_RE.test(bot)) {
+    return { mood: 'blush', durationMs: 11_000 };
+  }
+
+  // Fail-closed refusals -> dry side-eye unimpressed.
+  if (REFUSAL_BOT_RE.test(bot)) {
+    return { mood: 'unimpressed', durationMs: 12_000 };
+  }
+
+  // Kaṇa handoffs or sister banter -> rare softened amused warmth.
+  if (SISTER_OR_BANTER_RE.test(user)) {
+    return { mood: 'amused', durationMs: 10_000 };
+  }
+
+  // Clean verified green calculation -> proud smug half-smile.
+  if (valStatus === 'pass') {
+    return { mood: 'smug', durationMs: 12_000 };
+  }
+
+  return null;
+}
 
 function ellipseKeyframes(rx: number, ry: number, steps = 24, dir: 1 | -1 = 1) {
   const cx: number[] = [];
@@ -79,8 +278,9 @@ const ORBIT_A_KF = ellipseKeyframes(46, 16.5, 24, 1);
 const ORBIT_B_KF = ellipseKeyframes(44, 15, 24, -1);
 
 /**
- * Sūtra — high-detail 3-mood cross-fading WebP portrait wrapped in live
- * split-depth back/front Motion SVG orbital rings, glass sheen, and state aura.
+ * Sūtra — high-detail 9-mood cross-fading WebP portrait wrapped in live
+ * split-depth back/front Motion SVG orbital rings, glass sheen, dual reticles,
+ * and state-reactive aura.
  */
 export const SutraAvatar: React.FC<SutraAvatarProps> = ({
   mood = 'idle',
@@ -89,7 +289,8 @@ export const SutraAvatar: React.FC<SutraAvatarProps> = ({
 }) => {
   const theme = MOOD_THEME[mood];
   const isMini = size <= 24;
-  const isLarge = size >= 64;
+  const isLarge = size >= 60;
+  const isBusy = mood === 'working' || mood === 'analyzing';
   const uid = React.useId().replace(/[^a-zA-Z0-9_-]/g, '');
 
   // Inner circular portrait occupies ~74% of outer SVG box so 3D rings sweep freely around her.
@@ -135,20 +336,26 @@ export const SutraAvatar: React.FC<SutraAvatarProps> = ({
     </>
   );
 
+  const floatAnimate = isLarge
+    ? mood === 'unimpressed'
+      ? { y: 0, x: 0 }
+      : mood === 'blush'
+        ? { y: [-1, 1, -1], x: [-0.8, 0.8, -0.8] }
+        : isBusy
+          ? { y: [-1.5, 1.5, -1.5], x: 0 }
+          : { y: [-2, 2, -2], x: 0 }
+    : undefined;
+
   return (
     <motion.div
       role="img"
       aria-label={`Sūtra (${mood})`}
       style={{ width: size, height: size }}
       className={`relative shrink-0 select-none overflow-visible ${className}`}
-      animate={
-        isLarge
-          ? { y: mood === 'working' ? [-1.5, 1.5, -1.5] : [-2, 2, -2] }
-          : undefined
-      }
+      animate={floatAnimate}
       transition={
         isLarge
-          ? { duration: mood === 'working' ? 2.4 : 4.2, repeat: Infinity, ease: 'easeInOut' }
+          ? { duration: isBusy ? 2.2 : mood === 'blush' ? 2.8 : 4.2, repeat: Infinity, ease: 'easeInOut' }
           : undefined
       }
     >
@@ -160,7 +367,7 @@ export const SutraAvatar: React.FC<SutraAvatarProps> = ({
             background: `radial-gradient(circle, ${theme.haloA} 0%, ${theme.haloB} 46%, transparent 72%)`,
           }}
           className={`pointer-events-none absolute -inset-[18%] rounded-full blur-md transition-all duration-500 ${
-            mood === 'working' ? 'opacity-100 scale-105' : 'opacity-80'
+            isBusy || mood === 'blush' ? 'opacity-100 scale-105' : 'opacity-80'
           }`}
         />
       )}
@@ -186,7 +393,7 @@ export const SutraAvatar: React.FC<SutraAvatarProps> = ({
                 rx="46"
                 ry="16.5"
                 stroke={theme.ringPrimary}
-                strokeOpacity={mood === 'working' ? '0.8' : '0.48'}
+                strokeOpacity={isBusy ? '0.82' : '0.48'}
                 strokeWidth="1.5"
               />
             </g>
@@ -197,7 +404,7 @@ export const SutraAvatar: React.FC<SutraAvatarProps> = ({
                 rx="44"
                 ry="15"
                 stroke={theme.ringSecondary}
-                strokeOpacity="0.38"
+                strokeOpacity={mood === 'analyzing' ? '0.58' : '0.38'}
                 strokeWidth="1.2"
               />
             </g>
@@ -206,17 +413,17 @@ export const SutraAvatar: React.FC<SutraAvatarProps> = ({
         </svg>
       )}
 
-      {/* Layer 3: Precision dashed calibration ring when large (spins cleanly while working) */}
+      {/* Layer 3: Precision dashed calibration ring(s) when medium/large */}
       {isLarge && (
         <motion.svg
           viewBox="0 0 100 100"
           fill="none"
           aria-hidden="true"
           className="pointer-events-none absolute -inset-[6%] w-[112%] h-[112%]"
-          animate={{ rotate: mood === 'working' ? 360 : 90 }}
+          animate={{ rotate: isBusy ? 360 : 90 }}
           transition={
-            mood === 'working'
-              ? { duration: 10, repeat: Infinity, ease: 'linear' }
+            isBusy
+              ? { duration: mood === 'analyzing' ? 7 : 10, repeat: Infinity, ease: 'linear' }
               : { duration: 1.2, ease: 'easeOut' }
           }
         >
@@ -225,9 +432,29 @@ export const SutraAvatar: React.FC<SutraAvatarProps> = ({
             cy="50"
             r="46"
             stroke={theme.ringPrimary}
-            strokeOpacity={mood === 'working' ? '0.6' : '0.26'}
+            strokeOpacity={isBusy ? '0.68' : '0.28'}
             strokeWidth="0.9"
-            strokeDasharray="4 6"
+            strokeDasharray={mood === 'analyzing' ? '3 4 10 4' : '4 6'}
+          />
+        </motion.svg>
+      )}
+      {isLarge && mood === 'analyzing' && (
+        <motion.svg
+          viewBox="0 0 100 100"
+          fill="none"
+          aria-hidden="true"
+          className="pointer-events-none absolute -inset-[11%] w-[122%] h-[122%]"
+          animate={{ rotate: -360 }}
+          transition={{ duration: 11, repeat: Infinity, ease: 'linear' }}
+        >
+          <circle
+            cx="50"
+            cy="50"
+            r="48"
+            stroke={theme.ringSecondary}
+            strokeOpacity="0.45"
+            strokeWidth="0.7"
+            strokeDasharray="2 8"
           />
         </motion.svg>
       )}
@@ -243,7 +470,7 @@ export const SutraAvatar: React.FC<SutraAvatarProps> = ({
         }}
         className="absolute rounded-full overflow-hidden bg-[#060d12] transition-shadow duration-500"
       >
-        {(['idle', 'working', 'stern'] as const).map((m) => (
+        {ALL_SUTRA_MOODS.map((m) => (
           <img
             key={m}
             src={PORTRAITS[m]}
@@ -253,8 +480,7 @@ export const SutraAvatar: React.FC<SutraAvatarProps> = ({
             loading="eager"
             style={{
               opacity: mood === m ? 1 : 0,
-              transform:
-                mood === m && mood === 'working' ? 'scale(1.13)' : 'scale(1.09)',
+              transform: mood === m ? `scale(${theme.scale})` : 'scale(1.09)',
             }}
             className="absolute inset-0 w-full h-full object-cover object-[50%_20%] transition-all duration-300 ease-out"
           />
@@ -270,16 +496,35 @@ export const SutraAvatar: React.FC<SutraAvatarProps> = ({
           className="pointer-events-none absolute inset-0"
         />
 
-        {/* Diagonal holographic scan sheen sweeping across while computing */}
-        {mood === 'working' && !isMini && (
+        {/* Soft rose-tint shimmer during rare shy blush */}
+        {mood === 'blush' && !isMini && (
+          <div
+            aria-hidden="true"
+            style={{
+              background:
+                'radial-gradient(circle at 50% 62%, rgba(251,113,133,0.18) 0%, transparent 64%)',
+            }}
+            className="pointer-events-none absolute inset-0"
+          />
+        )}
+
+        {/* Diagonal holographic scan sheen sweeping across while computing / analyzing */}
+        {isBusy && !isMini && (
           <motion.div
             aria-hidden="true"
             initial={{ x: '-140%' }}
             animate={{ x: '220%' }}
-            transition={{ duration: 1.7, repeat: Infinity, ease: 'easeInOut', repeatDelay: 0.4 }}
+            transition={{
+              duration: mood === 'analyzing' ? 1.35 : 1.7,
+              repeat: Infinity,
+              ease: 'easeInOut',
+              repeatDelay: mood === 'analyzing' ? 0.25 : 0.4,
+            }}
             style={{
               background:
-                'linear-gradient(105deg, transparent 20%, rgba(165,243,252,0.34) 50%, transparent 80%)',
+                mood === 'analyzing'
+                  ? 'linear-gradient(105deg, transparent 20%, rgba(165,180,252,0.36) 50%, transparent 80%)'
+                  : 'linear-gradient(105deg, transparent 20%, rgba(165,243,252,0.34) 50%, transparent 80%)',
             }}
             className="pointer-events-none absolute inset-0 w-full h-full"
           />
@@ -307,7 +552,7 @@ export const SutraAvatar: React.FC<SutraAvatarProps> = ({
                 rx="46"
                 ry="16.5"
                 stroke={theme.ringPrimary}
-                strokeOpacity={mood === 'working' ? '0.92' : '0.7'}
+                strokeOpacity={isBusy ? '0.94' : '0.7'}
                 strokeWidth="1.7"
               />
             </g>
@@ -318,7 +563,7 @@ export const SutraAvatar: React.FC<SutraAvatarProps> = ({
                 rx="44"
                 ry="15"
                 stroke={theme.ringSecondary}
-                strokeOpacity="0.62"
+                strokeOpacity={mood === 'analyzing' ? '0.76' : '0.62'}
                 strokeWidth="1.35"
               />
             </g>
@@ -327,14 +572,14 @@ export const SutraAvatar: React.FC<SutraAvatarProps> = ({
         </svg>
       )}
 
-      {/* Subtle corner status pip on large sizes */}
+      {/* Subtle corner status pip on medium/large sizes */}
       {isLarge && (
         <span
           aria-hidden="true"
           style={{ backgroundColor: theme.dot, boxShadow: `0 0 10px ${theme.dot}` }}
-          className={`absolute bottom-[10%] right-[12%] w-3 h-3 rounded-full border-2 border-white dark:border-[#0b1220] transition-colors duration-300 ${
-            mood === 'working' ? 'animate-pulse' : ''
-          }`}
+          className={`absolute bottom-[10%] right-[12%] rounded-full border-2 border-white dark:border-[#0b1220] transition-colors duration-300 ${
+            size >= 100 ? 'w-3 h-3' : 'w-2.5 h-2.5'
+          } ${isBusy || mood === 'blush' ? 'animate-pulse' : ''}`}
         />
       )}
     </motion.div>

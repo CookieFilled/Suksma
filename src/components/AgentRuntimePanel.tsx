@@ -5,6 +5,8 @@ import {
   ArrowDown,
   Atom,
   BarChart3,
+  ChevronDown,
+  ChevronUp,
   FileText,
   FlaskConical,
   KeyRound,
@@ -20,7 +22,13 @@ import { MaskedText } from './MaskedText';
 import { Magnetic } from './Magnetic';
 import { AgentTraceView } from './AgentTraceView';
 import { AgentSettingsPanel } from './AgentSettingsPanel';
-import { SutraAvatar, type SutraMood } from './SutraAvatar';
+import {
+  classifySutraTurnMood,
+  SUTRA_MOOD_META,
+  SutraAvatar,
+  type SutraMood,
+  type TransientSutraMood,
+} from './SutraAvatar';
 import { getActiveTabByokSummary } from '../utils/byokProviders';
 import { syncSutraDomToSharedLog } from '../utils/kanaBridge';
 import {
@@ -85,6 +93,7 @@ interface AgentRuntimePanelProps {
   benchmark: BenchmarkResponse | null;
   viewEngine?: '3d' | 'svg';
   pdfLoading?: boolean;
+  forceBlush?: boolean;
   onDownloadReportPdf?: () => void;
   onSwitchToSvg?: () => void;
   onControlUiView?: (patch: WorkbenchUiViewPatch) => WorkbenchUiViewResult;
@@ -258,6 +267,7 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
   benchmark,
   viewEngine = '3d',
   pdfLoading = false,
+  forceBlush = false,
   onDownloadReportPdf,
   onSwitchToSvg,
   onControlUiView,
@@ -280,6 +290,12 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
   const [isEmptyChat, setIsEmptyChat] = useState(true);
   const [turnActive, setTurnActive] = useState(false);
   const [showQuickPrompts, setShowQuickPrompts] = useState(false);
+  const [presenceCollapsed, setPresenceCollapsed] = useState(false);
+  const [transientMood, setTransientMood] = useState<TransientSutraMood | null>(null);
+  const transientTimerRef = useRef<number | null>(null);
+  const prevCalcRef = useRef<CalculationOutput | null>(latestCalculation);
+  const prevBenchRef = useRef<BenchmarkResponse | null>(benchmark);
+  const prevTurnActiveRef = useRef(false);
   const [llmBadge, setLlmBadge] = useState<{
     state: LlmBadgeState;
     text: string;
@@ -289,6 +305,82 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
     text: 'Connecting…',
     title: 'Checking nsDeploy LLM router configuration',
   });
+
+  const triggerTransientMood = (mood: TransientSutraMood, durationMs: number) => {
+    if (transientTimerRef.current !== null) {
+      window.clearTimeout(transientTimerRef.current);
+      transientTimerRef.current = null;
+    }
+    setTransientMood(mood);
+    transientTimerRef.current = window.setTimeout(() => {
+      setTransientMood(null);
+      transientTimerRef.current = null;
+    }, durationMs);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (transientTimerRef.current !== null) {
+        window.clearTimeout(transientTimerRef.current);
+      }
+    };
+  }, []);
+
+  // Ensure Sūtra's Chat tab is showing when Kaṇa introduces her during the tour.
+  useEffect(() => {
+    if (forceBlush) {
+      setSidebarTab('chat');
+    }
+  }, [forceBlush]);
+
+  // Brief proud smug reaction when a fresh green calculation or benchmark completes.
+  useEffect(() => {
+    if (latestCalculation && latestCalculation !== prevCalcRef.current) {
+      if (latestCalculation.validation.status === 'pass') {
+        triggerTransientMood('smug', 12_000);
+      } else {
+        setTransientMood((cur) => (cur === 'smug' ? null : cur));
+      }
+    }
+    prevCalcRef.current = latestCalculation;
+  }, [latestCalculation]);
+
+  useEffect(() => {
+    if (benchmark && benchmark !== prevBenchRef.current) {
+      if (benchmark.summary.failed === 0 && benchmark.summary.warned === 0) {
+        triggerTransientMood('smug', 12_000);
+      }
+    }
+    prevBenchRef.current = benchmark;
+  }, [benchmark]);
+
+  // Classify completed chat turns (blush / unimpressed / amused / smug) from live DOM.
+  useEffect(() => {
+    const wasActive = prevTurnActiveRef.current;
+    prevTurnActiveRef.current = turnActive;
+    if (!wasActive || turnActive) return;
+
+    const msgsEl = document.querySelector<HTMLElement>('#agent-app #ns-msgs');
+    if (!msgsEl) return;
+    const allUsers = Array.from(msgsEl.querySelectorAll<HTMLElement>('.ns-msg.user'));
+    const allBots = Array.from(msgsEl.querySelectorAll<HTMLElement>('.ns-msg.bot')).filter(
+      (n) =>
+        !n.classList.contains('ns-turn-status') &&
+        !n.classList.contains('ns-consent') &&
+        !n.classList.contains('ns-linker') &&
+        !n.classList.contains('ns-widget')
+    );
+    const lastUser = allUsers[allUsers.length - 1]?.textContent?.trim() || '';
+    const lastBot = allBots[allBots.length - 1]?.textContent?.trim() || '';
+    const classified = classifySutraTurnMood(
+      lastUser,
+      lastBot,
+      stateRef.current.latestCalculation?.validation.status
+    );
+    if (classified) {
+      triggerTransientMood(classified.mood, classified.durationMs);
+    }
+  }, [turnActive]);
 
   const activeByok = getActiveTabByokSummary();
   const traceBusRef = useRef<{ export?: () => unknown } | null>(null);
@@ -762,7 +854,12 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
     }, 1000);
   };
 
-  const activeAgentCount = traceState.turns[traceState.turns.length - 1]?.lanes.length ?? 0;
+  const activeLanes = traceState.turns[traceState.turns.length - 1]?.lanes ?? [];
+  const activeAgentCount = activeLanes.length;
+  const isBenchmarkRunning = activeLanes.some((lane) =>
+    lane.tools.some((t) => t.status === 'running' && /benchmark/i.test(t.tool))
+  );
+  const isHeavyEcpActive = Boolean(latestCalculation?.basis_model?.includes('ECP'));
 
   const badgeDotColor =
     llmBadge.state === 'error'
@@ -803,12 +900,26 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
     : null;
 
   const valStatus = latestCalculation?.validation.status;
-  const sutraMood: SutraMood =
-    turnActive || traceState.hasRunning
-      ? 'working'
-      : llmBadge.state === 'error' || valStatus === 'fail'
-        ? 'stern'
-        : 'idle';
+  const sutraMood: SutraMood = forceBlush
+    ? 'blush'
+    : pdfLoading || isBenchmarkRunning || (turnActive && isHeavyEcpActive)
+      ? 'analyzing'
+      : turnActive || traceState.hasRunning
+        ? 'working'
+        : transientMood === 'blush'
+          ? 'blush'
+          : llmBadge.state === 'error' || valStatus === 'fail'
+            ? 'stern'
+            : transientMood === 'unimpressed'
+              ? 'unimpressed'
+              : transientMood === 'amused'
+                ? 'amused'
+                : valStatus === 'warn'
+                  ? 'skeptical'
+                  : transientMood === 'smug'
+                    ? 'smug'
+                    : 'idle';
+  const moodMeta = SUTRA_MOOD_META[sutraMood];
 
   return (
     <aside
@@ -935,8 +1046,123 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
         })}
       </div>
 
-      {/* Option B: Pinned Live Mini-Telemetry HUD Strip (always exact, zero fabricated values) */}
-      {sidebarTab === 'chat' && (
+      {/* Pinned Sūtra Presence Banner (#1) when chat is active, or slim HUD strip on launchpad */}
+      {sidebarTab === 'chat' && !isEmptyChat ? (
+        <div
+          data-testid="sutra-presence-banner"
+          className="relative z-10 mx-2.5 mt-2 rounded-2xl border border-black/[0.08] dark:border-white/[0.11] bg-white/75 dark:bg-white/[0.04] backdrop-blur-md px-2.5 py-2 shrink-0 overflow-visible shadow-[0_8px_28px_-18px_rgba(16,185,129,0.4)]"
+        >
+          {presenceCollapsed ? (
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <SutraAvatar mood={sutraMood} size={32} />
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span className="text-[10.5px] font-display font-semibold text-[#0f172a] dark:text-[#f8fafc] truncate">
+                      {calcLabel}
+                    </span>
+                    <span
+                      data-testid="sutra-mood-pill"
+                      className={`shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full border text-[8.5px] font-mono leading-none ${moodMeta.pillClass}`}
+                    >
+                      <span aria-hidden="true" className={`w-1.5 h-1.5 rounded-full ${moodMeta.dotClass}`} />
+                      {forceBlush ? "Kaṇa's intro" : moodMeta.label}
+                    </span>
+                  </div>
+                  <div className="text-[9.5px] font-mono text-[#64748b] dark:text-[#94a3b8] truncate">
+                    {latestCalculation ? `${latestCalculation.energy_hartree.toFixed(4)} Ha · ${latestCalculation.gap_ev.toFixed(2)} eV` : calcMethod}
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPresenceCollapsed(false)}
+                aria-label="Expand Sūtra banner"
+                title="Expand Sūtra banner"
+                className="p-1 rounded-md text-[#64748b] hover:text-[#0f172a] dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.08] cursor-pointer shrink-0"
+              >
+                <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2.5">
+              <div className="shrink-0 pl-0.5 overflow-visible">
+                <SutraAvatar mood={sutraMood} size={68} />
+              </div>
+
+              <div className="flex-1 min-w-0 space-y-1.5">
+                <div className="flex items-center justify-between gap-1.5">
+                  <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
+                    <span className="text-[11px] font-display font-semibold text-[#0f172a] dark:text-[#f8fafc] truncate">
+                      {calcLabel}
+                    </span>
+                    <span className="text-[9.5px] font-mono text-[#64748b] dark:text-[#94a3b8] truncate">
+                      {calcMethod}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setPresenceCollapsed(true)}
+                    aria-label="Collapse Sūtra banner"
+                    title="Collapse Sūtra banner"
+                    className="p-0.5 rounded-md text-[#64748b] hover:text-[#0f172a] dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.08] cursor-pointer shrink-0"
+                  >
+                    <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span
+                    data-testid="sutra-mood-pill"
+                    className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full border text-[9px] font-mono font-medium leading-none ${moodMeta.pillClass}`}
+                  >
+                    <span aria-hidden="true" className={`w-1.5 h-1.5 rounded-full ${moodMeta.dotClass}`} />
+                    {forceBlush ? "Shy · Kaṇa's intro" : moodMeta.label}
+                  </span>
+                  {calcEngineTag && (
+                    <span
+                      className={`px-1.5 py-0.5 rounded text-[8.5px] font-mono font-semibold leading-none ${
+                        calcEngineTag === 'PySCF' || calcEngineTag === 'BYO PySCF'
+                          ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25'
+                          : 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/25'
+                      }`}
+                    >
+                      {calcEngineTag}
+                    </span>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-3 gap-1">
+                  <div className="rounded-md bg-sky-500/[0.06] dark:bg-sky-500/[0.08] border border-sky-500/15 px-1.5 py-0.5 min-w-0">
+                    <div className="text-[8px] font-mono text-sky-700/85 dark:text-sky-300/85 leading-tight">
+                      E_tot
+                    </div>
+                    <div className="text-[9.5px] font-mono font-semibold text-[#0f172a] dark:text-[#f8fafc] tabular-nums truncate">
+                      {latestCalculation ? `${latestCalculation.energy_hartree.toFixed(4)}` : '—'}
+                    </div>
+                  </div>
+                  <div className="rounded-md bg-violet-500/[0.06] dark:bg-violet-500/[0.08] border border-violet-500/15 px-1.5 py-0.5 min-w-0">
+                    <div className="text-[8px] font-mono text-violet-700/85 dark:text-violet-300/85 leading-tight">
+                      Gap
+                    </div>
+                    <div className="text-[9.5px] font-mono font-semibold text-[#0f172a] dark:text-[#f8fafc] tabular-nums truncate">
+                      {latestCalculation ? `${latestCalculation.gap_ev.toFixed(2)} eV` : '—'}
+                    </div>
+                  </div>
+                  <div className="rounded-md bg-emerald-500/[0.06] dark:bg-emerald-500/[0.08] border border-emerald-500/15 px-1.5 py-0.5 min-w-0">
+                    <div className="text-[8px] font-mono text-emerald-700/85 dark:text-emerald-300/85 leading-tight">
+                      μ
+                    </div>
+                    <div className="text-[9.5px] font-mono font-semibold text-[#0f172a] dark:text-[#f8fafc] tabular-nums truncate">
+                      {latestCalculation ? `${latestCalculation.dipole_debye.toFixed(2)} D` : '—'}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      ) : sidebarTab === 'chat' ? (
         <div
           data-testid="copilot-telemetry-hud"
           className="relative z-10 mx-2.5 mt-2 rounded-xl border border-black/[0.08] dark:border-white/[0.1] bg-white/65 dark:bg-white/[0.035] backdrop-blur-md px-2.5 py-2 shrink-0"
@@ -1006,7 +1232,7 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
             </div>
           </div>
         </div>
-      )}
+      ) : null}
 
       {/* Main Dock Content Area */}
       <div className="relative z-10 flex flex-col flex-1 min-h-0 overflow-hidden">
@@ -1057,6 +1283,15 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
                   {/* Live Animated Sūtra Portrait Centerpiece */}
                   <div className="flex flex-col items-center text-center gap-2 pt-1">
                     <SutraAvatar mood={sutraMood} size={136} />
+                    {sutraMood !== 'idle' && (
+                      <span
+                        data-testid="sutra-center-mood-pill"
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[9.5px] font-mono leading-none ${moodMeta.pillClass}`}
+                      >
+                        <span aria-hidden="true" className={`w-1.5 h-1.5 rounded-full ${moodMeta.dotClass}`} />
+                        {forceBlush ? "Shy · Kaṇa's intro" : moodMeta.label}
+                      </span>
+                    )}
                     <div className="space-y-0.5 max-w-[260px]">
                       <div className="text-[13.5px] font-display font-semibold text-[#0f172a] dark:text-[#f8fafc] leading-snug">
                         Ask for real quantum physics
