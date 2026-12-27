@@ -6,7 +6,7 @@ import { KanaMascot, type KanaMood } from './KanaMascot';
 export const TOUR_STORAGE_KEY = 'suksma_workbench_tour_v1';
 const TOUR_VERSION = 1;
 
-export type TourStepId = 'systems' | 'viewport' | 'analysis' | 'sutra' | 'export';
+export type TourStepId = 'intro' | 'systems' | 'viewport' | 'analysis' | 'sutra' | 'export';
 
 interface TourStepDef {
   id: TourStepId;
@@ -14,16 +14,26 @@ interface TourStepDef {
   title: string;
   body: string;
   mood: KanaMood;
-  preferredSide: 'right' | 'left' | 'top' | 'bottom-left';
+  preferredSide: 'center' | 'right' | 'left' | 'top' | 'bottom-left';
   actionLabel?: string;
+  nextLabel?: string;
 }
 
 const TOUR_STEPS: TourStepDef[] = [
   {
+    id: 'intro',
+    selector: '',
+    title: "Hello! I'm Kaṇa (कण)",
+    body: "Kaṇa means 'tiny particle' or 'atom' in Sanskrit — so lovely to meet you! Sūkṣma can look a little intense at first, so let me walk you around my favorite corners of the lab.",
+    mood: 'invite',
+    preferredSide: 'center',
+    nextLabel: 'Show me around!',
+  },
+  {
     id: 'systems',
     selector: '[data-tour="systems"]',
     title: 'Pick your molecule first!',
-    body: 'I live for good chemistry. Start with a preset, browse all 118 elements, pull PubChem 3D coords, or paste custom XYZ (up to 25 atoms).',
+    body: 'Start with a preset, browse all 118 elements, pull PubChem 3D coords, or paste custom XYZ (up to 25 atoms) — go ahead and click around!',
     mood: 'look-left',
     preferredSide: 'right',
   },
@@ -47,8 +57,8 @@ const TOUR_STEPS: TourStepDef[] = [
   {
     id: 'sutra',
     selector: '[data-tour="sutra"]',
-    title: 'Say hi to Sūtra!',
-    body: 'Just ask in plain English — she dispatches PySCF runs, builds benchmarks, grabs PDFs, and politely shuts down impossible methods.',
+    title: 'Say hi to Sūtra (सूत्र)!',
+    body: "Sūtra means 'thread' or 'guiding formula' in Sanskrit — she runs the lab! Ask her in plain English to run PySCF, build benchmarks, grab PDFs, or check what's supported.",
     mood: 'excited',
     preferredSide: 'left',
   },
@@ -56,7 +66,7 @@ const TOUR_STEPS: TourStepDef[] = [
     id: 'export',
     selector: '[data-tour="export"]',
     title: 'All yours — go wild!',
-    body: 'Grab publication Matplotlib PDFs right here, and tap BYOK in Sūtra’s header anytime to bring your own API key or local PySCF engine.',
+    body: "Grab publication Matplotlib PDFs right here, and tap BYOK in Sūtra's header anytime to bring your own API key or local PySCF engine.",
     mood: 'happy',
     preferredSide: 'bottom-left',
   },
@@ -155,6 +165,10 @@ export const WorkbenchTour: React.FC<WorkbenchTourProps> = ({
     setIsMobile(mobile);
     if (phase !== 'running') return;
     const step = TOUR_STEPS[stepIdx];
+    if (!step.selector) {
+      setRect(null);
+      return;
+    }
     const el = document.querySelector<HTMLElement>(step.selector);
     if (!el) {
       setRect(null);
@@ -246,8 +260,14 @@ export const WorkbenchTour: React.FC<WorkbenchTourProps> = ({
   const step = TOUR_STEPS[stepIdx];
   const progressPct = ((stepIdx + 1) / TOUR_STEPS.length) * 100;
 
-  // Smart tooltip card placement clamped safely inside the viewport.
+  // Smart tooltip card placement clamped safely inside the viewport (flex-centered wrapper for intro).
+  const isIntro = step.preferredSide === 'center';
   const cardStyle: React.CSSProperties = (() => {
+    if (isIntro) {
+      return {
+        width: 'min(404px, 100%)',
+      };
+    }
     if (isMobile || !rect || typeof window === 'undefined') {
       return {
         bottom: 16,
@@ -305,7 +325,7 @@ export const WorkbenchTour: React.FC<WorkbenchTourProps> = ({
                 Hiya, I&apos;m Kaṇa!
               </div>
               <p className="text-[11px] font-mono text-[#475569] dark:text-slate-300 leading-snug">
-                I&apos;m your tiny lab guide — wanna take a 25s tour?
+                I&apos;m your lab guide — wanna take a quick tour?
               </p>
             </div>
             <div className="flex items-center gap-1.5">
@@ -399,98 +419,168 @@ export const WorkbenchTour: React.FC<WorkbenchTourProps> = ({
             </>
           )}
 
-          {/* Floating Kaṇa Guide Card */}
-          <motion.div
-            key={step.id}
-            initial={{ opacity: 0, y: 10, scale: 0.97 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            style={cardStyle}
-            onClick={(e) => e.stopPropagation()}
-            className="pointer-events-auto fixed z-[102] rounded-2xl border border-white/15 bg-[#0b1220]/96 text-slate-100 backdrop-blur-xl shadow-[0_28px_72px_-20px_rgba(2,132,199,0.55)] overflow-hidden"
-          >
-            {/* Animated rainbow step progress bar */}
-            <div className="h-[3px] w-full bg-white/10">
+          {/* Floating Kaṇa Guide Card (flex-centered for intro so Motion transforms never offset it) */}
+          {isIntro ? (
+            <div className="pointer-events-none fixed inset-0 z-[102] flex items-center justify-center p-4">
               <motion.div
-                initial={false}
-                animate={{ width: `${progressPct}%` }}
-                transition={{ type: 'spring', stiffness: 280, damping: 28 }}
-                style={{
-                  backgroundImage:
-                    'linear-gradient(90deg, #4285F4 0%, #8b5cf6 45%, #34d399 100%)',
-                }}
-                className="h-full"
-              />
-            </div>
-
-            <div className="p-4 space-y-3">
-              <div className="flex items-start gap-3">
-                <KanaMascot mood={step.mood} size={56} className="-mt-0.5 -ml-1" />
-                <div className="min-w-0 flex-1 space-y-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[10px] font-mono text-sky-300/90 tabular-nums">
-                      Kaṇa · {stepIdx + 1} / {TOUR_STEPS.length}
-                    </span>
+                key={step.id}
+                initial={{ opacity: 0, y: 12, scale: 0.96 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                style={cardStyle}
+                onClick={(e) => e.stopPropagation()}
+                className="pointer-events-auto rounded-2xl border border-white/15 bg-[#0b1220]/96 text-slate-100 backdrop-blur-xl shadow-[0_28px_72px_-20px_rgba(2,132,199,0.55)] overflow-hidden"
+              >
+                <div className="h-[3px] w-full bg-white/10">
+                  <motion.div
+                    initial={false}
+                    animate={{ width: `${progressPct}%` }}
+                    transition={{ type: 'spring', stiffness: 280, damping: 28 }}
+                    style={{
+                      backgroundImage:
+                        'linear-gradient(90deg, #4285F4 0%, #8b5cf6 45%, #34d399 100%)',
+                    }}
+                    className="h-full"
+                  />
+                </div>
+                <div className="p-5 space-y-4">
+                  <div className="relative flex flex-col items-center text-center gap-3 pt-1">
                     <button
                       type="button"
                       aria-label="Skip tour"
                       onClick={() => finish('skipped')}
-                      className="p-0.5 rounded text-slate-400 hover:text-white cursor-pointer"
+                      className="absolute -top-1 -right-1 p-1 rounded text-slate-400 hover:text-white cursor-pointer"
                     >
                       <X className="w-3.5 h-3.5" aria-hidden="true" />
                     </button>
+                    <KanaMascot mood={step.mood} size={82} />
+                    <div className="space-y-1.5 max-w-[332px]">
+                      <span className="inline-block text-[10px] font-mono text-pink-300/90">
+                        Kaṇa · {stepIdx + 1} / {TOUR_STEPS.length}
+                      </span>
+                      <h3 className="text-lg font-display font-bold text-white leading-snug">
+                        {step.title}
+                      </h3>
+                      <p className="text-xs leading-relaxed text-slate-300">
+                        {step.body}
+                      </p>
+                    </div>
                   </div>
-                  <h3 className="text-sm font-display font-bold text-white leading-snug">
-                    {step.title}
-                  </h3>
-                  <p className="text-[11.5px] leading-relaxed text-slate-300">
-                    {step.body}
-                  </p>
-                </div>
-              </div>
-
-              {step.actionLabel && hasHomo && (
-                <button
-                  type="button"
-                  onClick={onPreviewHomo}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-sky-400/35 bg-sky-500/15 hover:bg-sky-500/25 text-[10.5px] font-mono text-sky-200 transition-colors cursor-pointer"
-                >
-                  <Sparkles className="w-3 h-3" aria-hidden="true" />
-                  {step.actionLabel}
-                </button>
-              )}
-
-              <div className="flex items-center justify-between gap-2 pt-1 border-t border-white/10">
-                <button
-                  type="button"
-                  onClick={() => finish('skipped')}
-                  className="text-[10.5px] font-mono text-slate-400 hover:text-white cursor-pointer"
-                >
-                  Skip (Esc)
-                </button>
-                <div className="flex items-center gap-1.5">
-                  {stepIdx > 0 && (
+                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/10">
                     <button
                       type="button"
-                      onClick={goPrev}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-white/15 bg-white/5 hover:bg-white/10 text-[11px] font-mono text-slate-200 cursor-pointer"
+                      onClick={() => finish('skipped')}
+                      className="text-[10.5px] font-mono text-slate-400 hover:text-white cursor-pointer"
                     >
-                      <ArrowLeft className="w-3 h-3" aria-hidden="true" />
-                      Back
+                      Skip (Esc)
                     </button>
-                  )}
+                    <button
+                      type="button"
+                      onClick={goNext}
+                      className="qb-interactive rainbow-cta-btn inline-flex items-center gap-1 px-3.5 py-1.5 text-[11px] font-medium cursor-pointer whitespace-nowrap"
+                    >
+                      <span>{step.nextLabel}</span>
+                      <ArrowRight className="w-3 h-3" aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+              </motion.div>
+            </div>
+          ) : (
+            <motion.div
+              key={step.id}
+              initial={{ opacity: 0, y: 10, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+              style={cardStyle}
+              onClick={(e) => e.stopPropagation()}
+              className="pointer-events-auto fixed z-[102] rounded-2xl border border-white/15 bg-[#0b1220]/96 text-slate-100 backdrop-blur-xl shadow-[0_28px_72px_-20px_rgba(2,132,199,0.55)] overflow-hidden"
+            >
+              {/* Animated rainbow step progress bar */}
+              <div className="h-[3px] w-full bg-white/10">
+                <motion.div
+                  initial={false}
+                  animate={{ width: `${progressPct}%` }}
+                  transition={{ type: 'spring', stiffness: 280, damping: 28 }}
+                  style={{
+                    backgroundImage:
+                      'linear-gradient(90deg, #4285F4 0%, #8b5cf6 45%, #34d399 100%)',
+                  }}
+                  className="h-full"
+                />
+              </div>
+
+              <div className="p-4 space-y-3">
+                <div className="flex items-start gap-3">
+                  <KanaMascot mood={step.mood} size={56} className="-mt-0.5 -ml-1" />
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-mono text-sky-300/90 tabular-nums">
+                        Kaṇa · {stepIdx + 1} / {TOUR_STEPS.length}
+                      </span>
+                      <button
+                        type="button"
+                        aria-label="Skip tour"
+                        onClick={() => finish('skipped')}
+                        className="p-0.5 rounded text-slate-400 hover:text-white cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+                    <h3 className="text-sm font-display font-bold text-white leading-snug">
+                      {step.title}
+                    </h3>
+                    <p className="text-[11.5px] leading-relaxed text-slate-300">
+                      {step.body}
+                    </p>
+                  </div>
+                </div>
+
+                {step.actionLabel && hasHomo && (
                   <button
                     type="button"
-                    onClick={goNext}
-                    className="qb-interactive rainbow-cta-btn inline-flex items-center gap-1 px-3 py-1 text-[11px] font-medium cursor-pointer"
+                    onClick={onPreviewHomo}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-sky-400/35 bg-sky-500/15 hover:bg-sky-500/25 text-[10.5px] font-mono text-sky-200 transition-colors cursor-pointer"
                   >
-                    <span>{stepIdx === TOUR_STEPS.length - 1 ? 'Start Exploring' : 'Next'}</span>
-                    <ArrowRight className="w-3 h-3" aria-hidden="true" />
+                    <Sparkles className="w-3 h-3" aria-hidden="true" />
+                    {step.actionLabel}
                   </button>
+                )}
+
+                <div className="flex items-center justify-between gap-2 pt-1 border-t border-white/10">
+                  <button
+                    type="button"
+                    onClick={() => finish('skipped')}
+                    className="text-[10.5px] font-mono text-slate-400 hover:text-white cursor-pointer"
+                  >
+                    Skip (Esc)
+                  </button>
+                  <div className="flex items-center gap-1.5">
+                    {stepIdx > 0 && (
+                      <button
+                        type="button"
+                        onClick={goPrev}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-white/15 bg-white/5 hover:bg-white/10 text-[11px] font-mono text-slate-200 cursor-pointer"
+                      >
+                        <ArrowLeft className="w-3 h-3" aria-hidden="true" />
+                        Back
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={goNext}
+                      className="qb-interactive rainbow-cta-btn inline-flex items-center gap-1 px-3 py-1 text-[11px] font-medium cursor-pointer whitespace-nowrap"
+                    >
+                      <span>
+                        {step.nextLabel ?? (stepIdx === TOUR_STEPS.length - 1 ? 'Start Exploring' : 'Next')}
+                      </span>
+                      <ArrowRight className="w-3 h-3" aria-hidden="true" />
+                    </button>
+                  </div>
                 </div>
               </div>
-            </div>
-          </motion.div>
+            </motion.div>
+          )}
         </div>
       )}
     </AnimatePresence>

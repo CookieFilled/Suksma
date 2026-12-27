@@ -1010,7 +1010,7 @@ export default function App() {
               type="button"
               data-testid="kana-tour-replay-btn"
               onClick={() => setTourReplayTick((n) => n + 1)}
-              title="Replay Kaṇa's 25s workbench tour"
+              title="Replay Kaṇa's workbench tour"
               aria-label="Replay workbench tour with Kaṇa"
               className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-mono text-[#475569] dark:text-[#cbd5e1] hover:text-[#0f172a] dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.08] transition-colors cursor-pointer whitespace-nowrap"
             >
