@@ -276,30 +276,30 @@ export const WorkbenchTour: React.FC<WorkbenchTourProps> = ({
         width: 'min(360px, calc(100vw - 24px))',
       };
     }
-    const cardW = 340;
-    const cardH = 220;
-    const gap = 20;
+    const cardW = 356;
+    const cardH = 248;
+    const gap = 22;
     const vw = window.innerWidth;
     const vh = window.innerHeight;
     let top = rect.top;
     let left = rect.left;
 
     if (step.preferredSide === 'right') {
-      left = rect.left + rect.width + gap;
-      top = Math.min(rect.top + 36, vh - cardH - 16);
+      left = rect.left + rect.width + gap + 12;
+      top = Math.min(rect.top + 48, vh - cardH - 16);
     } else if (step.preferredSide === 'left') {
       left = rect.left - cardW - gap;
-      top = Math.min(Math.max(56, rect.top + 48), vh - cardH - 16);
+      top = Math.min(Math.max(66, rect.top + 56), vh - cardH - 16);
     } else if (step.preferredSide === 'top') {
       left = rect.left + Math.max(0, (rect.width - cardW) / 2);
       top = rect.top - cardH - gap;
     } else {
       left = rect.left + rect.width - cardW;
-      top = rect.top + rect.height + gap;
+      top = Math.max(106, rect.top + rect.height + gap + 24);
     }
 
-    left = Math.max(16, Math.min(vw - cardW - 16, left));
-    top = Math.max(16, Math.min(vh - cardH - 16, top));
+    left = Math.max(44, Math.min(vw - cardW - 16, left));
+    top = Math.max(62, Math.min(vh - cardH - 16, top));
     return { top, left, width: cardW };
   })();
 
@@ -316,9 +316,13 @@ export const WorkbenchTour: React.FC<WorkbenchTourProps> = ({
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: 14, scale: 0.94 }}
           transition={{ type: 'spring', stiffness: 360, damping: 28 }}
-          className="fixed bottom-10 left-4 z-[90] w-[min(324px,calc(100vw-32px))] rounded-2xl border border-black/[0.12] dark:border-white/[0.16] bg-white/90 dark:bg-[#0d1424]/92 backdrop-blur-xl shadow-[0_20px_50px_-18px_rgba(37,99,235,0.45)] p-3.5 flex items-center gap-3"
+          className="fixed bottom-10 left-5 z-[90] w-[min(346px,calc(100vw-36px))] rounded-2xl border border-black/[0.12] dark:border-white/[0.16] bg-white/92 dark:bg-[#0d1424]/94 backdrop-blur-xl shadow-[0_20px_50px_-18px_rgba(37,99,235,0.45)] p-3.5 pl-2.5 flex items-center gap-2.5 overflow-visible"
         >
-          <KanaMascot mood="invite" size={54} />
+          <KanaMascot
+            mood="invite"
+            size={84}
+            className="-ml-4 -my-3 drop-shadow-[0_10px_24px_rgba(139,92,246,0.45)]"
+          />
           <div className="min-w-0 flex-1 space-y-2">
             <div>
               <div className="text-xs font-display font-bold text-[#0f172a] dark:text-white leading-snug">
@@ -429,9 +433,9 @@ export const WorkbenchTour: React.FC<WorkbenchTourProps> = ({
                 transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
                 style={cardStyle}
                 onClick={(e) => e.stopPropagation()}
-                className="pointer-events-auto rounded-2xl border border-white/15 bg-[#0b1220]/96 text-slate-100 backdrop-blur-xl shadow-[0_28px_72px_-20px_rgba(2,132,199,0.55)] overflow-hidden"
+                className="pointer-events-auto relative rounded-2xl border border-white/15 bg-[#0b1220]/96 text-slate-100 backdrop-blur-xl shadow-[0_28px_72px_-20px_rgba(2,132,199,0.55)] overflow-visible mt-14"
               >
-                <div className="h-[3px] w-full bg-white/10">
+                <div className="h-[3px] w-full bg-white/10 rounded-t-2xl overflow-hidden">
                   <motion.div
                     initial={false}
                     animate={{ width: `${progressPct}%` }}
@@ -443,18 +447,22 @@ export const WorkbenchTour: React.FC<WorkbenchTourProps> = ({
                     className="h-full"
                   />
                 </div>
-                <div className="p-5 space-y-4">
-                  <div className="relative flex flex-col items-center text-center gap-3 pt-1">
+                <div className="px-6 pb-5 pt-2 space-y-4">
+                  <div className="relative flex flex-col items-center text-center gap-2">
                     <button
                       type="button"
                       aria-label="Skip tour"
                       onClick={() => finish('skipped')}
-                      className="absolute -top-1 -right-1 p-1 rounded text-slate-400 hover:text-white cursor-pointer"
+                      className="absolute top-0 -right-1 p-1 rounded text-slate-400 hover:text-white cursor-pointer"
                     >
                       <X className="w-3.5 h-3.5" aria-hidden="true" />
                     </button>
-                    <KanaMascot mood={step.mood} size={82} />
-                    <div className="space-y-1.5 max-w-[332px]">
+                    <KanaMascot
+                      mood={step.mood}
+                      size={146}
+                      className="-mt-20 drop-shadow-[0_18px_36px_rgba(139,92,246,0.5)]"
+                    />
+                    <div className="space-y-1.5 max-w-[336px] -mt-1">
                       <span className="inline-block text-[10px] font-mono text-pink-300/90">
                         Kaṇa · {stepIdx + 1} / {TOUR_STEPS.length}
                       </span>
@@ -494,10 +502,10 @@ export const WorkbenchTour: React.FC<WorkbenchTourProps> = ({
               transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
               style={cardStyle}
               onClick={(e) => e.stopPropagation()}
-              className="pointer-events-auto fixed z-[102] rounded-2xl border border-white/15 bg-[#0b1220]/96 text-slate-100 backdrop-blur-xl shadow-[0_28px_72px_-20px_rgba(2,132,199,0.55)] overflow-hidden"
+              className="pointer-events-auto fixed z-[102] rounded-2xl border border-white/15 bg-[#0b1220]/96 text-slate-100 backdrop-blur-xl shadow-[0_28px_72px_-20px_rgba(2,132,199,0.55)] overflow-visible"
             >
               {/* Animated rainbow step progress bar */}
-              <div className="h-[3px] w-full bg-white/10">
+              <div className="h-[3px] w-full bg-white/10 rounded-t-2xl overflow-hidden">
                 <motion.div
                   initial={false}
                   animate={{ width: `${progressPct}%` }}
@@ -510,30 +518,34 @@ export const WorkbenchTour: React.FC<WorkbenchTourProps> = ({
                 />
               </div>
 
-              <div className="p-4 space-y-3">
-                <div className="flex items-start gap-3">
-                  <KanaMascot mood={step.mood} size={56} className="-mt-0.5 -ml-1" />
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[10px] font-mono text-sky-300/90 tabular-nums">
-                        Kaṇa · {stepIdx + 1} / {TOUR_STEPS.length}
-                      </span>
-                      <button
-                        type="button"
-                        aria-label="Skip tour"
-                        onClick={() => finish('skipped')}
-                        className="p-0.5 rounded text-slate-400 hover:text-white cursor-pointer"
-                      >
-                        <X className="w-3.5 h-3.5" aria-hidden="true" />
-                      </button>
-                    </div>
-                    <h3 className="text-sm font-display font-bold text-white leading-snug">
-                      {step.title}
-                    </h3>
-                    <p className="text-[11.5px] leading-relaxed text-slate-300">
-                      {step.body}
-                    </p>
+              {/* Large floating Kaṇa perched playfully on the top-left rim */}
+              <KanaMascot
+                mood={step.mood}
+                size={98}
+                className="pointer-events-none absolute -top-11 -left-8 drop-shadow-[0_14px_28px_rgba(139,92,246,0.48)]"
+              />
+
+              <div className="p-4 pt-3.5 space-y-3">
+                <div className="min-w-0 space-y-1 pl-16">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-mono text-sky-300/90 tabular-nums">
+                      Kaṇa · {stepIdx + 1} / {TOUR_STEPS.length}
+                    </span>
+                    <button
+                      type="button"
+                      aria-label="Skip tour"
+                      onClick={() => finish('skipped')}
+                      className="p-0.5 rounded text-slate-400 hover:text-white cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
                   </div>
+                  <h3 className="text-sm font-display font-bold text-white leading-snug">
+                    {step.title}
+                  </h3>
+                  <p className="text-[11.5px] leading-relaxed text-slate-300">
+                    {step.body}
+                  </p>
                 </div>
 
                 {step.actionLabel && hasHomo && (
