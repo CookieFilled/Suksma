@@ -123,6 +123,7 @@ interface WorkbenchTourProps {
   hasHomo?: boolean;
   onPrepareStep: (step: TourStepId) => void;
   onPreviewHomo: () => void;
+  onActiveChange?: (visible: boolean) => void;
 }
 
 export const WorkbenchTour: React.FC<WorkbenchTourProps> = ({
@@ -131,11 +132,16 @@ export const WorkbenchTour: React.FC<WorkbenchTourProps> = ({
   hasHomo = false,
   onPrepareStep,
   onPreviewHomo,
+  onActiveChange,
 }) => {
   const [phase, setPhase] = useState<'idle' | 'invite' | 'running'>('idle');
   const [stepIdx, setStepIdx] = useState(0);
   const [rect, setRect] = useState<SpotlightRect | null>(null);
   const [isMobile, setIsMobile] = useState(false);
+
+  useEffect(() => {
+    onActiveChange?.(active && phase !== 'idle');
+  }, [active, phase, onActiveChange]);
 
   // Offer the gentle invite toast once per browser on first /workbench visit (skip on deep permalinks).
   useEffect(() => {

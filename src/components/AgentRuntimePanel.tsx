@@ -21,6 +21,7 @@ import { Magnetic } from './Magnetic';
 import { AgentTraceView } from './AgentTraceView';
 import { AgentSettingsPanel } from './AgentSettingsPanel';
 import { getActiveTabByokSummary } from '../utils/byokProviders';
+import { syncSutraDomToSharedLog } from '../utils/kanaBridge';
 import {
   ByoComputeError,
   loadByoCompute,
@@ -671,6 +672,7 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
       ? new MutationObserver(() => {
           if (inputBar.dataset.turnActive !== 'true') {
             sanitizeCompletedBotMessages(msgsEl);
+            syncSutraDomToSharedLog(msgsEl);
           }
           syncScrollAndEmpty();
         })

@@ -45,6 +45,7 @@ import { Magnetic } from './components/Magnetic';
 import { ReceiptBadgeCard } from './components/ReceiptBadgeCard';
 import { AiClaimVerifierModal } from './components/AiClaimVerifierModal';
 import { KanaMascot } from './components/KanaMascot';
+import { KanaChatDrawer } from './components/KanaChatDrawer';
 import { WorkbenchTour, type TourStepId } from './components/WorkbenchTour';
 import {
   GITHUB_REPO_URL,
@@ -163,6 +164,7 @@ export default function App() {
   const [bottomPanelRatio, setBottomPanelRatio] = useState<number>(0.42);
   const [claimVerifierOpen, setClaimVerifierOpen] = useState<boolean>(false);
   const [tourReplayTick, setTourReplayTick] = useState<number>(0);
+  const [tourVisible, setTourVisible] = useState<boolean>(false);
   const [activeSplitter, setActiveSplitter] = useState<'left' | 'right' | 'bottom' | null>(null);
   const [secSystemOpen, setSecSystemOpen] = useState<boolean>(true);
   const [secChargeOpen, setSecChargeOpen] = useState<boolean>(true);
@@ -2636,6 +2638,14 @@ export default function App() {
             setWorkspaceTab('workbench');
             setViewerRenderMode('homo');
           }}
+          onActiveChange={setTourVisible}
+        />
+
+        <KanaChatDrawer
+          active={isWorkbench}
+          hiddenForTour={tourVisible}
+          latestCalculation={calculation}
+          onEnsureSutraOpen={() => setRightSidebarOpen(true)}
         />
 
         <AiClaimVerifierModal
