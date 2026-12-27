@@ -58,7 +58,7 @@ const TOUR_STEPS: TourStepDef[] = [
     id: 'sutra',
     selector: '[data-tour="sutra"]',
     title: 'Say hi to Sūtra (सूत्र)!',
-    body: "Sūtra means 'thread' or 'guiding formula' in Sanskrit — she runs the lab! Ask her in plain English to run PySCF, build benchmarks, grab PDFs, or check what's supported.",
+    body: "Sūtra means 'thread' or 'formula' in Sanskrit. I like her very much, even though she can be really mean sometimes! Ask in plain English — she runs PySCF, builds benchmarks, and grabs PDFs. Just… maybe skip saying 'hlo'.",
     mood: 'excited',
     preferredSide: 'left',
   },

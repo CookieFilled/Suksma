@@ -552,12 +552,12 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
             });
             if (health.gemini_proxy_ready) {
               if (firstMsg) {
-                firstMsg.textContent = `Hi, I'm Sūtra (सूत्र) — your quantum chemistry guide (${solverLabel} ready, site-funded Gemini router active). Ask me to solve any of the 118 elements, PubChem 3D molecules, custom XYZ, benchmarks, or ask for the Report PDF anytime.`;
+                firstMsg.textContent = `I'm Sūtra (सूत्र). ${solverLabel} is ready and I don't guess energies. Give me a molecule, a method, and a basis — I'll handle the hard part.`;
               }
               setStatusText(`${solverLabel} · ${modelLabel}`);
             } else {
               if (firstMsg) {
-                firstMsg.textContent = `Hi, I'm Sūtra (सूत्र)! Open Settings → AI model settings to connect a BYOK key, or solve interactively with ${solverLabel}.`;
+                firstMsg.textContent = `I'm Sūtra (सूत्र). Connect a BYOK key under Settings → AI model settings, or run ${solverLabel} directly.`;
               }
               setStatusText(`${solverLabel} · BYOK mode`);
             }
