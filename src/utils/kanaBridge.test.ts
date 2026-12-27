@@ -5,8 +5,10 @@ import {
   matchLocalUiGuide,
   parseDelegationToken,
   parseUiGuideToken,
+  resolveForwardedSutraTask,
   scrubSecrets,
   shouldDelegateToSutra,
+  stripRoutingPrefix,
   stripUiGuideToken,
 } from './kanaBridge';
 
@@ -106,4 +108,22 @@ test('parseUiGuideToken strictly enforces allowlist and strips tokens cleanly', 
   assert.equal(parseUiGuideToken('[[UI_GUIDE: {"route":"landing"}]]'), null);
   assert.equal(parseUiGuideToken('[[UI_GUIDE: {"selector":".evil"}]]'), null);
   assert.equal(parseUiGuideToken('[[UI_GUIDE: {bad json}]]'), null);
+});
+
+test('stripRoutingPrefix removes [via Kaṇa] tags and resolveForwardedSutraTask preserves user wording', () => {
+  assert.equal(stripRoutingPrefix('[via Kaṇa] water'), 'water');
+  assert.equal(stripRoutingPrefix('[via Kana] [via Kaṇa] glycine'), 'glycine');
+  assert.equal(stripRoutingPrefix('via Kaṇa: Au'), 'Au');
+  assert.equal(stripRoutingPrefix('benzene'), 'benzene');
+
+  // Substantive user request must NOT be rewritten to a worse basis by Kaṇa's LLM
+  assert.equal(
+    resolveForwardedSutraTask('check gold', 'calculate gold at HF/sto-3g'),
+    'check gold'
+  );
+  // Short deictic follow-up keeps Kaṇa's resolved context cleanly stripped of routing tags
+  assert.equal(
+    resolveForwardedSutraTask('do that', '[via Kaṇa] calculate gold at B3LYP/def2-svp'),
+    'calculate gold at B3LYP/def2-svp'
+  );
 });

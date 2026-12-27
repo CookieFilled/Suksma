@@ -608,7 +608,9 @@ export function createApiApp(): express.Express {
     const charge = parsedCharge.value;
     const spin = parsedSpin.value;
     const method = (readStr(rawInput.method) || 'B3LYP').toUpperCase().trim();
-    const basis = (readStr(rawInput.basis) || '6-31g*').toLowerCase().trim();
+    const rawBasis = readStr(rawInput.basis).toLowerCase().trim();
+    const basisWasProvided = Boolean(rawBasis);
+    let basis = rawBasis || '6-31g*';
 
     if (xyz && xyz.length > MAX_XYZ_LENGTH) {
       return {
@@ -685,6 +687,15 @@ export function createApiApp(): express.Express {
           detail: err instanceof Error ? err.message : String(err),
         },
       };
+    }
+
+    // When basis is omitted for Z=37..86 and PySCF is configured, default to def2-svp
+    // (Stuttgart-Dresden ECP) rather than 6-31g* so valid heavy-atom runs don't warn-fallback.
+    if (!basisWasProvided && pyscfConfig.baseUrl) {
+      const maxZ = getMaxAtomicNumber(resolvedSpec);
+      if (maxZ > 36 && maxZ <= 86 && PYSCF_BASES_SET.has('def2-svp')) {
+        basis = 'def2-svp';
+      }
     }
 
     const cacheKey = computeCalcCacheKey({

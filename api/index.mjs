@@ -4968,7 +4968,9 @@ function createApiApp() {
     const charge = parsedCharge.value;
     const spin = parsedSpin.value;
     const method = (readStr(rawInput.method) || "B3LYP").toUpperCase().trim();
-    const basis = (readStr(rawInput.basis) || "6-31g*").toLowerCase().trim();
+    const rawBasis = readStr(rawInput.basis).toLowerCase().trim();
+    const basisWasProvided = Boolean(rawBasis);
+    let basis = rawBasis || "6-31g*";
     if (xyz && xyz.length > MAX_XYZ_LENGTH) {
       return {
         ok: false,
@@ -5041,6 +5043,12 @@ function createApiApp() {
           detail: err instanceof Error ? err.message : String(err)
         }
       };
+    }
+    if (!basisWasProvided && pyscfConfig.baseUrl) {
+      const maxZ = getMaxAtomicNumber(resolvedSpec);
+      if (maxZ > 36 && maxZ <= 86 && PYSCF_BASES_SET.has("def2-svp")) {
+        basis = "def2-svp";
+      }
     }
     const cacheKey = computeCalcCacheKey({
       molecule: resolvedSpec.id,

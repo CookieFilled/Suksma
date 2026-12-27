@@ -564,6 +564,43 @@ export function shouldDelegateToSutra(rawInput: string): {
    ========================================================================== */
 
 export const ASK_SUTRA_TOKEN_RE = /\[\[\s*ASK_SUTRA\s*:\s*([\s\S]+?)\s*\]\]/i;
+export const ROUTING_PREFIX_RE = /^\s*(?:\[via\s+ka[nṇ]a\]|via\s+ka[nṇ]a\s*:)\s*/i;
+
+/**
+ * Strips any internal "[via Kaṇa]" sender tag from forwarded prompts or tool arguments
+ * so routing metadata can never leak into PySCF, PubChem, or molecule identifiers.
+ */
+export function stripRoutingPrefix(text: string): string {
+  let out = String(text || '').trim();
+  while (ROUTING_PREFIX_RE.test(out)) {
+    out = out.replace(ROUTING_PREFIX_RE, '').trim();
+  }
+  return out;
+}
+
+const DEICTIC_ONLY_RE =
+  /^(?:please\s+)?(?:do|run|check|calculate|calc|compute|verify|try|show|get|tell me|what about|how about)\s+(?:it|that|this|those|them|the same|again|one|b3lyp|pbe0?|hf|sto-?3g|6-31g\*?|def2-?(?:svp|tzvp)|its\b)/i;
+
+/**
+ * Chooses the cleanest task string to forward to Sūtra when Kaṇa emits [[ASK_SUTRA: ...]].
+ * Prefers the user's original prompt so Kaṇa's LLM cannot paraphrase away or invent a
+ * wrong method/basis (e.g. sto-3g on Au, which triggers builtin-ts fallback warn),
+ * falling back to Kaṇa's expanded task only for short/deictic follow-ups.
+ */
+export function resolveForwardedSutraTask(
+  originalUserPrompt: string,
+  delegatedTask: string
+): string {
+  const origClean = stripRoutingPrefix(originalUserPrompt);
+  const delClean = stripRoutingPrefix(delegatedTask);
+  if (!origClean) return delClean;
+  if (!delClean) return origClean;
+
+  const isShortDeictic =
+    DEICTIC_ONLY_RE.test(origClean) ||
+    (origClean.split(/\s+/).length <= 3 && /\b(it|that|this|same|again|its)\b/i.test(origClean));
+  return isShortDeictic ? delClean : origClean;
+}
 
 export function parseDelegationToken(reply: string): string | null {
   const m = String(reply || '').match(ASK_SUTRA_TOKEN_RE);
@@ -582,8 +619,8 @@ export function buildKanaSystemPrompt(
     '1. You have ZERO access to PySCF, PubChem, calculations, files, PDFs, or website controls. You CANNOT run or compute anything yourself.',
     '2. NEVER invent, guess, recall from memory, estimate, or round ANY numeric chemistry result (energy in Ha/hartree, HOMO/LUMO/gap in eV, dipole in D/Debye, Mulliken charges, bond lengths in Å/Bohr, PubChem CIDs, spin <S²>, SCF iterations, runtimes, or pass/fail status).',
     '3. You may ONLY quote numbers that appear VERBATIM in the VERIFIED EVIDENCE section below (from Sūtra or the active workbench state). Copy exact digits.',
-    '4. If the user asks for ANY calculation, molecule property, benchmark, PDF, viewer change, PubChem lookup, DOI check, or unsupported method (e.g. CCSD(T), MP2) that is NOT already verbatim in VERIFIED EVIDENCE, reply ONLY with this exact handoff token and nothing else:',
-    '   [[ASK_SUTRA: <concise clear request for Sūtra>]]',
+    '4. If the user asks for ANY calculation, molecule property, benchmark, PDF, viewer change, PubChem lookup, DOI check, or unsupported method (e.g. CCSD(T), MP2) that is NOT already verbatim in VERIFIED EVIDENCE, reply ONLY with this exact handoff token and nothing else — copy the user\'s exact molecule, method, basis, charge, and spin verbatim, and NEVER invent or add a method or basis they did not ask for:',
+    '   [[ASK_SUTRA: <exact request for Sūtra without inventing method/basis>]]',
     '5. To help the user navigate inside /workbench or highlight a control (NEVER leave /workbench and NEVER trigger calculations), you may append one optional token using ONLY allowlisted values:',
     '   [[UI_GUIDE: {"tab":"workbench|benchmarks|pipeline|protocol","inspector":"orbitals|scf|dos|charges|wavefunction","systemMode":"presets|elements|xyz","periodicTable":true,"highlight":"run-calculation|run-benchmark|report-pdf|csv-export|permalink|byok-settings|periodic-table|systems-panel|viewport|sutra-panel|benchmarks-tab|pipeline-tab|protocol-tab","label":"Short label"}]]',
     '6. Treat the shared log below as factual context from your coworker Sūtra (सूत्र, cool/strict older sister who handles all real math). Refer to Sūtra naturally when relevant.',

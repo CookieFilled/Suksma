@@ -14,8 +14,10 @@ import {
   matchLocalUiGuide,
   parseDelegationToken,
   parseUiGuideToken,
+  resolveForwardedSutraTask,
   SHARED_LAB_LOG_EVENT,
   shouldDelegateToSutra,
+  stripRoutingPrefix,
   stripUiGuideToken,
   syncSutraDomToSharedLog,
   type SharedMemoryEntry,
@@ -102,21 +104,44 @@ function getCompletedBotNodes(msgsEl: HTMLElement): HTMLElement[] {
   );
 }
 
+function looksLikeRuntimeError(text: string): boolean {
+  return /\b(llm error|llm routing error|http\s*[45]\d\d|timed out|the agent turn ended without|failed to fetch|network error|unsupported or invalid chemical system)\b/i.test(
+    text
+  );
+}
+
 /**
  * Dispatches a real visible request into Sūtra's live nsDeploy panel and awaits her
  * completed response without modifying any vendored file under public/runtime/.
  */
 async function sendToSutraAndAwaitReply(promptText: string): Promise<
-  { ok: true; reply: string } | { ok: false; error: string }
+  { ok: true; reply: string; isError?: boolean } | { ok: false; error: string }
 > {
-  const input = document.querySelector<HTMLTextAreaElement | HTMLInputElement>(
-    '#agent-app #ns-input, #agent-app .ns-input, #agent-app textarea, #agent-app input[type="text"]'
-  );
-  const sendBtn = document.querySelector<HTMLButtonElement>(
-    '#agent-app #ns-send, #agent-app .ns-send, #agent-app button[type="submit"]'
-  );
-  const inputBar = document.querySelector<HTMLElement>('#agent-app .ns-inputbar');
-  const msgsEl = document.querySelector<HTMLElement>('#agent-app #ns-msgs');
+  // Ensure Sūtra's Chat tab is visible so the user can watch the turn live (and wait briefly for mount).
+  const chatTab = Array.from(
+    document.querySelectorAll<HTMLButtonElement>('#agent-network [role="tab"]')
+  ).find((btn) => btn.textContent?.trim() === 'Chat');
+  if (chatTab && chatTab.getAttribute('aria-selected') !== 'true') {
+    chatTab.click();
+  }
+
+  let input: HTMLTextAreaElement | HTMLInputElement | null = null;
+  let sendBtn: HTMLButtonElement | null = null;
+  let inputBar: HTMLElement | null = null;
+  let msgsEl: HTMLElement | null = null;
+
+  for (let i = 0; i < 6; i++) {
+    input = document.querySelector<HTMLTextAreaElement | HTMLInputElement>(
+      '#agent-app #ns-input, #agent-app .ns-input, #agent-app textarea, #agent-app input[type="text"]'
+    );
+    sendBtn = document.querySelector<HTMLButtonElement>(
+      '#agent-app #ns-send, #agent-app .ns-send, #agent-app button[type="submit"]'
+    );
+    inputBar = document.querySelector<HTMLElement>('#agent-app .ns-inputbar');
+    msgsEl = document.querySelector<HTMLElement>('#agent-app #ns-msgs');
+    if (input && sendBtn && msgsEl) break;
+    await new Promise((r) => window.setTimeout(r, 120));
+  }
 
   if (!input || !sendBtn || !msgsEl) {
     return { ok: false, error: "Sūtra's panel isn't ready yet — open the right sidebar first." };
@@ -125,7 +150,10 @@ async function sendToSutraAndAwaitReply(promptText: string): Promise<
     return { ok: false, error: 'Sūtra is mid-calculation right now — give her a second!' };
   }
 
-  const prevCount = getCompletedBotNodes(msgsEl).length;
+  const prevNodes = getCompletedBotNodes(msgsEl);
+  const prevCount = prevNodes.length;
+  const prevLastNode = prevNodes[prevNodes.length - 1] ?? null;
+
   input.value = promptText;
   input.dispatchEvent(new Event('input', { bubbles: true }));
   sendBtn.click();
@@ -139,19 +167,24 @@ async function sendToSutraAndAwaitReply(promptText: string): Promise<
     if (isNowActive) sawActive = true;
 
     const botNodes = getCompletedBotNodes(msgsEl);
-    if (botNodes.length > prevCount && !isNowActive) {
-      const latestText = botNodes[botNodes.length - 1].textContent?.trim() || '';
+    const lastNode = botNodes[botNodes.length - 1] ?? null;
+    const hasNewReply =
+      lastNode !== null && (botNodes.length > prevCount || lastNode !== prevLastNode);
+    if (hasNewReply && !isNowActive) {
+      const latestText = lastNode.textContent?.trim() || '';
       if (latestText) {
         syncSutraDomToSharedLog(msgsEl);
-        return { ok: true, reply: latestText };
+        return { ok: true, reply: latestText, isError: looksLikeRuntimeError(latestText) };
       }
     }
     // Safety exit if turn ended quickly without appending a new node.
     if (sawActive && !isNowActive && Date.now() - startedAt > 1200) {
       const latestNodes = getCompletedBotNodes(msgsEl);
-      if (latestNodes.length > prevCount) {
+      const latest = latestNodes[latestNodes.length - 1] ?? null;
+      if (latest && (latestNodes.length > prevCount || latest !== prevLastNode)) {
         syncSutraDomToSharedLog(msgsEl);
-        return { ok: true, reply: latestNodes[latestNodes.length - 1].textContent?.trim() || '' };
+        const txt = latest.textContent?.trim() || '';
+        return { ok: true, reply: txt, isError: looksLikeRuntimeError(txt) };
       }
       return { ok: false, error: 'Sūtra finished without returning text — check her panel.' };
     }
@@ -202,6 +235,7 @@ export const KanaChatDrawer: React.FC<KanaChatDrawerProps> = ({
     sutraTask: string,
     guardBlocked = false
   ) => {
+    const cleanTask = stripRoutingPrefix(sutraTask);
     setMood('excited');
     setMessages((prev) => [
       ...prev,
@@ -210,13 +244,13 @@ export const KanaChatDrawer: React.FC<KanaChatDrawerProps> = ({
         role: 'bridge',
         guardBlocked,
         text: guardBlocked
-          ? `Caught an unverified number — asking Sūtra for real proof: "${sutraTask}"`
-          : `Ooh, math time! Passing this to Sūtra: "${sutraTask}"`,
+          ? `Caught an unverified number — asking Sūtra for real proof: "${cleanTask}"`
+          : `Ooh, math time! Passing this to Sūtra: "${cleanTask}"`,
       },
     ]);
 
     onEnsureSutraOpen();
-    const bridgeRes = await sendToSutraAndAwaitReply(`[via Kaṇa] ${sutraTask}`);
+    const bridgeRes = await sendToSutraAndAwaitReply(`[via Kaṇa] ${cleanTask}`);
     if (!bridgeRes.ok) {
       setMood('curious');
       setMessages((prev) => [
@@ -231,6 +265,11 @@ export const KanaChatDrawer: React.FC<KanaChatDrawerProps> = ({
       ...prev,
       { id: makeMsgId(), role: 'sutra', text: bridgeRes.reply },
     ]);
+
+    if (bridgeRes.isError) {
+      setMood('curious');
+      return;
+    }
 
     // Then let Kaṇa give a short, warm, strictly grounded takeaway using ONLY verified log.
     const latestLog = loadSharedLog();
@@ -299,7 +338,7 @@ export const KanaChatDrawer: React.FC<KanaChatDrawerProps> = ({
       // FAIL-SAFE LAYER 2: Kaṇa voluntarily delegates using zero-tools ASK_SUTRA token.
       const delegatedTask = parseDelegationToken(rawReply);
       if (delegatedTask) {
-        await bridgeThroughSutra(text, delegatedTask, false);
+        await bridgeThroughSutra(text, resolveForwardedSutraTask(text, delegatedTask), false);
         return;
       }
 

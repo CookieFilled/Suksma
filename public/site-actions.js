@@ -5,6 +5,16 @@ export const BENCHMARK_MOLECULES = ['water', 'methane', 'ethylene', 'formaldehyd
 export const METHODS = ['HF', 'B3LYP', 'PBE', 'PBE0'];
 export const BASES = ['sto-3g', '3-21g', '6-31g*', 'def2-svp', 'def2-tzvp', 'cc-pvdz'];
 
+const ROUTING_PREFIX_RE = /^\s*(?:\[via\s+ka[nṇ]a\]|via\s+ka[nṇ]a\s*:)\s*/i;
+
+export function stripRoutingPrefix(value) {
+  let out = String(value ?? '').trim();
+  while (ROUTING_PREFIX_RE.test(out)) {
+    out = out.replace(ROUTING_PREFIX_RE, '').trim();
+  }
+  return out;
+}
+
 async function postJson(url, payload) {
   const resp = await fetch(url, {
     method: 'POST',
@@ -24,7 +34,8 @@ async function postJson(url, payload) {
 }
 
 export async function resolvePubchemByName(query) {
-  const resp = await fetch(`/api/resolve-molecule?name=${encodeURIComponent(query)}`);
+  const cleanQuery = stripRoutingPrefix(query);
+  const resp = await fetch(`/api/resolve-molecule?name=${encodeURIComponent(cleanQuery)}`);
   const data = await resp.json().catch(() => ({}));
   if (!resp.ok) {
     return {
@@ -112,7 +123,13 @@ async function requestCalculate(payload) {
 }
 
 export async function executeCalculationWithAutoPubchem(args) {
-  let calcArgs = args || {};
+  const rawArgs = args || {};
+  let calcArgs = {
+    ...rawArgs,
+    ...(typeof rawArgs.molecule === 'string' ? { molecule: stripRoutingPrefix(rawArgs.molecule) } : {}),
+    ...(typeof rawArgs.element === 'string' ? { element: stripRoutingPrefix(rawArgs.element) } : {}),
+    ...(typeof rawArgs.name === 'string' ? { name: stripRoutingPrefix(rawArgs.name) } : {}),
+  };
   let pubchemMeta = null;
   let result = await requestCalculate(calcArgs);
   if (
@@ -343,10 +360,16 @@ export function registerActions(actions) {
       },
     },
     execute: async (args) => {
+      const cleanArgs = {
+        ...(args || {}),
+        ...(Array.isArray(args?.molecules)
+          ? { molecules: args.molecules.map((m) => (typeof m === 'string' ? stripRoutingPrefix(m) : m)) }
+          : {}),
+      };
       const bench =
         typeof window !== 'undefined' && window.__qchemWorkbench?.hasByoCompute?.()
-          ? await window.__qchemWorkbench.runByoBenchmark(args)
-          : await postJson('/api/benchmark', args);
+          ? await window.__qchemWorkbench.runByoBenchmark(cleanArgs)
+          : await postJson('/api/benchmark', cleanArgs);
       if (bench.ok === false) {
         return bench;
       }
