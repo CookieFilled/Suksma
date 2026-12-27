@@ -1,5 +1,6 @@
-import React from 'react';
-import { motion } from 'motion/react';
+import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { AnimatePresence, motion } from 'motion/react';
 
 export type SutraMood =
   | 'idle'
@@ -28,6 +29,10 @@ interface SutraAvatarProps {
   mood?: SutraMood;
   size?: number;
   className?: string;
+  /** Opens a crisp floating 204px live spotlight card on hover/focus without layout clipping. */
+  expandOnHover?: boolean;
+  /** Optional custom caption inside the enlarged preview card. */
+  hoverCaption?: string;
 }
 
 const PORTRAITS: Record<SutraMood, string> = {
@@ -168,50 +173,59 @@ const MOOD_THEME: Record<SutraMood, MoodTheme> = {
 
 export const SUTRA_MOOD_META: Record<
   SutraMood,
-  { label: string; pillClass: string; dotClass: string }
+  { label: string; caption: string; pillClass: string; dotClass: string }
 > = {
   idle: {
     label: 'Standby',
+    caption: 'Standing by — try asking something worthy.',
     pillClass: 'border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
     dotClass: 'bg-emerald-500',
   },
   working: {
     label: 'Computing…',
+    caption: 'Solving real SCF integrals right now.',
     pillClass: 'border-cyan-500/35 bg-cyan-500/12 text-cyan-700 dark:text-cyan-300',
     dotClass: 'bg-cyan-400 animate-pulse',
   },
   analyzing: {
     label: 'Analyzing…',
+    caption: 'Crunching benchmark / ECP matrices.',
     pillClass: 'border-indigo-500/35 bg-indigo-500/12 text-indigo-700 dark:text-indigo-300',
     dotClass: 'bg-sky-400 animate-pulse',
   },
   smug: {
     label: 'Verified ✓',
+    caption: 'Converged clean. Did you doubt me?',
     pillClass: 'border-emerald-500/35 bg-emerald-500/14 text-emerald-700 dark:text-emerald-200',
     dotClass: 'bg-emerald-400',
   },
   skeptical: {
     label: 'Caution',
+    caption: 'Fallback / warning active — check the notes.',
     pillClass: 'border-amber-500/35 bg-amber-500/12 text-amber-800 dark:text-amber-300',
     dotClass: 'bg-amber-400',
   },
   unimpressed: {
     label: 'Refused',
+    caption: "Unsupported method. I don't fake math.",
     pillClass: 'border-violet-500/30 bg-violet-500/10 text-violet-700 dark:text-violet-300',
     dotClass: 'bg-violet-400',
   },
   amused: {
     label: 'With Kaṇa',
+    caption: "Kaṇa's dramatic, sure — still alright.",
     pillClass: 'border-teal-500/30 bg-teal-500/12 text-teal-700 dark:text-teal-200',
     dotClass: 'bg-teal-400',
   },
   blush: {
     label: 'Flustered',
+    caption: "Don't read into it. Focus on the chemistry.",
     pillClass: 'border-rose-400/40 bg-rose-400/14 text-rose-700 dark:text-rose-200',
     dotClass: 'bg-rose-400 animate-pulse',
   },
   stern: {
     label: 'Error / Fail',
+    caption: 'Something failed — check the error log.',
     pillClass: 'border-rose-500/40 bg-rose-500/14 text-rose-700 dark:text-rose-300',
     dotClass: 'bg-rose-500',
   },
@@ -242,22 +256,22 @@ export function classifySutraTurnMood(
 
   // Playful sisterly/compliment blush comes first (rare Easter-egg reaction).
   if (BLUSH_USER_RE.test(user) || BLUSH_BOT_RE.test(bot)) {
-    return { mood: 'blush', durationMs: 11_000 };
+    return { mood: 'blush', durationMs: 18_000 };
   }
 
   // Fail-closed refusals -> dry side-eye unimpressed.
   if (REFUSAL_BOT_RE.test(bot)) {
-    return { mood: 'unimpressed', durationMs: 12_000 };
+    return { mood: 'unimpressed', durationMs: 18_000 };
   }
 
   // Kaṇa handoffs or sister banter -> rare softened amused warmth.
   if (SISTER_OR_BANTER_RE.test(user)) {
-    return { mood: 'amused', durationMs: 10_000 };
+    return { mood: 'amused', durationMs: 16_000 };
   }
 
   // Clean verified green calculation -> proud smug half-smile.
   if (valStatus === 'pass') {
-    return { mood: 'smug', durationMs: 12_000 };
+    return { mood: 'smug', durationMs: 18_000 };
   }
 
   return null;
@@ -286,12 +300,86 @@ export const SutraAvatar: React.FC<SutraAvatarProps> = ({
   mood = 'idle',
   size = 44,
   className = '',
+  expandOnHover = false,
+  hoverCaption,
 }) => {
   const theme = MOOD_THEME[mood];
+  const meta = SUTRA_MOOD_META[mood];
   const isMini = size <= 24;
   const isLarge = size >= 60;
   const isBusy = mood === 'working' || mood === 'analyzing';
   const uid = React.useId().replace(/[^a-zA-Z0-9_-]/g, '');
+
+  const anchorRef = useRef<HTMLDivElement | null>(null);
+  const openTimerRef = useRef<number | null>(null);
+  const [expanded, setExpanded] = useState(false);
+  const [popoverPos, setPopoverPos] = useState<{ top: number; left: number; side: 'left' | 'right' }>({
+    top: 64,
+    left: 16,
+    side: 'left',
+  });
+
+  const computePopoverPos = () => {
+    const el = anchorRef.current;
+    if (!el || typeof window === 'undefined') return;
+    const r = el.getBoundingClientRect();
+    const sidebarEl = el.closest('#agent-network');
+    const sidebarLeft = sidebarEl ? sidebarEl.getBoundingClientRect().left : r.left;
+    const cardW = 248;
+    const cardH = 296;
+    const gap = 14;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    // Anchor cleanly left of #agent-network when inside Sūtra's sidebar so it never overlaps chat text.
+    const anchorLeft = sidebarEl ? Math.min(r.left, sidebarLeft) : r.left;
+    const fitsLeft = anchorLeft - gap - cardW >= 12;
+    const side: 'left' | 'right' = fitsLeft || r.right + gap + cardW > vw - 12 ? 'left' : 'right';
+    const rawLeft = side === 'left' ? anchorLeft - gap - cardW : r.right + gap;
+    const left = Math.max(12, Math.min(vw - cardW - 12, rawLeft));
+    const rawTop = r.top + r.height / 2 - cardH * 0.42;
+    const top = Math.max(52, Math.min(vh - cardH - 12, rawTop));
+    setPopoverPos({ top, left, side });
+  };
+
+  const openPreview = () => {
+    if (!expandOnHover) return;
+    if (openTimerRef.current !== null) window.clearTimeout(openTimerRef.current);
+    openTimerRef.current = window.setTimeout(() => {
+      computePopoverPos();
+      setExpanded(true);
+      openTimerRef.current = null;
+    }, 65);
+  };
+
+  const closePreview = () => {
+    if (openTimerRef.current !== null) {
+      window.clearTimeout(openTimerRef.current);
+      openTimerRef.current = null;
+    }
+    setExpanded(false);
+  };
+
+  useEffect(() => {
+    if (!expanded) return;
+    const handleDismiss = () => setExpanded(false);
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setExpanded(false);
+    };
+    window.addEventListener('resize', handleDismiss);
+    window.addEventListener('scroll', handleDismiss, true);
+    window.addEventListener('keydown', handleKey);
+    return () => {
+      window.removeEventListener('resize', handleDismiss);
+      window.removeEventListener('scroll', handleDismiss, true);
+      window.removeEventListener('keydown', handleKey);
+    };
+  }, [expanded]);
+
+  useEffect(() => {
+    return () => {
+      if (openTimerRef.current !== null) window.clearTimeout(openTimerRef.current);
+    };
+  }, []);
 
   // Inner circular portrait occupies ~74% of outer SVG box so 3D rings sweep freely around her.
   const corePct = isMini ? 92 : 74;
@@ -347,11 +435,28 @@ export const SutraAvatar: React.FC<SutraAvatarProps> = ({
     : undefined;
 
   return (
+    <>
     <motion.div
+      ref={anchorRef}
       role="img"
-      aria-label={`Sūtra (${mood})`}
+      tabIndex={expandOnHover ? 0 : undefined}
+      aria-label={`Sūtra (${mood})${expandOnHover ? ' — hover to enlarge' : ''}`}
+      onMouseEnter={expandOnHover ? openPreview : undefined}
+      onMouseLeave={expandOnHover ? closePreview : undefined}
+      onFocus={expandOnHover ? openPreview : undefined}
+      onBlur={expandOnHover ? closePreview : undefined}
+      onClick={
+        expandOnHover
+          ? () => {
+              computePopoverPos();
+              setExpanded((v) => !v);
+            }
+          : undefined
+      }
       style={{ width: size, height: size }}
-      className={`relative shrink-0 select-none overflow-visible ${className}`}
+      className={`relative shrink-0 select-none overflow-visible ${
+        expandOnHover ? 'cursor-zoom-in outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/70 rounded-full transition-transform duration-200 hover:scale-110' : ''
+      } ${className}`}
       animate={floatAnimate}
       transition={
         isLarge
@@ -583,5 +688,49 @@ export const SutraAvatar: React.FC<SutraAvatarProps> = ({
         />
       )}
     </motion.div>
+
+    {expandOnHover &&
+      typeof document !== 'undefined' &&
+      createPortal(
+        <AnimatePresence>
+          {expanded && (
+            <motion.div
+              key="sutra-hover-spotlight"
+              data-testid="sutra-hover-enlarged"
+              initial={{ opacity: 0, scale: 0.78, x: popoverPos.side === 'left' ? 12 : -12 }}
+              animate={{ opacity: 1, scale: 1, x: 0 }}
+              exit={{ opacity: 0, scale: 0.9, x: popoverPos.side === 'left' ? 8 : -8, transition: { duration: 0.12 } }}
+              transition={{ type: 'spring', stiffness: 420, damping: 28 }}
+              style={{
+                top: popoverPos.top,
+                left: popoverPos.left,
+                width: 248,
+                boxShadow: `0 24px 64px -18px rgba(0,0,0,0.65), 0 0 0 1px ${theme.bezel}`,
+              }}
+              className="pointer-events-none fixed z-[120] rounded-3xl bg-white/95 dark:bg-[#09111f]/95 backdrop-blur-xl px-4 pt-5 pb-4 flex flex-col items-center text-center gap-2.5"
+            >
+              <SutraAvatar mood={mood} size={204} expandOnHover={false} />
+              <div className="space-y-1 w-full">
+                <div className="flex items-center justify-center gap-2">
+                  <span className="text-[13px] font-display font-bold tracking-wide text-[#0f172a] dark:text-white">
+                    Sūtra · सूत्र
+                  </span>
+                  <span
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[9.5px] font-mono font-medium leading-none ${meta.pillClass}`}
+                  >
+                    <span aria-hidden="true" className={`w-1.5 h-1.5 rounded-full ${meta.dotClass}`} />
+                    {meta.label}
+                  </span>
+                </div>
+                <p className="text-[10.5px] font-sans text-[#475569] dark:text-slate-300 leading-snug">
+                  {hoverCaption || meta.caption}
+                </p>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>,
+        document.body
+      )}
+    </>
   );
 };

@@ -337,7 +337,7 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
   useEffect(() => {
     if (latestCalculation && latestCalculation !== prevCalcRef.current) {
       if (latestCalculation.validation.status === 'pass') {
-        triggerTransientMood('smug', 12_000);
+        triggerTransientMood('smug', 18_000);
       } else {
         setTransientMood((cur) => (cur === 'smug' ? null : cur));
       }
@@ -348,7 +348,7 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
   useEffect(() => {
     if (benchmark && benchmark !== prevBenchRef.current) {
       if (benchmark.summary.failed === 0 && benchmark.summary.warned === 0) {
-        triggerTransientMood('smug', 12_000);
+        triggerTransientMood('smug', 18_000);
       }
     }
     prevBenchRef.current = benchmark;
@@ -943,7 +943,7 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
       {/* Unified Top Header Bar */}
       <div className="relative z-10 h-10 px-3 flex items-center justify-between gap-2 border-b border-black/[0.08] dark:border-white/[0.08] shrink-0">
         <div className="flex items-center gap-1.5 min-w-0">
-          <SutraAvatar mood={sutraMood} size={30} />
+          <SutraAvatar mood={sutraMood} size={30} expandOnHover hoverCaption={forceBlush ? "K-Kaṇa, don't introduce me like that." : undefined} />
           <MaskedText
             as="h2"
             text="Sūtra"
@@ -1055,7 +1055,7 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
           {presenceCollapsed ? (
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
-                <SutraAvatar mood={sutraMood} size={32} />
+                <SutraAvatar mood={sutraMood} size={32} expandOnHover hoverCaption={forceBlush ? "K-Kaṇa, don't introduce me like that." : undefined} />
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5 min-w-0">
                     <span className="text-[10.5px] font-display font-semibold text-[#0f172a] dark:text-[#f8fafc] truncate">
@@ -1085,9 +1085,9 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
               </button>
             </div>
           ) : (
-            <div className="flex items-center gap-2.5">
+            <div className="flex items-center gap-3.5">
               <div className="shrink-0 pl-0.5 overflow-visible">
-                <SutraAvatar mood={sutraMood} size={68} />
+                <SutraAvatar mood={sutraMood} size={84} expandOnHover hoverCaption={forceBlush ? "K-Kaṇa, don't introduce me like that." : undefined} />
               </div>
 
               <div className="flex-1 min-w-0 space-y-1.5">

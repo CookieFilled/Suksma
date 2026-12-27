@@ -520,7 +520,7 @@ export const KanaChatDrawer: React.FC<KanaChatDrawerProps> = ({
                       className="rounded-xl border border-emerald-500/30 bg-emerald-500/[0.08] px-3 py-2 space-y-1 text-[#0f172a] dark:text-slate-100"
                     >
                       <div className="flex items-center gap-1.5 text-[9.5px] font-mono font-semibold text-emerald-700 dark:text-emerald-300">
-                        <SutraAvatar mood="idle" size={18} />
+                        <SutraAvatar mood="idle" size={18} expandOnHover />
                         <ShieldCheck className="w-3 h-3" aria-hidden="true" />
                         <span>Verified by Sūtra</span>
                       </div>
