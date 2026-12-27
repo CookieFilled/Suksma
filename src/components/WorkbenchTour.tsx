@@ -212,14 +212,26 @@ export const WorkbenchTour: React.FC<WorkbenchTourProps> = ({
     setStepIdx((i) => Math.max(0, i - 1));
   }, []);
 
-  // Keyboard navigation while tour is open
+  // Keyboard navigation while tour is open (never hijack typing inside live inputs/chat!)
   useEffect(() => {
     if (phase !== 'running') return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
         finish('skipped');
-      } else if (e.key === 'ArrowRight' || e.key === 'Enter') {
+        return;
+      }
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName;
+      if (
+        tag === 'INPUT' ||
+        tag === 'TEXTAREA' ||
+        tag === 'SELECT' ||
+        target?.isContentEditable
+      ) {
+        return;
+      }
+      if (e.key === 'ArrowRight' || e.key === 'Enter') {
         e.preventDefault();
         goNext();
       } else if (e.key === 'ArrowLeft') {
@@ -329,44 +341,62 @@ export const WorkbenchTour: React.FC<WorkbenchTourProps> = ({
           key="kana-tour-overlay"
           data-testid="kana-tour-spotlight"
           role="dialog"
-          aria-modal="true"
           aria-label={`Workbench tour step ${stepIdx + 1} of ${TOUR_STEPS.length}: ${step.title}`}
-          className="fixed inset-0 z-[100]"
+          className="pointer-events-none fixed inset-0 z-[100]"
         >
-          {/* Dim click-catcher backdrop when no spotlight rect is visible (e.g. mobile) */}
+          {/* Dim backdrop on mobile or when target rect is unavailable */}
           {(!rect || isMobile) && (
             <div
-              className="fixed inset-0 bg-[#04070f]/70 backdrop-blur-[2px]"
-              onClick={() => finish('skipped')}
+              aria-hidden="true"
+              className="pointer-events-auto fixed inset-0 bg-[#04070f]/70 backdrop-blur-[2px]"
             />
           )}
 
-          {/* Single spring-gliding spotlight cutout frame (box-shadow dims everything outside) */}
+          {/* 4-panel cutout scrim leaves the spotlighted panel 100% live & interactive (click/drag/type!) */}
           {rect && !isMobile && (
-            <motion.div
-              aria-hidden="true"
-              initial={false}
-              animate={{
-                top: rect.top,
-                left: rect.left,
-                width: rect.width,
-                height: rect.height,
-              }}
-              transition={{ type: 'spring', stiffness: 320, damping: 32 }}
-              style={{
-                boxShadow: '0 0 0 9999px rgba(4, 7, 15, 0.72), 0 0 28px rgba(56, 189, 248, 0.45)',
-              }}
-              className="pointer-events-none fixed rounded-xl border border-sky-400/80 ring-2 ring-violet-400/25"
-            />
-          )}
+            <>
+              <div
+                aria-hidden="true"
+                data-testid="kana-scrim-top"
+                className="pointer-events-auto fixed left-0 right-0 top-0 bg-[#04070f]/72"
+                style={{ height: Math.max(0, rect.top) }}
+              />
+              <div
+                aria-hidden="true"
+                data-testid="kana-scrim-bottom"
+                className="pointer-events-auto fixed left-0 right-0 bottom-0 bg-[#04070f]/72"
+                style={{ top: rect.top + rect.height }}
+              />
+              <div
+                aria-hidden="true"
+                data-testid="kana-scrim-left"
+                className="pointer-events-auto fixed left-0 bg-[#04070f]/72"
+                style={{ top: rect.top, height: rect.height, width: Math.max(0, rect.left) }}
+              />
+              <div
+                aria-hidden="true"
+                data-testid="kana-scrim-right"
+                className="pointer-events-auto fixed right-0 bg-[#04070f]/72"
+                style={{ top: rect.top, height: rect.height, left: rect.left + rect.width }}
+              />
 
-          {/* Click-outside closer layer kept unobtrusive */}
-          {rect && !isMobile && (
-            <div
-              aria-hidden="true"
-              className="fixed inset-0 bg-transparent"
-              onClick={() => finish('skipped')}
-            />
+              {/* Spring-gliding luminous outline ring around the live interactive hole */}
+              <motion.div
+                aria-hidden="true"
+                initial={false}
+                animate={{
+                  top: rect.top,
+                  left: rect.left,
+                  width: rect.width,
+                  height: rect.height,
+                }}
+                transition={{ type: 'spring', stiffness: 320, damping: 32 }}
+                style={{
+                  boxShadow: '0 0 28px rgba(56, 189, 248, 0.45)',
+                }}
+                className="pointer-events-none fixed rounded-xl border border-sky-400/80 ring-2 ring-violet-400/25"
+              />
+            </>
           )}
 
           {/* Floating Kaṇa Guide Card */}
@@ -377,7 +407,7 @@ export const WorkbenchTour: React.FC<WorkbenchTourProps> = ({
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
             style={cardStyle}
             onClick={(e) => e.stopPropagation()}
-            className="fixed z-[102] rounded-2xl border border-white/15 bg-[#0b1220]/96 text-slate-100 backdrop-blur-xl shadow-[0_28px_72px_-20px_rgba(2,132,199,0.55)] overflow-hidden"
+            className="pointer-events-auto fixed z-[102] rounded-2xl border border-white/15 bg-[#0b1220]/96 text-slate-100 backdrop-blur-xl shadow-[0_28px_72px_-20px_rgba(2,132,199,0.55)] overflow-hidden"
           >
             {/* Animated rainbow step progress bar */}
             <div className="h-[3px] w-full bg-white/10">
