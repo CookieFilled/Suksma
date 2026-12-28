@@ -39,6 +39,8 @@ interface SutraAvatarProps {
   expandOnHover?: boolean;
   /** Optional custom caption inside the enlarged preview card. */
   hoverCaption?: string;
+  /** Triggers an earlier first blink so hover-zoom spotlight feels alive immediately. */
+  quickFirstBlink?: boolean;
 }
 
 const PORTRAITS: Record<SutraMood, string> = {
@@ -336,11 +338,13 @@ export const SutraAvatar: React.FC<SutraAvatarProps> = ({
   className = '',
   expandOnHover = false,
   hoverCaption,
+  quickFirstBlink = false,
 }) => {
   const theme = MOOD_THEME[mood];
   const meta = SUTRA_MOOD_META[mood];
   const isMini = size <= 24;
   const isLarge = size >= 60;
+  const isSpotlight = size >= 160;
   const isBusy = mood === 'working' || mood === 'analyzing';
   const uid = React.useId().replace(/[^a-zA-Z0-9_-]/g, '');
 
@@ -380,12 +384,12 @@ export const SutraAvatar: React.FC<SutraAvatarProps> = ({
       if (r.width === 0 || r.height === 0) return;
       const cx = r.left + r.width / 2;
       const cy = r.top + r.height / 2;
-      const dx = Math.max(-1, Math.min(1, (e.clientX - cx) / 360));
-      const dy = Math.max(-1, Math.min(1, (e.clientY - cy) / 320));
-      rawTiltY.set(dx * 8.5);
-      rawTiltX.set(-dy * 7);
-      rawShiftX.set(dx * 2.2);
-      rawShiftY.set(dy * 1.8);
+      const dx = Math.max(-1, Math.min(1, (e.clientX - cx) / 340));
+      const dy = Math.max(-1, Math.min(1, (e.clientY - cy) / 300));
+      rawTiltY.set(dx * (isSpotlight ? 11 : 8.5));
+      rawTiltX.set(-dy * (isSpotlight ? 9 : 7));
+      rawShiftX.set(dx * (isSpotlight ? 3.2 : 2.2));
+      rawShiftY.set(dy * (isSpotlight ? 2.5 : 1.8));
     };
     const onLeave = () => {
       rawTiltX.set(0);
@@ -399,9 +403,9 @@ export const SutraAvatar: React.FC<SutraAvatarProps> = ({
       window.removeEventListener('pointermove', onMove);
       document.removeEventListener('pointerleave', onLeave);
     };
-  }, [isLarge, prefersReduced, rawTiltX, rawTiltY, rawShiftX, rawShiftY]);
+  }, [isLarge, isSpotlight, prefersReduced, rawTiltX, rawTiltY, rawShiftX, rawShiftY]);
 
-  // Natural randomized Live2D blinking cadence (with occasional soft double-blink).
+  // Natural randomized Live2D blinking cadence (quick first blink inside hover spotlight!).
   const blinkSrc = BLINK_PORTRAITS[mood] ?? null;
   useEffect(() => {
     if (isMini || prefersReduced || !blinkSrc) {
@@ -417,34 +421,39 @@ export const SutraAvatar: React.FC<SutraAvatarProps> = ({
       timers.push(id);
     };
 
-    const runBlinkCycle = () => {
-      const nextWait = mood === 'blush' ? 2800 + Math.random() * 2400 : 3400 + Math.random() * 2800;
+    const runBlinkCycle = (first = false) => {
+      const nextWait =
+        first && quickFirstBlink
+          ? 650 + Math.random() * 350
+          : mood === 'blush'
+            ? 2400 + Math.random() * 2000
+            : 3000 + Math.random() * 2400;
       schedule(nextWait, () => {
         setIsBlinking(true);
-        schedule(128, () => {
+        schedule(132, () => {
           setIsBlinking(false);
-          if (Math.random() < 0.22) {
+          if (Math.random() < (quickFirstBlink ? 0.3 : 0.22)) {
             // Subtle natural double-blink
             schedule(135, () => {
               setIsBlinking(true);
-              schedule(118, () => {
+              schedule(122, () => {
                 setIsBlinking(false);
-                runBlinkCycle();
+                runBlinkCycle(false);
               });
             });
           } else {
-            runBlinkCycle();
+            runBlinkCycle(false);
           }
         });
       });
     };
 
-    runBlinkCycle();
+    runBlinkCycle(true);
     return () => {
       alive = false;
       for (const id of timers) window.clearTimeout(id);
     };
-  }, [blinkSrc, isMini, mood, prefersReduced]);
+  }, [blinkSrc, isMini, mood, prefersReduced, quickFirstBlink]);
 
   const computePopoverPos = () => {
     const el = anchorRef.current;
@@ -560,10 +569,10 @@ export const SutraAvatar: React.FC<SutraAvatarProps> = ({
       ? mood === 'unimpressed'
         ? { y: 0, x: 0 }
         : mood === 'blush'
-          ? { y: [-1, 1, -1], x: [-0.8, 0.8, -0.8] }
+          ? { y: isSpotlight ? [-2, 2, -2] : [-1, 1, -1], x: isSpotlight ? [-1.2, 1.2, -1.2] : [-0.8, 0.8, -0.8] }
           : isBusy
-            ? { y: [-1.5, 1.5, -1.5], x: 0 }
-            : { y: [-2, 2, -2], x: 0 }
+            ? { y: isSpotlight ? [-2.6, 2.6, -2.6] : [-1.5, 1.5, -1.5], x: 0 }
+            : { y: isSpotlight ? [-3.2, 3.2, -3.2] : [-2, 2, -2], x: 0 }
       : undefined;
 
   return (
@@ -717,7 +726,7 @@ export const SutraAvatar: React.FC<SutraAvatarProps> = ({
               key={i}
               cx={mote.x}
               cy={mote.y}
-              r={mote.r}
+              r={isSpotlight ? mote.r * 1.4 : mote.r}
               fill={mote.slot === 'A' ? theme.electronA : theme.electronB}
               opacity="0"
             >
@@ -730,7 +739,7 @@ export const SutraAvatar: React.FC<SutraAvatarProps> = ({
               />
               <animate
                 attributeName="opacity"
-                values="0;0.75;0.35;0"
+                values={isSpotlight ? '0;0.92;0.45;0' : '0;0.75;0.35;0'}
                 dur={mote.dur}
                 begin={mote.begin}
                 repeatCount="indefinite"
@@ -764,15 +773,23 @@ export const SutraAvatar: React.FC<SutraAvatarProps> = ({
           animate={
             !isMini && !prefersReduced
               ? {
-                  scaleY: isBusy ? [1, 1.018, 1] : [1, 1.013, 1],
-                  y: isBusy ? [0, -1.2, 0] : [0, -0.8, 0],
+                  scaleY: isSpotlight
+                    ? [1, 1.022, 1]
+                    : isBusy
+                      ? [1, 1.018, 1]
+                      : [1, 1.013, 1],
+                  y: isSpotlight
+                    ? [0, -1.8, 0]
+                    : isBusy
+                      ? [0, -1.2, 0]
+                      : [0, -0.8, 0],
                 }
               : undefined
           }
           transition={
             !isMini && !prefersReduced
               ? {
-                  duration: isBusy ? 2.4 : 3.9,
+                  duration: isSpotlight ? 3.2 : isBusy ? 2.4 : 3.9,
                   repeat: Infinity,
                   ease: 'easeInOut',
                 }
@@ -868,23 +885,25 @@ export const SutraAvatar: React.FC<SutraAvatarProps> = ({
           />
         )}
 
-        {/* Diagonal holographic scan sheen sweeping across while computing / analyzing */}
-        {isBusy && !isMini && (
+        {/* Diagonal holographic scan sheen sweeping across while computing, analyzing, or spotlight zoomed */}
+        {(isBusy || isSpotlight) && !isMini && !prefersReduced && (
           <motion.div
             aria-hidden="true"
             initial={{ x: '-140%' }}
             animate={{ x: '220%' }}
             transition={{
-              duration: mood === 'analyzing' ? 1.35 : 1.7,
+              duration: mood === 'analyzing' ? 1.35 : isBusy ? 1.7 : 2.1,
               repeat: Infinity,
               ease: 'easeInOut',
-              repeatDelay: mood === 'analyzing' ? 0.25 : 0.4,
+              repeatDelay: mood === 'analyzing' ? 0.25 : isBusy ? 0.4 : 2.6,
             }}
             style={{
               background:
                 mood === 'analyzing'
                   ? 'linear-gradient(105deg, transparent 20%, rgba(165,180,252,0.36) 50%, transparent 80%)'
-                  : 'linear-gradient(105deg, transparent 20%, rgba(165,243,252,0.34) 50%, transparent 80%)',
+                  : isBusy
+                    ? 'linear-gradient(105deg, transparent 20%, rgba(165,243,252,0.34) 50%, transparent 80%)'
+                    : 'linear-gradient(105deg, transparent 22%, rgba(255,255,255,0.22) 50%, transparent 78%)',
             }}
             className="pointer-events-none absolute inset-0 w-full h-full"
           />
@@ -964,7 +983,7 @@ export const SutraAvatar: React.FC<SutraAvatarProps> = ({
               }}
               className="pointer-events-none fixed z-[120] rounded-3xl bg-white/95 dark:bg-[#09111f]/95 backdrop-blur-xl px-4 pt-5 pb-4 flex flex-col items-center text-center gap-2.5"
             >
-              <SutraAvatar mood={mood} size={204} expandOnHover={false} />
+              <SutraAvatar mood={mood} size={204} expandOnHover={false} quickFirstBlink />
               <div className="space-y-1 w-full">
                 <div className="flex items-center justify-center gap-2">
                   <span className="text-[13px] font-display font-bold tracking-wide text-[#0f172a] dark:text-white">
