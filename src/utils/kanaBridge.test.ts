@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   auditKanaReplyForUnverifiedNumbers,
+  extractBubbleText,
   matchLocalUiGuide,
   parseDelegationToken,
   parseUiGuideToken,
@@ -103,6 +104,21 @@ test('parseUiGuideToken strictly enforces allowlist and strips tokens cleanly', 
     stripUiGuideToken('Check this out. [[UI_GUIDE: {"tab":"protocol"}]]'),
     'Check this out.'
   );
+  // Malformed / truncated / multi-line / duplicate control tokens must NEVER leak
+  assert.equal(
+    stripUiGuideToken(
+      'Take a look at the benchmarks tab! [[UI_GUIDE: {"tab":"benchmarks","inspector":"scf","systemMode":"presets"... tab","label":"View benchmarks"}]]'
+    ),
+    'Take a look at the benchmarks tab!'
+  );
+  assert.equal(
+    stripUiGuideToken('Done! [[UI_GUIDE: {"tab":"bench'),
+    'Done!'
+  );
+  assert.equal(
+    stripUiGuideToken('A [[UI_GUIDE: {"tab":"scf"}]] B [[ASK_SUTRA: water]] C'),
+    'A B C'
+  );
 
   // Invalid JSON or non-allowlisted route/selector yields null
   assert.equal(parseUiGuideToken('[[UI_GUIDE: {"route":"landing"}]]'), null);
@@ -110,9 +126,11 @@ test('parseUiGuideToken strictly enforces allowlist and strips tokens cleanly', 
   assert.equal(parseUiGuideToken('[[UI_GUIDE: {bad json}]]'), null);
 });
 
-test('stripRoutingPrefix removes [via Kaṇa] tags and resolveForwardedSutraTask preserves user wording', () => {
+test('stripRoutingPrefix removes relay tags and resolveForwardedSutraTask preserves user wording', () => {
   assert.equal(stripRoutingPrefix('[via Kaṇa] water'), 'water');
   assert.equal(stripRoutingPrefix('[via Kana] [via Kaṇa] glycine'), 'glycine');
+  assert.equal(stripRoutingPrefix('[user request · relayed by Kaṇa] add ethane'), 'add ethane');
+  assert.equal(stripRoutingPrefix('[from user - relayed by Kana] water'), 'water');
   assert.equal(stripRoutingPrefix('via Kaṇa: Au'), 'Au');
   assert.equal(stripRoutingPrefix('benzene'), 'benzene');
 
@@ -123,7 +141,20 @@ test('stripRoutingPrefix removes [via Kaṇa] tags and resolveForwardedSutraTask
   );
   // Short deictic follow-up keeps Kaṇa's resolved context cleanly stripped of routing tags
   assert.equal(
-    resolveForwardedSutraTask('do that', '[via Kaṇa] calculate gold at B3LYP/def2-svp'),
+    resolveForwardedSutraTask('do that', '[user request · relayed by Kaṇa] calculate gold at B3LYP/def2-svp'),
     'calculate gold at B3LYP/def2-svp'
   );
+});
+
+test('extractBubbleText preserves paragraph spacing and falls back cleanly', () => {
+  const fakeEl = {
+    innerText: 'First line.\r\n\r\n\r\nSecond line.   \nThird line.',
+    textContent: 'First line.Second line.Third line.',
+  } as unknown as HTMLElement;
+  assert.equal(extractBubbleText(fakeEl), 'First line.\n\nSecond line.\nThird line.');
+  assert.equal(
+    extractBubbleText({ innerText: '', textContent: 'Fallback text' } as unknown as HTMLElement),
+    'Fallback text'
+  );
+  assert.equal(extractBubbleText(null), '');
 });

@@ -19,6 +19,7 @@ import {
   buildKanaSystemPrompt,
   buildVerifiedEvidenceText,
   clearSharedLog,
+  extractBubbleText,
   loadSharedLog,
   matchLocalUiGuide,
   parseDelegationToken,
@@ -194,7 +195,7 @@ async function sendToSutraAndAwaitReply(promptText: string): Promise<
     const hasNewReply =
       lastNode !== null && (botNodes.length > prevCount || lastNode !== prevLastNode);
     if (hasNewReply && !isNowActive) {
-      const latestText = lastNode.textContent?.trim() || '';
+      const latestText = extractBubbleText(lastNode);
       if (latestText) {
         syncSutraDomToSharedLog(msgsEl);
         return { ok: true, reply: latestText, isError: looksLikeRuntimeError(latestText) };
@@ -206,7 +207,7 @@ async function sendToSutraAndAwaitReply(promptText: string): Promise<
       const latest = latestNodes[latestNodes.length - 1] ?? null;
       if (latest && (latestNodes.length > prevCount || latest !== prevLastNode)) {
         syncSutraDomToSharedLog(msgsEl);
-        const txt = latest.textContent?.trim() || '';
+        const txt = extractBubbleText(latest);
         return { ok: true, reply: txt, isError: looksLikeRuntimeError(txt) };
       }
       return { ok: false, error: 'Sūtra finished without returning text — check her panel.' };
@@ -263,18 +264,20 @@ export const KanaChatDrawer: React.FC<KanaChatDrawerProps> = ({
     const evidence = buildVerifiedEvidenceText(latestLog, calcForEvidence);
     try {
       const followUp = await callKanaLlm(
-        `The user asked: "${originalUserPrompt}". Sūtra just returned this verified reply: "${sutraReplyText.slice(0, 500)}". Give a warm, super brief (1–2 sentences) plain-English reaction or tip. Do NOT invent any number not literally inside Sūtra's reply.`,
+        `The user asked: "${originalUserPrompt}". Sūtra just returned this verified reply: "${sutraReplyText.slice(0, 500)}". Give a warm, super brief (1–2 sentences) plain-English reaction or tip. Do NOT invent any number not literally inside Sūtra's reply, and do NOT emit [[UI_GUIDE:...]] or [[ASK_SUTRA:...]] tokens.`,
         latestLog,
         calcForEvidence,
         defaultModel
       );
       const token = parseDelegationToken(followUp);
-      const check = !token
-        ? auditKanaReplyForUnverifiedNumbers(followUp, `${evidence}\n${sutraReplyText}`)
-        : { safe: false, flaggedTokens: [] };
-      if (!token && check.safe) {
-        appendSharedLog('kana', followUp, 'kana-chat', false);
-        setMessages((prev) => [...prev, { id: makeMsgId(), role: 'kana', text: followUp }]);
+      const cleanFollowUp = stripUiGuideToken(followUp);
+      const check =
+        !token && cleanFollowUp
+          ? auditKanaReplyForUnverifiedNumbers(cleanFollowUp, `${evidence}\n${sutraReplyText}`)
+          : { safe: false, flaggedTokens: [] };
+      if (!token && cleanFollowUp && check.safe) {
+        appendSharedLog('kana', cleanFollowUp, 'kana-chat', false);
+        setMessages((prev) => [...prev, { id: makeMsgId(), role: 'kana', text: cleanFollowUp }]);
       }
       setMood('happy');
     } catch {
@@ -381,7 +384,8 @@ export const KanaChatDrawer: React.FC<KanaChatDrawerProps> = ({
 
     const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
     onEnsureSutraOpen();
-    const bridgeRes = await sendToSutraAndAwaitReply(`[via Kaṇa] ${cleanTask}`);
+    const relayMessage = `[user request · relayed by Kaṇa] ${cleanTask}`;
+    const bridgeRes = await sendToSutraAndAwaitReply(relayMessage);
     const relayMs = Math.max(1, Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0));
 
     if (!bridgeRes.ok) {
@@ -403,7 +407,7 @@ export const KanaChatDrawer: React.FC<KanaChatDrawerProps> = ({
       latencyMs: relayMs,
       ok: !bridgeRes.isError && !isUnfinished,
       receiptStatus: 'none',
-      rawRequest: { channel: 'nsdeploy-panel', message: `[via Kaṇa] ${cleanTask}` },
+      rawRequest: { channel: 'nsdeploy-panel', message: relayMessage },
       rawResponse: { reply: bridgeRes.reply, isError: Boolean(bridgeRes.isError), unfinishedPromise: isUnfinished },
     });
 
@@ -724,7 +728,7 @@ export const KanaChatDrawer: React.FC<KanaChatDrawerProps> = ({
                 }
                 return (
                   <div key={m.id} className="flex justify-start">
-                    <div className="max-w-[90%] rounded-2xl rounded-bl-sm border border-black/[0.08] dark:border-white/[0.1] bg-black/[0.035] dark:bg-white/[0.05] text-[#0f172a] dark:text-slate-100 px-3 py-1.5">
+                    <div className="max-w-[90%] rounded-2xl rounded-bl-sm border border-black/[0.08] dark:border-white/[0.1] bg-black/[0.035] dark:bg-white/[0.05] text-[#0f172a] dark:text-slate-100 px-3 py-1.5 whitespace-pre-wrap break-words">
                       {m.text}
                     </div>
                   </div>

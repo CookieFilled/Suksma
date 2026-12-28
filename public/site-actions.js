@@ -5,7 +5,8 @@ export const BENCHMARK_MOLECULES = ['water', 'methane', 'ethylene', 'formaldehyd
 export const METHODS = ['HF', 'B3LYP', 'PBE', 'PBE0'];
 export const BASES = ['sto-3g', '3-21g', '6-31g*', 'def2-svp', 'def2-tzvp', 'cc-pvdz'];
 
-const ROUTING_PREFIX_RE = /^\s*(?:\[via\s+ka[nṇ]a\]|via\s+ka[nṇ]a\s*:)\s*/i;
+const ROUTING_PREFIX_RE =
+  /^\s*(?:\[(?:user\s+request|from\s+user)\s*[·•\-—]\s*relayed\s+by\s+ka[nṇ]a\]|\[via\s+ka[nṇ]a\]|via\s+ka[nṇ]a\s*:)\s*/i;
 
 export function stripRoutingPrefix(value) {
   let out = String(value ?? '').trim();

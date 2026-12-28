@@ -107,6 +107,19 @@ export function appendSharedLog(
   return next;
 }
 
+export function extractBubbleText(node: HTMLElement | null): string {
+  if (!node) return '';
+  const raw =
+    typeof node.innerText === 'string' && node.innerText.trim().length > 0
+      ? node.innerText
+      : node.textContent || '';
+  return raw
+    .replace(/\r\n?/g, '\n')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
 /**
  * Syncs completed messages from Sūtra's live DOM (#agent-app #ns-msgs) into the shared
  * browser transcript without touching vendored public/runtime/.
@@ -137,7 +150,7 @@ export function syncSutraDomToSharedLog(msgsEl: HTMLElement | null): SharedMemor
         ? 'sutra'
         : null;
     if (!speaker) continue;
-    const text = trimEntryText(node.textContent || '');
+    const text = trimEntryText(extractBubbleText(node));
     if (!text) continue;
     // Skip placeholder boot strings.
     if (/^checking backend solver|^runtime ready\. could not/i.test(text)) continue;
@@ -249,6 +262,8 @@ export interface UiGuideAction {
 }
 
 export const UI_GUIDE_TOKEN_RE = /\[\[\s*UI_GUIDE\s*:\s*(\{[\s\S]*?\})\s*\]\]/i;
+const UI_GUIDE_STRIP_GLOBAL_RE = /\[\[\s*UI_GUIDE\s*:[\s\S]*?(?:\]\]|$)/gi;
+const ASK_SUTRA_STRIP_GLOBAL_RE = /\[\[\s*ASK_SUTRA\s*:[\s\S]*?(?:\]\]|$)/gi;
 
 const TAB_SET = new Set<string>(KANA_UI_TABS);
 const INSPECTOR_SET = new Set<string>(KANA_UI_INSPECTORS);
@@ -301,7 +316,12 @@ export function parseUiGuideToken(rawReply: string): UiGuideAction | null {
 }
 
 export function stripUiGuideToken(rawReply: string): string {
-  return String(rawReply || '').replace(UI_GUIDE_TOKEN_RE, '').trim();
+  return String(rawReply || '')
+    .replace(UI_GUIDE_STRIP_GLOBAL_RE, '')
+    .replace(ASK_SUTRA_STRIP_GLOBAL_RE, '')
+    .replace(/[ \t]{2,}/g, ' ')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
 }
 
 export interface LocalUiGuideMatch {
@@ -564,11 +584,13 @@ export function shouldDelegateToSutra(rawInput: string): {
    ========================================================================== */
 
 export const ASK_SUTRA_TOKEN_RE = /\[\[\s*ASK_SUTRA\s*:\s*([\s\S]+?)\s*\]\]/i;
-export const ROUTING_PREFIX_RE = /^\s*(?:\[via\s+ka[nṇ]a\]|via\s+ka[nṇ]a\s*:)\s*/i;
+export const ROUTING_PREFIX_RE =
+  /^\s*(?:\[(?:user\s+request|from\s+user)\s*[·•\-—]\s*relayed\s+by\s+ka[nṇ]a\]|\[via\s+ka[nṇ]a\]|via\s+ka[nṇ]a\s*:)\s*/i;
 
 /**
- * Strips any internal "[via Kaṇa]" sender tag from forwarded prompts or tool arguments
- * so routing metadata can never leak into PySCF, PubChem, or molecule identifiers.
+ * Strips any internal relay tag (e.g. "[user request · relayed by Kaṇa]" or "[via Kaṇa]")
+ * from forwarded prompts or tool arguments so routing metadata never leaks into PySCF,
+ * PubChem, or molecule identifiers.
  */
 export function stripRoutingPrefix(text: string): string {
   let out = String(text || '').trim();

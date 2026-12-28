@@ -447,7 +447,9 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
     );
     if (classified) {
       const mentionsKana =
-        classified.mood === 'amused' && /\b(?:via\s+ka[nṇ]a|ka[nṇ]a)\b/i.test(lastUser);
+        classified.mood === 'amused' &&
+        !/relayed\s+by\s+ka[nṇ]a/i.test(lastUser) &&
+        /\b(?:who(?:'s| is)\s+ka[nṇ]a|tell\s+me\s+about\s+ka[nṇ]a|ka[nṇ]a)\b/i.test(lastUser);
       triggerTransientMood(
         classified.mood,
         classified.durationMs,
