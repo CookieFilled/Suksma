@@ -474,7 +474,7 @@ export const MetricsPosterBand: React.FC<{ runs: VerifiedRunDetail[] }> = ({ run
 };
 
 /* ==========================================================================
-   BAND 1.8: #duo-story — Live Sūtra & Kaṇa Dual-Agent Showcase
+   BAND 1.8: #duo-story — Diagonal Split Cinema Stage + Live Duo Exchange
    ========================================================================== */
 
 const SUTRA_DEMO_MOODS: Array<{ id: SutraMood; label: string }> = [
@@ -496,11 +496,215 @@ const KANA_DEMO_MOODS: Array<{ id: KanaMood; label: string }> = [
   { id: 'happy', label: 'Verified' },
 ];
 
+interface DuoExchangeStep {
+  delayMs: number;
+  sutraMood: SutraMood;
+  kanaMood: KanaMood;
+  sutraLine?: string;
+  kanaLine?: string;
+  packet?: 'kana-to-sutra' | 'sutra-to-kana' | null;
+  seamColor: string;
+}
+
+const DUO_EXCHANGES: Array<{
+  id: 'gold' | 'ccsd' | 'banter';
+  label: string;
+  accent: string;
+  steps: DuoExchangeStep[];
+}> = [
+  {
+    id: 'gold',
+    label: 'Check Gold',
+    accent: '#10b981',
+    steps: [
+      {
+        delayMs: 0,
+        sutraMood: 'idle',
+        kanaMood: 'excited',
+        kanaLine: 'Real numbers for Gold? Passing straight to Sūtra via MCP!',
+        sutraLine: 'Listening on POST /api/mcp…',
+        packet: 'kana-to-sutra',
+        seamColor: '#38bdf8',
+      },
+      {
+        delayMs: 750,
+        sutraMood: 'analyzing',
+        kanaMood: 'curious',
+        kanaLine: 'Zero guessing on my side — waiting for her signed receipt.',
+        sutraLine: 'Running PySCF 2.9.0 · B3LYP/def2-SVP ECP for Au (Z=79).',
+        packet: 'kana-to-sutra',
+        seamColor: '#22d3ee',
+      },
+      {
+        delayMs: 1650,
+        sutraMood: 'smug',
+        kanaMood: 'happy',
+        sutraLine: 'Au · PySCF 2.9.0 · def2-SVP · Ed25519 VALID. Try keeping up.',
+        kanaLine: 'Receipt verified! Ready to explain every orbital simply.',
+        packet: 'sutra-to-kana',
+        seamColor: '#34d399',
+      },
+    ],
+  },
+  {
+    id: 'ccsd',
+    label: 'CCSD(T)',
+    accent: '#a78bfa',
+    steps: [
+      {
+        delayMs: 0,
+        sutraMood: 'idle',
+        kanaMood: 'curious',
+        kanaLine: 'Asking Sūtra if we can run CCSD(T) right here…',
+        sutraLine: 'Checking supported method allowlist…',
+        packet: 'kana-to-sutra',
+        seamColor: '#c084fc',
+      },
+      {
+        delayMs: 750,
+        sutraMood: 'unimpressed',
+        kanaMood: 'invite',
+        sutraLine: 'CCSD(T) isn’t supported here. Try B3LYP/6-31G* or PBE0/def2-SVP.',
+        kanaLine: 'Fail-closed refusal — no invented numbers, ever.',
+        packet: 'sutra-to-kana',
+        seamColor: '#a78bfa',
+      },
+    ],
+  },
+  {
+    id: 'banter',
+    label: 'Sister banter',
+    accent: '#fb7185',
+    steps: [
+      {
+        delayMs: 0,
+        sutraMood: 'amused',
+        kanaMood: 'happy',
+        kanaLine: 'Hey Sūtra — the visitor says you secretly care about me!',
+        sutraLine: '…Oh, you’re really doing this right now?',
+        packet: 'kana-to-sutra',
+        seamColor: '#f472b6',
+      },
+      {
+        delayMs: 750,
+        sutraMood: 'blush',
+        kanaMood: 'excited',
+        sutraLine: 'Don’t read into it. Focus on the chemistry.',
+        kanaLine: 'Best older sister in the lab — caught her blushing!',
+        packet: 'sutra-to-kana',
+        seamColor: '#fb7185',
+      },
+    ],
+  },
+];
+
+const SUTRA_IDLE_LINES: Partial<Record<SutraMood, string>> = {
+  idle: 'PySCF 2.9.0 is warm. Give me a molecule, a method, and a basis.',
+  working: 'Solving SCF equations — don’t rush precision.',
+  analyzing: 'Auditing basis overlap and Molden round-trip eigenvalues.',
+  smug: 'Converged cleanly. Molden hash verified. Obviously.',
+  skeptical: 'Check that spin expectation Δ⟨S²⟩ before celebrating.',
+  unimpressed: 'Unsupported method. I refuse to hallucinate math.',
+  amused: 'You’re testing my patience — luckily my math is effortless.',
+  blush: 'Don’t read into it. Focus on the chemistry.',
+  stern: 'Calculation failed — inspect the error trace before retrying.',
+};
+
+const KANA_IDLE_LINES: Partial<Record<KanaMood, string>> = {
+  invite: 'Hiya! I explain concepts simply & point you around — zero guessing!',
+  curious: 'Hmm, needs real numbers? Let me ask Sūtra directly!',
+  excited: 'Firing POST /api/mcp straight to Sūtra’s Agent Link!',
+  happy: 'Verified receipt received! Ask me to break it down anytime.',
+};
+
 export const AgentDuoShowcaseBand: React.FC<{
   onOpenWorkbench: (tab?: 'workbench' | 'benchmarks' | 'pipeline' | 'protocol') => void;
 }> = ({ onOpenWorkbench }) => {
   const [sutraMood, setSutraMood] = useState<SutraMood>('idle');
   const [kanaMood, setKanaMood] = useState<KanaMood>('invite');
+  const [hoverSide, setHoverSide] = useState<'sutra' | 'kana' | null>(null);
+  const [activeExchange, setActiveExchange] = useState<'gold' | 'ccsd' | 'banter' | null>(null);
+  const [exchangeStep, setExchangeStep] = useState(0);
+  const [sutraLine, setSutraLine] = useState<string>(SUTRA_IDLE_LINES.idle ?? '');
+  const [kanaLine, setKanaLine] = useState<string>(KANA_IDLE_LINES.invite ?? '');
+  const [packetDir, setPacketDir] = useState<'kana-to-sutra' | 'sutra-to-kana' | null>(null);
+  const [seamColor, setSeamColor] = useState<string>('#34d399');
+  const timersRef = useRef<number[]>([]);
+  const stageRef = useRef<HTMLDivElement | null>(null);
+
+  const { scrollYProgress } = useScroll({
+    target: stageRef,
+    offset: ['start end', 'end start'],
+  });
+  const sutraMarkY = useTransform(scrollYProgress, [0, 1], [-22, 26]);
+  const kanaMarkY = useTransform(scrollYProgress, [0, 1], [26, -22]);
+
+  const clearTimers = () => {
+    for (const id of timersRef.current) window.clearTimeout(id);
+    timersRef.current = [];
+  };
+
+  useEffect(() => () => clearTimers(), []);
+
+  const playExchange = (id: 'gold' | 'ccsd' | 'banter') => {
+    clearTimers();
+    const ex = DUO_EXCHANGES.find((item) => item.id === id);
+    if (!ex) return;
+    setActiveExchange(id);
+    setHoverSide(null);
+
+    ex.steps.forEach((step, idx) => {
+      const tid = window.setTimeout(() => {
+        setExchangeStep(idx);
+        setSutraMood(step.sutraMood);
+        setKanaMood(step.kanaMood);
+        if (step.sutraLine) setSutraLine(step.sutraLine);
+        if (step.kanaLine) setKanaLine(step.kanaLine);
+        setPacketDir(step.packet ?? null);
+        setSeamColor(step.seamColor);
+        if (idx === ex.steps.length - 1) {
+          const endId = window.setTimeout(() => setPacketDir(null), 900);
+          timersRef.current.push(endId);
+        }
+      }, step.delayMs);
+      timersRef.current.push(tid);
+    });
+  };
+
+  const resetDuo = () => {
+    clearTimers();
+    setActiveExchange(null);
+    setExchangeStep(0);
+    setPacketDir(null);
+    setSutraMood('idle');
+    setKanaMood('invite');
+    setSutraLine(SUTRA_IDLE_LINES.idle ?? '');
+    setKanaLine(KANA_IDLE_LINES.invite ?? '');
+    setSeamColor('#34d399');
+  };
+
+  const selectSutraMood = (m: SutraMood) => {
+    clearTimers();
+    setActiveExchange(null);
+    setPacketDir(null);
+    setSutraMood(m);
+    setSutraLine(SUTRA_IDLE_LINES[m] ?? SUTRA_IDLE_LINES.idle ?? '');
+    setSeamColor(m === 'blush' ? '#fb7185' : m === 'unimpressed' ? '#a78bfa' : '#34d399');
+  };
+
+  const selectKanaMood = (m: KanaMood) => {
+    clearTimers();
+    setActiveExchange(null);
+    setPacketDir(null);
+    setKanaMood(m);
+    setKanaLine(KANA_IDLE_LINES[m] ?? KANA_IDLE_LINES.invite ?? '');
+    setSeamColor(m === 'excited' ? '#38bdf8' : '#c084fc');
+  };
+
+  const splitPct = activeExchange ? 50 : hoverSide === 'sutra' ? 56 : hoverSide === 'kana' ? 44 : 50;
+  const topSplit = splitPct + 4;
+  const botSplit = splitPct - 4;
+  const activeExDef = activeExchange ? DUO_EXCHANGES.find((e) => e.id === activeExchange) : null;
 
   return (
     <section
@@ -508,17 +712,15 @@ export const AgentDuoShowcaseBand: React.FC<{
       data-testid="agent-duo-showcase"
       className="scroll-mt-20 space-y-6"
     >
+      {/* Header Row — Zero eyebrow pills */}
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
         <div className="max-w-2xl space-y-2">
           <h2 className="text-3xl sm:text-5xl font-hero font-extrabold tracking-[-0.02em] leading-[1.06] text-[#0f172a] dark:text-[#f8fafc]">
             Meet Sūtra &amp; Kaṇa.
           </h2>
           <p className="text-sm text-[#475569] dark:text-slate-300">
-            Two specialized agents with strict separation of authority — test their live expressions right here (hover Sūtra for her full 204px spotlight).
+            Two distinct agents with strict separation of authority — trigger a live exchange across the seam or hover Sūtra for her 204px spotlight.
           </p>
-          <div className="text-[11px] font-mono text-[#64748b] dark:text-slate-400">
-            Split compute authority · 3-layer numeric firewall · Direct MCP Agent Link
-          </div>
         </div>
         <button
           type="button"
@@ -530,37 +732,204 @@ export const AgentDuoShowcaseBand: React.FC<{
         </button>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        {/* Sūtra Plate */}
-        <motion.div
-          initial={{ opacity: 0, y: 18 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.18 }}
-          transition={{ duration: 0.48, ease: EASE }}
-          className="relative overflow-hidden rounded-3xl border border-black/[0.12] dark:border-white/[0.14] bg-[#070d18] p-6 sm:p-7 flex flex-col justify-between gap-5 shadow-[0_26px_70px_-32px_rgba(16,185,129,0.42)]"
-        >
+      {/* Full-Bleed Diagonal Split Cinema Stage */}
+      <div
+        ref={stageRef}
+        onMouseLeave={() => setHoverSide(null)}
+        className="relative rounded-[28px] overflow-hidden border border-black/[0.14] dark:border-white/[0.14] bg-[#04070f] shadow-[0_32px_90px_-30px_rgba(37,99,235,0.48)]"
+      >
+        {/* Atmospheric Split Backdrop (Desktop Diagonal Clip-Path) */}
+        <div aria-hidden="true" className="hidden lg:block pointer-events-none absolute inset-0">
+          {/* Sūtra Left Half Atmosphere */}
           <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -top-16 -right-16 w-64 h-64 rounded-full blur-[90px] opacity-25 bg-emerald-400"
-          />
+            className="absolute inset-0 transition-[clip-path] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+            style={{
+              clipPath: `polygon(0 0, ${topSplit}% 0, ${botSplit}% 100%, 0 100%)`,
+              background:
+                'radial-gradient(ellipse 68% 72% at 32% 46%, rgba(16,185,129,0.22), rgba(6,78,59,0.12) 48%, rgba(4,7,15,0.98) 85%)',
+            }}
+          >
+            <div
+              className="absolute inset-0 opacity-[0.07]"
+              style={{
+                backgroundImage:
+                  'repeating-linear-gradient(-28deg, rgba(110,231,183,0.7) 0px, rgba(110,231,183,0.7) 1px, transparent 1px, transparent 44px)',
+              }}
+            />
+          </div>
 
-          <div className="relative flex flex-col sm:flex-row sm:items-center gap-5">
-            <div className="shrink-0 self-start">
-              <SutraAvatar mood={sutraMood} size={108} expandOnHover quickFirstBlink />
+          {/* Kaṇa Right Half Atmosphere */}
+          <div
+            className="absolute inset-0 transition-[clip-path] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+            style={{
+              clipPath: `polygon(${topSplit}% 0, 100% 0, 100% 100%, ${botSplit}% 100%)`,
+              background:
+                'radial-gradient(ellipse 68% 72% at 72% 46%, rgba(139,92,246,0.26), rgba(56,189,248,0.12) 44%, rgba(4,7,15,0.98) 85%)',
+            }}
+          >
+            <div
+              className="absolute inset-0 opacity-[0.14]"
+              style={{
+                backgroundImage: 'radial-gradient(rgba(196,181,253,0.75) 1px, transparent 1px)',
+                backgroundSize: '26px 26px',
+              }}
+            />
+          </div>
+
+          {/* Giant Drifting Devanagari Watermarks */}
+          <motion.span
+            style={{ y: sutraMarkY }}
+            className="select-none absolute left-[4%] bottom-[16%] font-display font-black text-[12.5rem] leading-none text-emerald-300/[0.075] tracking-tight"
+          >
+            सूत्र
+          </motion.span>
+          <motion.span
+            style={{ y: kanaMarkY }}
+            className="select-none absolute right-[4%] bottom-[16%] font-display font-black text-[13rem] leading-none text-violet-300/[0.08] tracking-tight"
+          >
+            कण
+          </motion.span>
+
+          {/* Glowing Diagonal Plasma Seam */}
+          <svg
+            viewBox="0 0 100 100"
+            preserveAspectRatio="none"
+            className="absolute inset-0 w-full h-full overflow-visible"
+          >
+            <line
+              x1={topSplit}
+              y1="0"
+              x2={botSplit}
+              y2="100"
+              stroke={seamColor}
+              strokeOpacity="0.32"
+              strokeWidth="1.2"
+              style={{ transition: 'all 500ms cubic-bezier(0.22,1,0.36,1)' }}
+            />
+            <line
+              x1={topSplit}
+              y1="0"
+              x2={botSplit}
+              y2="100"
+              stroke={seamColor}
+              strokeOpacity="0.88"
+              strokeWidth="0.28"
+              style={{ transition: 'all 500ms cubic-bezier(0.22,1,0.36,1)' }}
+            />
+          </svg>
+
+          {/* Center MCP Protocol Badge anchored right on the seam */}
+          <div
+            className="absolute top-[42%] -translate-x-1/2 -translate-y-1/2 z-30 transition-[left] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+            style={{ left: `${splitPct}%` }}
+          >
+            <div
+              className="px-3 py-1.5 rounded-full bg-[#050914]/95 backdrop-blur-md border text-[9.5px] font-mono font-semibold text-white whitespace-nowrap shadow-[0_0_24px_rgba(0,0,0,0.65)] transition-colors duration-300"
+              style={{
+                borderColor: packetDir ? seamColor : 'rgba(255,255,255,0.18)',
+                boxShadow: packetDir ? `0 0 26px ${seamColor}66` : '0 0 24px rgba(0,0,0,0.65)',
+              }}
+            >
+              POST /api/mcp · Ed25519
             </div>
-            <div className="space-y-2 min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h3 className="text-2xl font-display font-bold tracking-[-0.02em] text-white">
-                  Sūtra · सूत्र
-                </h3>
-                <span className="px-2 py-0.5 rounded-full border border-emerald-400/35 bg-emerald-500/12 text-[10px] font-mono text-emerald-200 whitespace-nowrap">
-                  PySCF 2.9.0 · Full tools
-                </span>
+          </div>
+
+          {/* Animated Cross-Seam Energy Packet (passes cleanly behind the badge; HTML transform only!) */}
+          <AnimatePresence>
+            {packetDir && (
+              <motion.div
+                key={`${activeExchange}-${exchangeStep}-${packetDir}`}
+                initial={{
+                  opacity: 0,
+                  x: packetDir === 'kana-to-sutra' ? '18vw' : '-18vw',
+                  scale: 0.7,
+                }}
+                animate={{
+                  opacity: [0, 1, 1, 0],
+                  x: packetDir === 'kana-to-sutra' ? '-18vw' : '18vw',
+                  scale: [0.7, 1.25, 1, 0.7],
+                }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.85, ease: 'easeInOut' }}
+                className={`absolute left-1/2 top-[42%] -translate-x-1/2 -translate-y-1/2 z-20 flex items-center gap-1 ${
+                  packetDir === 'kana-to-sutra' ? 'flex-row-reverse' : 'flex-row'
+                }`}
+              >
+                <span
+                  className="block w-14 h-[3px] rounded-full"
+                  style={{
+                    background:
+                      packetDir === 'kana-to-sutra'
+                        ? `linear-gradient(90deg, ${seamColor}, transparent)`
+                        : `linear-gradient(270deg, ${seamColor}, transparent)`,
+                  }}
+                />
+                <span
+                  className="block w-3 h-3 rounded-full"
+                  style={{
+                    backgroundColor: seamColor,
+                    boxShadow: `0 0 18px 4px ${seamColor}`,
+                  }}
+                />
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+
+        {/* Two Character Stage Halves */}
+        <div className="relative z-10 grid grid-cols-1 lg:grid-cols-2 min-h-[430px]">
+          {/* LEFT HALF: Sūtra */}
+          <div
+            onMouseEnter={() => setHoverSide('sutra')}
+            className={`relative p-7 sm:p-10 lg:pr-14 flex flex-col justify-between gap-6 transition-opacity duration-300 ${
+              hoverSide === 'kana' && !activeExchange ? 'lg:opacity-65' : 'opacity-100'
+            } bg-[radial-gradient(ellipse_at_top,rgba(16,185,129,0.2),transparent_65%)] lg:bg-none`}
+          >
+            <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6">
+              <div className="shrink-0 relative">
+                <SutraAvatar mood={sutraMood} size={168} expandOnHover quickFirstBlink />
               </div>
-              <p className="text-xs font-mono text-emerald-300/90">
-                Sanskrit for &ldquo;thread&rdquo; / guiding formula · Compute authority
-              </p>
-              <div className="flex flex-wrap gap-1 pt-1" role="group" aria-label="Preview Sūtra mood">
+
+              <div className="space-y-3 text-center sm:text-left min-w-0 pt-1">
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                    <h3 className="font-hero font-extrabold text-3xl sm:text-4xl tracking-[-0.02em] text-white leading-none">
+                      Sūtra
+                    </h3>
+                    <span className="text-lg font-display font-semibold text-emerald-300/90">
+                      सूत्र
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 text-[11px] font-mono">
+                    <span className="text-emerald-200/90">&ldquo;thread&rdquo; · Compute authority</span>
+                    <span className="hidden sm:inline opacity-35 text-white">·</span>
+                    <span className="text-sky-300">PySCF 2.9.0 · 9 actions</span>
+                  </div>
+                </div>
+
+                {/* Live Voice Line */}
+                <div className="relative rounded-r-xl border-l-2 border-emerald-400 bg-white/[0.045] backdrop-blur-sm px-3.5 py-2.5 text-left">
+                  <AnimatePresence mode="wait">
+                    <motion.p
+                      key={sutraLine}
+                      initial={{ opacity: 0, y: 4 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -4 }}
+                      transition={{ duration: 0.22 }}
+                      data-testid="duo-sutra-line"
+                      className="text-xs sm:text-[12.5px] leading-relaxed text-slate-100"
+                    >
+                      &ldquo;{sutraLine}&rdquo;
+                    </motion.p>
+                  </AnimatePresence>
+                </div>
+              </div>
+            </div>
+
+            {/* Sūtra Mood Strip */}
+            <div className="space-y-1.5">
+              <div className="text-[10px] font-mono text-slate-400">Preview mood (9 live portraits)</div>
+              <div className="flex flex-wrap gap-1" role="group" aria-label="Preview Sūtra mood">
                 {SUTRA_DEMO_MOODS.map((m) => {
                   const active = sutraMood === m.id;
                   return (
@@ -568,11 +937,11 @@ export const AgentDuoShowcaseBand: React.FC<{
                       key={m.id}
                       type="button"
                       data-testid={`landing-sutra-mood-${m.id}`}
-                      onClick={() => setSutraMood(m.id)}
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-mono border cursor-pointer transition-colors ${
+                      onClick={() => selectSutraMood(m.id)}
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-mono border cursor-pointer transition-colors whitespace-nowrap ${
                         active
-                          ? 'border-emerald-400/70 bg-emerald-500/25 text-white font-semibold'
-                          : 'border-white/12 bg-white/[0.04] text-slate-300 hover:border-white/30 hover:text-white'
+                          ? 'border-emerald-400/80 bg-emerald-500/28 text-white font-semibold shadow-[0_0_16px_rgba(16,185,129,0.28)]'
+                          : 'border-white/12 bg-white/[0.04] text-slate-300 hover:border-emerald-400/40 hover:text-white'
                       }`}
                     >
                       {m.label}
@@ -583,52 +952,76 @@ export const AgentDuoShowcaseBand: React.FC<{
             </div>
           </div>
 
-          <div className="relative border-t border-white/10 divide-y divide-white/[0.08] text-xs text-slate-300">
-            <div className="py-2.5 flex items-start gap-2.5">
-              <Cpu className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
-              <span>Runs RHF, UHF, B3LYP, PBE &amp; PBE0 across 118 elements, PubChem 3D, custom XYZ, benchmarks, and Report PDFs.</span>
-            </div>
-            <div className="py-2.5 flex items-start gap-2.5">
-              <ShieldCheck className="w-3.5 h-3.5 text-sky-400 shrink-0 mt-0.5" aria-hidden="true" />
-              <span>9 live animated moods with natural blinking, 3D cursor tilt, and qc-iodata audit badges.</span>
-            </div>
-            <div className="py-2.5 flex items-start gap-2.5">
-              <AlertTriangle className="w-3.5 h-3.5 text-violet-400 shrink-0 mt-0.5" aria-hidden="true" />
-              <span>Fail-closed refusals on MP2, CCSD(T), geometry opt &amp; &gt;25 atoms — never guesses numbers.</span>
-            </div>
+          {/* Mobile Seam Divider */}
+          <div className="lg:hidden flex items-center justify-center px-6 py-2">
+            <div className="h-px flex-1 bg-white/15" />
+            <span className="px-3 py-1 rounded-full border border-white/15 bg-black/60 text-[9.5px] font-mono text-sky-200">
+              POST /api/mcp · Ed25519
+            </span>
+            <div className="h-px flex-1 bg-white/15" />
           </div>
-        </motion.div>
 
-        {/* Kaṇa Plate */}
-        <motion.div
-          initial={{ opacity: 0, y: 18 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.18 }}
-          transition={{ duration: 0.48, delay: 0.08, ease: EASE }}
-          className="relative overflow-hidden rounded-3xl border border-black/[0.12] dark:border-white/[0.14] bg-[#0a0b18] p-6 sm:p-7 flex flex-col justify-between gap-5 shadow-[0_26px_70px_-32px_rgba(139,92,246,0.44)]"
-        >
+          {/* RIGHT HALF: Kaṇa */}
           <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -top-16 -right-16 w-64 h-64 rounded-full blur-[90px] opacity-25 bg-violet-500"
-          />
-
-          <div className="relative flex flex-col sm:flex-row sm:items-center gap-5">
-            <div className="shrink-0 self-start rounded-full border border-violet-400/25 bg-violet-500/[0.08] p-1.5">
-              <KanaMascot mood={kanaMood} size={96} />
-            </div>
-            <div className="space-y-2 min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h3 className="text-2xl font-display font-bold tracking-[-0.02em] text-white">
-                  Kaṇa · कण
-                </h3>
-                <span className="px-2 py-0.5 rounded-full border border-violet-400/35 bg-violet-500/12 text-[10px] font-mono text-violet-200 whitespace-nowrap">
-                  Zero compute · 3-layer guard
-                </span>
+            onMouseEnter={() => setHoverSide('kana')}
+            className={`relative p-7 sm:p-10 lg:pl-14 flex flex-col justify-between gap-6 transition-opacity duration-300 ${
+              hoverSide === 'sutra' && !activeExchange ? 'lg:opacity-65' : 'opacity-100'
+            } bg-[radial-gradient(ellipse_at_top,rgba(139,92,246,0.22),transparent_65%)] lg:bg-none`}
+          >
+            <div className="flex flex-col sm:flex-row-reverse items-center sm:items-start gap-6">
+              {/* Luminous concentric halo ring so 132px SVG matches Sūtra's visual weight */}
+              <div className="shrink-0 relative flex items-center justify-center w-[168px] h-[168px]">
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 rounded-full border border-violet-400/20 bg-[radial-gradient(circle,rgba(139,92,246,0.22)_0%,transparent_68%)]"
+                />
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-3 rounded-full border border-dashed border-sky-400/25"
+                />
+                <KanaMascot mood={kanaMood} size={132} />
               </div>
-              <p className="text-xs font-mono text-violet-300/90">
-                Sanskrit for &ldquo;tiny particle&rdquo; / atom · Tutor &amp; UI guide
-              </p>
-              <div className="flex flex-wrap gap-1 pt-1" role="group" aria-label="Preview Kaṇa mood">
+
+              <div className="space-y-3 text-center sm:text-right min-w-0 pt-1 flex-1">
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center justify-center sm:justify-end gap-2">
+                    <span className="text-lg font-display font-semibold text-violet-300/90">
+                      कण
+                    </span>
+                    <h3 className="font-hero font-extrabold text-3xl sm:text-4xl tracking-[-0.02em] text-white leading-none">
+                      Kaṇa
+                    </h3>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-center sm:justify-end gap-2 text-[11px] font-mono">
+                    <span className="text-sky-300">Zero compute · 3-layer guard</span>
+                    <span className="hidden sm:inline opacity-35 text-white">·</span>
+                    <span className="text-violet-200/90">&ldquo;tiny particle&rdquo; · Tutor</span>
+                  </div>
+                </div>
+
+                {/* Live Voice Line */}
+                <div className="relative rounded-l-xl border-r-2 border-violet-400 bg-white/[0.045] backdrop-blur-sm px-3.5 py-2.5 text-left sm:text-right">
+                  <AnimatePresence mode="wait">
+                    <motion.p
+                      key={kanaLine}
+                      initial={{ opacity: 0, y: 4 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -4 }}
+                      transition={{ duration: 0.22 }}
+                      data-testid="duo-kana-line"
+                      className="text-xs sm:text-[12.5px] leading-relaxed text-slate-100"
+                    >
+                      &ldquo;{kanaLine}&rdquo;
+                    </motion.p>
+                  </AnimatePresence>
+                </div>
+              </div>
+            </div>
+
+            {/* Kaṇa Mood Strip */}
+            <div className="space-y-1.5 sm:text-right">
+              <div className="text-[10px] font-mono text-slate-400">Preview mood (eye-tracking SVG)</div>
+              <div className="flex flex-wrap sm:justify-end gap-1" role="group" aria-label="Preview Kaṇa mood">
                 {KANA_DEMO_MOODS.map((m) => {
                   const active = kanaMood === m.id;
                   return (
@@ -636,11 +1029,11 @@ export const AgentDuoShowcaseBand: React.FC<{
                       key={m.id}
                       type="button"
                       data-testid={`landing-kana-mood-${m.id}`}
-                      onClick={() => setKanaMood(m.id)}
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-mono border cursor-pointer transition-colors ${
+                      onClick={() => selectKanaMood(m.id)}
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-mono border cursor-pointer transition-colors whitespace-nowrap ${
                         active
-                          ? 'border-violet-400/70 bg-violet-500/25 text-white font-semibold'
-                          : 'border-white/12 bg-white/[0.04] text-slate-300 hover:border-white/30 hover:text-white'
+                          ? 'border-violet-400/80 bg-violet-500/28 text-white font-semibold shadow-[0_0_16px_rgba(139,92,246,0.3)]'
+                          : 'border-white/12 bg-white/[0.04] text-slate-300 hover:border-violet-400/40 hover:text-white'
                       }`}
                     >
                       {m.label}
@@ -650,33 +1043,113 @@ export const AgentDuoShowcaseBand: React.FC<{
               </div>
             </div>
           </div>
+        </div>
 
-          <div className="relative border-t border-white/10 divide-y divide-white/[0.08] text-xs text-slate-300">
-            <div className="py-2.5 flex items-start gap-2.5">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
-              <span>3-layer hallucination firewall: pre-LLM intent router, <code className="font-mono text-violet-200">ASK_SUTRA</code> handoff &amp; post-LLM numeric audit.</span>
-            </div>
-            <div className="py-2.5 flex items-start gap-2.5">
-              <Zap className="w-3.5 h-3.5 text-sky-400 shrink-0 mt-0.5" aria-hidden="true" />
-              <span>Calls <code className="font-mono text-sky-200">POST /api/mcp</code> directly via the viewable Agent Link feed — never hijacks Sūtra&apos;s composer.</span>
-            </div>
-            <div className="py-2.5 flex items-start gap-2.5">
-              <Compass className="w-3.5 h-3.5 text-pink-400 shrink-0 mt-0.5" aria-hidden="true" />
-              <span>Optional guided tour, allowlisted <code className="font-mono text-slate-200">/workbench</code> highlighter &amp; tab-scoped <code className="font-mono text-slate-200">sessionStorage</code> memory.</span>
+        {/* Bottom Docked Live Exchange Bar */}
+        <div className="relative z-20 border-t border-white/10 bg-[#040812]/92 backdrop-blur-md px-5 sm:px-7 py-3.5 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[11px] font-mono font-semibold text-white">
+              Play exchange
+            </span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {DUO_EXCHANGES.map((ex) => {
+                const active = activeExchange === ex.id;
+                return (
+                  <button
+                    key={ex.id}
+                    type="button"
+                    data-testid={`duo-exchange-${ex.id}`}
+                    onClick={() => playExchange(ex.id)}
+                    className={`qb-interactive inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-mono border cursor-pointer transition-all ${
+                      active
+                        ? 'text-white font-semibold'
+                        : 'border-white/14 bg-white/[0.05] text-slate-200 hover:border-white/30 hover:text-white'
+                    }`}
+                    style={
+                      active
+                        ? {
+                            borderColor: ex.accent,
+                            backgroundColor: `${ex.accent}2e`,
+                            boxShadow: `0 0 18px ${ex.accent}33`,
+                          }
+                        : undefined
+                    }
+                  >
+                    <Play className="w-2.5 h-2.5 fill-current" aria-hidden="true" />
+                    {ex.label}
+                  </button>
+                );
+              })}
             </div>
           </div>
-        </motion.div>
+
+          <div className="flex items-center gap-3 text-[10.5px] font-mono text-slate-400">
+            {activeExDef ? (
+              <div className="flex items-center gap-1.5" aria-label="Exchange progress">
+                {activeExDef.steps.map((_, i) => (
+                  <span
+                    key={i}
+                    className="w-1.5 h-1.5 rounded-full transition-colors"
+                    style={{
+                      backgroundColor: i <= exchangeStep ? activeExDef.accent : 'rgba(255,255,255,0.2)',
+                    }}
+                  />
+                ))}
+                <button
+                  type="button"
+                  onClick={resetDuo}
+                  aria-label="Reset exchange"
+                  className="ml-1 inline-flex items-center gap-1 text-slate-300 hover:text-white cursor-pointer"
+                >
+                  <RotateCcw className="w-3 h-3" aria-hidden="true" />
+                  Reset
+                </button>
+              </div>
+            ) : (
+              <span>Deterministic preview · no LLM call</span>
+            )}
+          </div>
+        </div>
       </div>
 
-      {/* Hairline Backchannel Connector */}
-      <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 rounded-2xl border border-black/[0.08] dark:border-white/[0.1] bg-white/55 dark:bg-white/[0.03] px-4 py-2.5 text-[11px] font-mono text-[#334155] dark:text-slate-300">
-        <span className="font-semibold text-violet-700 dark:text-violet-300">Kaṇa (0 tools)</span>
-        <span className="text-[#64748b] dark:text-slate-500">── POST /api/mcp · Ed25519 · Agent Link ──▶</span>
-        <span className="font-semibold text-emerald-700 dark:text-emerald-300">Sūtra (PySCF 2.9.0 · 9 actions)</span>
-        <span className="hidden sm:inline opacity-40">·</span>
-        <span className="text-[10.5px] text-[#64748b] dark:text-slate-400">
-          Kaṇa reads both chats; Sūtra keeps tool context clean
-        </span>
+      {/* Flush Hairline 3-Column Spec Strip (Zero Box Soup!) */}
+      <div className="grid grid-cols-1 md:grid-cols-3 border-t border-black/[0.1] dark:border-white/[0.1] divide-y md:divide-y-0 md:divide-x divide-black/[0.09] dark:divide-white/[0.09]">
+        {[
+          {
+            num: '01',
+            icon: Cpu,
+            accent: 'text-emerald-600 dark:text-emerald-400',
+            title: 'Split compute authority',
+            body: 'Sūtra executes HF/B3LYP/PBE/PBE0 on PySCF 2.9.0 & 9 site actions. Kaṇa holds zero compute tools and never guesses values.',
+          },
+          {
+            num: '02',
+            icon: ShieldCheck,
+            accent: 'text-violet-600 dark:text-violet-400',
+            title: '3-layer numeric firewall',
+            body: 'Pre-LLM intent router, ASK_SUTRA token handoff, and post-LLM numeric audit block hallucinated chemistry numbers.',
+          },
+          {
+            num: '03',
+            icon: Compass,
+            accent: 'text-sky-600 dark:text-sky-400',
+            title: 'Agent Link & guided UI',
+            body: 'Direct POST /api/mcp backchannel keeps Sūtra’s composer clean, with allowlisted /workbench highlights & sessionStorage memory.',
+          },
+        ].map((item) => {
+          const Icon = item.icon;
+          return (
+            <div key={item.num} className="py-4 md:px-6 first:md:pl-0 last:md:pr-0 space-y-1">
+              <div className="flex items-center gap-2 text-xs font-display font-bold text-[#0f172a] dark:text-white">
+                <Icon className={`w-3.5 h-3.5 ${item.accent} shrink-0`} aria-hidden="true" />
+                <span>{item.title}</span>
+              </div>
+              <p className="text-xs text-[#475569] dark:text-slate-300 leading-relaxed">
+                {item.body}
+              </p>
+            </div>
+          );
+        })}
       </div>
     </section>
   );
