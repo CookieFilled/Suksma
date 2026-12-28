@@ -810,6 +810,7 @@ export const SutraAvatar: React.FC<SutraAvatarProps> = ({
                   opacity: isActive ? 1 : 0,
                   zIndex: isActive ? 1 : 0,
                   transform: isActive ? `scale(${theme.scale})` : 'scale(1.09)',
+                  imageRendering: 'pixelated',
                 }}
                 className="absolute inset-0 w-full h-full object-cover object-[50%_20%] transition-opacity duration-250 ease-out"
               />
@@ -829,6 +830,7 @@ export const SutraAvatar: React.FC<SutraAvatarProps> = ({
                   opacity: isBlinking && (mood === 'idle' || mood === 'smug' || mood === 'amused') ? 1 : 0,
                   zIndex: 2,
                   transform: `scale(${theme.scale})`,
+                  imageRendering: 'pixelated',
                 }}
                 className="pointer-events-none absolute inset-0 w-full h-full object-cover object-[50%_20%] transition-opacity duration-75"
               />
@@ -842,6 +844,7 @@ export const SutraAvatar: React.FC<SutraAvatarProps> = ({
                   opacity: isBlinking && mood === 'blush' ? 1 : 0,
                   zIndex: 2,
                   transform: `scale(${theme.scale})`,
+                  imageRendering: 'pixelated',
                 }}
                 className="pointer-events-none absolute inset-0 w-full h-full object-cover object-[50%_20%] transition-opacity duration-75"
               />
