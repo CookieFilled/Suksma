@@ -1,6 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AnimatePresence, motion } from 'motion/react';
+import {
+  AnimatePresence,
+  motion,
+  useMotionValue,
+  useReducedMotion,
+  useSpring,
+} from 'motion/react';
 
 export type SutraMood =
   | 'idle'
@@ -46,6 +52,21 @@ const PORTRAITS: Record<SutraMood, string> = {
   blush: '/images/sutra-blush.webp',
   stern: '/images/sutra-stern.webp',
 };
+
+const BLINK_PORTRAITS: Partial<Record<SutraMood, string>> = {
+  idle: '/images/sutra-idle-blink.webp',
+  smug: '/images/sutra-idle-blink.webp',
+  amused: '/images/sutra-idle-blink.webp',
+  blush: '/images/sutra-blush-blink.webp',
+};
+
+const AMBIENT_MOTES = [
+  { x: 18, y: 74, dy: 28, r: 1.5, dur: '4.6s', begin: '0s', slot: 'A' },
+  { x: 82, y: 68, dy: 24, r: 1.25, dur: '5.3s', begin: '-1.8s', slot: 'B' },
+  { x: 26, y: 30, dy: 16, r: 1.1, dur: '4.2s', begin: '-0.9s', slot: 'B' },
+  { x: 76, y: 34, dy: 20, r: 1.4, dur: '5.8s', begin: '-2.7s', slot: 'A' },
+  { x: 52, y: 84, dy: 18, r: 1.05, dur: '4.9s', begin: '-1.2s', slot: 'A' },
+] as const;
 
 interface MoodTheme {
   ringPrimary: string;
@@ -326,11 +347,104 @@ export const SutraAvatar: React.FC<SutraAvatarProps> = ({
   const anchorRef = useRef<HTMLDivElement | null>(null);
   const openTimerRef = useRef<number | null>(null);
   const [expanded, setExpanded] = useState(false);
+  const [isBlinking, setIsBlinking] = useState(false);
+  const prefersReduced = useReducedMotion();
   const [popoverPos, setPopoverPos] = useState<{ top: number; left: number; side: 'left' | 'right' }>({
     top: 64,
     left: 16,
     side: 'left',
   });
+
+  // Live2D-style spring-damped 3D parallax tilt following the user's cursor gently.
+  const rawTiltX = useMotionValue(0);
+  const rawTiltY = useMotionValue(0);
+  const rawShiftX = useMotionValue(0);
+  const rawShiftY = useMotionValue(0);
+  const tiltX = useSpring(rawTiltX, { stiffness: 170, damping: 20, mass: 0.65 });
+  const tiltY = useSpring(rawTiltY, { stiffness: 170, damping: 20, mass: 0.65 });
+  const shiftX = useSpring(rawShiftX, { stiffness: 170, damping: 22, mass: 0.65 });
+  const shiftY = useSpring(rawShiftY, { stiffness: 170, damping: 22, mass: 0.65 });
+
+  useEffect(() => {
+    if (!isLarge || prefersReduced || typeof window === 'undefined') {
+      rawTiltX.set(0);
+      rawTiltY.set(0);
+      rawShiftX.set(0);
+      rawShiftY.set(0);
+      return;
+    }
+    const onMove = (e: PointerEvent) => {
+      const el = anchorRef.current;
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0) return;
+      const cx = r.left + r.width / 2;
+      const cy = r.top + r.height / 2;
+      const dx = Math.max(-1, Math.min(1, (e.clientX - cx) / 360));
+      const dy = Math.max(-1, Math.min(1, (e.clientY - cy) / 320));
+      rawTiltY.set(dx * 8.5);
+      rawTiltX.set(-dy * 7);
+      rawShiftX.set(dx * 2.2);
+      rawShiftY.set(dy * 1.8);
+    };
+    const onLeave = () => {
+      rawTiltX.set(0);
+      rawTiltY.set(0);
+      rawShiftX.set(0);
+      rawShiftY.set(0);
+    };
+    window.addEventListener('pointermove', onMove, { passive: true });
+    document.addEventListener('pointerleave', onLeave);
+    return () => {
+      window.removeEventListener('pointermove', onMove);
+      document.removeEventListener('pointerleave', onLeave);
+    };
+  }, [isLarge, prefersReduced, rawTiltX, rawTiltY, rawShiftX, rawShiftY]);
+
+  // Natural randomized Live2D blinking cadence (with occasional soft double-blink).
+  const blinkSrc = BLINK_PORTRAITS[mood] ?? null;
+  useEffect(() => {
+    if (isMini || prefersReduced || !blinkSrc) {
+      setIsBlinking(false);
+      return;
+    }
+    let alive = true;
+    const timers: number[] = [];
+    const schedule = (delayMs: number, fn: () => void) => {
+      const id = window.setTimeout(() => {
+        if (alive) fn();
+      }, delayMs);
+      timers.push(id);
+    };
+
+    const runBlinkCycle = () => {
+      const nextWait = mood === 'blush' ? 2800 + Math.random() * 2400 : 3400 + Math.random() * 2800;
+      schedule(nextWait, () => {
+        setIsBlinking(true);
+        schedule(128, () => {
+          setIsBlinking(false);
+          if (Math.random() < 0.22) {
+            // Subtle natural double-blink
+            schedule(135, () => {
+              setIsBlinking(true);
+              schedule(118, () => {
+                setIsBlinking(false);
+                runBlinkCycle();
+              });
+            });
+          } else {
+            runBlinkCycle();
+          }
+        });
+      });
+    };
+
+    runBlinkCycle();
+    return () => {
+      alive = false;
+      for (const id of timers) window.clearTimeout(id);
+    };
+  }, [blinkSrc, isMini, mood, prefersReduced]);
 
   const computePopoverPos = () => {
     const el = anchorRef.current;
@@ -441,21 +555,23 @@ export const SutraAvatar: React.FC<SutraAvatarProps> = ({
     );
   };
 
-  const floatAnimate = isLarge
-    ? mood === 'unimpressed'
-      ? { y: 0, x: 0 }
-      : mood === 'blush'
-        ? { y: [-1, 1, -1], x: [-0.8, 0.8, -0.8] }
-        : isBusy
-          ? { y: [-1.5, 1.5, -1.5], x: 0 }
-          : { y: [-2, 2, -2], x: 0 }
-    : undefined;
+  const floatAnimate =
+    isLarge && !prefersReduced
+      ? mood === 'unimpressed'
+        ? { y: 0, x: 0 }
+        : mood === 'blush'
+          ? { y: [-1, 1, -1], x: [-0.8, 0.8, -0.8] }
+          : isBusy
+            ? { y: [-1.5, 1.5, -1.5], x: 0 }
+            : { y: [-2, 2, -2], x: 0 }
+      : undefined;
 
   return (
     <>
     <motion.div
       ref={anchorRef}
       role="img"
+      data-blinking={isBlinking && blinkSrc ? 'true' : 'false'}
       tabIndex={expandOnHover ? 0 : undefined}
       aria-label={`Sūtra (${mood})${expandOnHover ? ' — hover to enlarge' : ''}`}
       onMouseEnter={expandOnHover ? openPreview : undefined}
@@ -470,7 +586,14 @@ export const SutraAvatar: React.FC<SutraAvatarProps> = ({
             }
           : undefined
       }
-      style={{ width: size, height: size }}
+      style={{
+        width: size,
+        height: size,
+        perspective: isLarge ? 640 : undefined,
+        rotateX: isLarge ? tiltX : undefined,
+        rotateY: isLarge ? tiltY : undefined,
+        transformStyle: isLarge ? 'preserve-3d' : undefined,
+      }}
       className={`relative shrink-0 select-none overflow-visible ${
         expandOnHover ? 'cursor-zoom-in outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/70 rounded-full transition-transform duration-200 hover:scale-110' : ''
       } ${className}`}
@@ -581,7 +704,43 @@ export const SutraAvatar: React.FC<SutraAvatarProps> = ({
         </motion.svg>
       )}
 
-      {/* Layer 4: Circular dark-glass portrait frame with 0 ms stacked opacity cross-fade */}
+      {/* Layer 1b: Delicate drifting mood-matched ambient motes (native SVG animate, zero console warnings) */}
+      {isLarge && !prefersReduced && (
+        <svg
+          viewBox="0 0 100 100"
+          fill="none"
+          aria-hidden="true"
+          className="pointer-events-none absolute -inset-[12%] w-[124%] h-[124%] overflow-visible"
+        >
+          {AMBIENT_MOTES.map((mote, i) => (
+            <circle
+              key={i}
+              cx={mote.x}
+              cy={mote.y}
+              r={mote.r}
+              fill={mote.slot === 'A' ? theme.electronA : theme.electronB}
+              opacity="0"
+            >
+              <animate
+                attributeName="cy"
+                values={`${mote.y};${mote.y - mote.dy}`}
+                dur={mote.dur}
+                begin={mote.begin}
+                repeatCount="indefinite"
+              />
+              <animate
+                attributeName="opacity"
+                values="0;0.75;0.35;0"
+                dur={mote.dur}
+                begin={mote.begin}
+                repeatCount="indefinite"
+              />
+            </circle>
+          ))}
+        </svg>
+      )}
+
+      {/* Layer 4: Circular dark-glass portrait frame with Live2D breathing, parallax, blink & cross-fade */}
       <div
         style={{
           top: `${coreOffsetPct}%`,
@@ -592,25 +751,100 @@ export const SutraAvatar: React.FC<SutraAvatarProps> = ({
         }}
         className="absolute rounded-full overflow-hidden bg-[#060d12] transition-shadow duration-500"
       >
-        {ALL_SUTRA_MOODS.map((m) => {
-          const isActive = mood === m;
-          return (
-            <img
-              key={m}
-              src={PORTRAITS[m]}
-              alt=""
-              aria-hidden="true"
-              decoding="async"
-              loading="eager"
-              style={{
-                opacity: isActive ? 1 : 0,
-                zIndex: isActive ? 1 : 0,
-                transform: isActive ? `scale(${theme.scale})` : 'scale(1.09)',
-              }}
-              className="absolute inset-0 w-full h-full object-cover object-[50%_20%] transition-opacity duration-250 ease-out"
-            />
-          );
-        })}
+        <motion.div
+          className="relative w-full h-full"
+          style={{
+            x: isLarge ? shiftX : 0,
+            y: isLarge ? shiftY : 0,
+          }}
+        >
+        <motion.div
+          className="relative w-full h-full"
+          style={{ transformOrigin: '50% 92%' }}
+          animate={
+            !isMini && !prefersReduced
+              ? {
+                  scaleY: isBusy ? [1, 1.018, 1] : [1, 1.013, 1],
+                  y: isBusy ? [0, -1.2, 0] : [0, -0.8, 0],
+                }
+              : undefined
+          }
+          transition={
+            !isMini && !prefersReduced
+              ? {
+                  duration: isBusy ? 2.4 : 3.9,
+                  repeat: Infinity,
+                  ease: 'easeInOut',
+                }
+              : undefined
+          }
+        >
+          {ALL_SUTRA_MOODS.map((m) => {
+            const isActive = mood === m;
+            return (
+              <img
+                key={m}
+                src={PORTRAITS[m]}
+                alt=""
+                aria-hidden="true"
+                decoding="async"
+                loading="eager"
+                style={{
+                  opacity: isActive ? 1 : 0,
+                  zIndex: isActive ? 1 : 0,
+                  transform: isActive ? `scale(${theme.scale})` : 'scale(1.09)',
+                }}
+                className="absolute inset-0 w-full h-full object-cover object-[50%_20%] transition-opacity duration-250 ease-out"
+              />
+            );
+          })}
+
+          {/* Pixel-aligned Live2D blink overlay frames */}
+          {!isMini && (
+            <>
+              <img
+                src="/images/sutra-idle-blink.webp"
+                alt=""
+                aria-hidden="true"
+                decoding="async"
+                loading="eager"
+                style={{
+                  opacity: isBlinking && (mood === 'idle' || mood === 'smug' || mood === 'amused') ? 1 : 0,
+                  zIndex: 2,
+                  transform: `scale(${theme.scale})`,
+                }}
+                className="pointer-events-none absolute inset-0 w-full h-full object-cover object-[50%_20%] transition-opacity duration-75"
+              />
+              <img
+                src="/images/sutra-blush-blink.webp"
+                alt=""
+                aria-hidden="true"
+                decoding="async"
+                loading="eager"
+                style={{
+                  opacity: isBlinking && mood === 'blush' ? 1 : 0,
+                  zIndex: 2,
+                  transform: `scale(${theme.scale})`,
+                }}
+                className="pointer-events-none absolute inset-0 w-full h-full object-cover object-[50%_20%] transition-opacity duration-75"
+              />
+            </>
+          )}
+        </motion.div>
+        </motion.div>
+
+        {/* Living speaking/thinking inner glow pulse while active */}
+        {isBusy && !isMini && !prefersReduced && (
+          <motion.div
+            aria-hidden="true"
+            animate={{ opacity: [0.15, 0.42, 0.15] }}
+            transition={{ duration: 1.5, repeat: Infinity, ease: 'easeInOut' }}
+            style={{
+              boxShadow: `inset 0 0 18px ${theme.ringPrimary}`,
+            }}
+            className="pointer-events-none absolute inset-0 rounded-full"
+          />
+        )}
 
         {/* Subtle glossy upper-rim reflection */}
         <div
