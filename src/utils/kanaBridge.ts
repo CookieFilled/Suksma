@@ -20,9 +20,12 @@ export interface SharedMemoryEntry {
 const SECRET_SCRUB_RE =
   /\b(?:sk-[a-zA-Z0-9_-]{8,}|AIza[0-9A-Za-z_-]{10,}|AQ\.[0-9A-Za-z_-]{10,}|gsk_[0-9A-Za-z_-]{8,}|xai-[0-9A-Za-z_-]{8,}|hf_[0-9A-Za-z_-]{8,}|otk_[0-9A-Za-z_-]{8,}|Bearer\s+[A-Za-z0-9._-]{8,})\b/g;
 
+export function redactApiKeys(text: string): string {
+  return String(text || '').replace(SECRET_SCRUB_RE, '[redacted-key]');
+}
+
 export function scrubSecrets(text: string): string {
-  return String(text || '')
-    .replace(SECRET_SCRUB_RE, '[redacted-key]')
+  return redactApiKeys(text)
     .replace(/\s+/g, ' ')
     .trim();
 }

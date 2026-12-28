@@ -24,6 +24,7 @@ import {
   matchLocalUiGuide,
   parseDelegationToken,
   parseUiGuideToken,
+  redactApiKeys,
   resolveForwardedSutraTask,
   SHARED_LAB_LOG_EVENT,
   shouldDelegateToSutra,
@@ -60,6 +61,62 @@ interface KanaChatDrawerProps {
   onEnsureSutraOpen: () => void;
   onUiGuide: (action: UiGuideAction) => void;
   onCalculationResult?: (calc: CalculationOutput) => void;
+}
+
+const KANA_MESSAGES_KEY = 'suksma_kana_messages_v1';
+const MAX_KANA_MESSAGES = 40;
+const VALID_KANA_ROLES = new Set<KanaChatMessage['role']>([
+  'user',
+  'kana',
+  'bridge',
+  'sutra',
+  'guide',
+]);
+const DEFAULT_WELCOME_MESSAGE: KanaChatMessage = {
+  id: 'kana-welcome',
+  role: 'kana',
+  text: "Hiya! Ask me to explain quantum concepts simply, or ask me about anything Sūtra just calculated. Need real numbers? I'll pass it straight to Sūtra — I never guess!",
+};
+
+function loadKanaMessages(): KanaChatMessage[] {
+  try {
+    if (typeof window === 'undefined' || !window.sessionStorage) {
+      return [DEFAULT_WELCOME_MESSAGE];
+    }
+    const raw = window.sessionStorage.getItem(KANA_MESSAGES_KEY);
+    if (!raw) return [DEFAULT_WELCOME_MESSAGE];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [DEFAULT_WELCOME_MESSAGE];
+    const valid = parsed
+      .filter(
+        (m): m is KanaChatMessage =>
+          Boolean(m) &&
+          typeof m.id === 'string' &&
+          typeof m.text === 'string' &&
+          VALID_KANA_ROLES.has(m.role)
+      )
+      .slice(-MAX_KANA_MESSAGES);
+    return valid.length > 0 ? valid : [DEFAULT_WELCOME_MESSAGE];
+  } catch {
+    return [DEFAULT_WELCOME_MESSAGE];
+  }
+}
+
+function saveKanaMessages(messages: KanaChatMessage[]): void {
+  try {
+    if (typeof window === 'undefined' || !window.sessionStorage) return;
+    if (messages.length === 1 && messages[0].id === DEFAULT_WELCOME_MESSAGE.id) {
+      window.sessionStorage.removeItem(KANA_MESSAGES_KEY);
+      return;
+    }
+    const sanitized = messages.slice(-MAX_KANA_MESSAGES).map((m) => ({
+      ...m,
+      text: redactApiKeys(m.text),
+    }));
+    window.sessionStorage.setItem(KANA_MESSAGES_KEY, JSON.stringify(sanitized));
+  } catch {
+    /* ignore storage errors */
+  }
 }
 
 function makeMsgId(): string {
@@ -233,14 +290,12 @@ export const KanaChatDrawer: React.FC<KanaChatDrawerProps> = ({
   const [busy, setBusy] = useState(false);
   const [mood, setMood] = useState<KanaMood>('invite');
   const [sharedCount, setSharedCount] = useState<number>(() => loadSharedLog().length);
-  const [messages, setMessages] = useState<KanaChatMessage[]>([
-    {
-      id: 'kana-welcome',
-      role: 'kana',
-      text: "Hiya! Ask me to explain quantum concepts simply, or ask me about anything Sūtra just calculated. Need real numbers? I'll pass it straight to Sūtra — I never guess!",
-    },
-  ]);
+  const [messages, setMessages] = useState<KanaChatMessage[]>(() => loadKanaMessages());
   const listRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    saveKanaMessages(messages);
+  }, [messages]);
 
   useEffect(() => {
     const sync = () => setSharedCount(loadSharedLog().length);
@@ -531,6 +586,11 @@ export const KanaChatDrawer: React.FC<KanaChatDrawerProps> = ({
 
   const handleClear = () => {
     clearSharedLog();
+    try {
+      window.sessionStorage?.removeItem(KANA_MESSAGES_KEY);
+    } catch {
+      /* ignore storage errors */
+    }
     setMessages([
       {
         id: makeMsgId(),
