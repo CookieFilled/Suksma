@@ -233,8 +233,8 @@ export const SUTRA_MOOD_META: Record<
     dotClass: 'bg-violet-400',
   },
   amused: {
-    label: 'With Kaṇa',
-    caption: "Kaṇa's dramatic, sure — still alright.",
+    label: 'Amused',
+    caption: 'Wait — that was actually entertaining.',
     pillClass: 'border-teal-500/30 bg-teal-500/12 text-teal-700 dark:text-teal-200',
     dotClass: 'bg-teal-400',
   },

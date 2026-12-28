@@ -304,6 +304,7 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
   const [externalPulseMood, setExternalPulseMood] = useState<SutraMood | null>(null);
   const externalPulseTimerRef = useRef<number | null>(null);
   const [transientMood, setTransientMood] = useState<TransientSutraMood | null>(null);
+  const [moodLabelOverride, setMoodLabelOverride] = useState<string | null>(null);
   const transientTimerRef = useRef<number | null>(null);
   const prevCalcRef = useRef<CalculationOutput | null>(latestCalculation);
   const prevBenchRef = useRef<BenchmarkResponse | null>(benchmark);
@@ -319,14 +320,20 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
     title: 'Checking nsDeploy LLM router configuration',
   });
 
-  const triggerTransientMood = (mood: TransientSutraMood, durationMs: number) => {
+  const triggerTransientMood = (
+    mood: TransientSutraMood,
+    durationMs: number,
+    labelOverride: string | null = null
+  ) => {
     if (transientTimerRef.current !== null) {
       window.clearTimeout(transientTimerRef.current);
       transientTimerRef.current = null;
     }
     setTransientMood(mood);
+    setMoodLabelOverride(labelOverride);
     transientTimerRef.current = window.setTimeout(() => {
       setTransientMood(null);
+      setMoodLabelOverride(null);
       transientTimerRef.current = null;
     }, durationMs);
   };
@@ -412,6 +419,7 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
         transientTimerRef.current = null;
       }
       setTransientMood(null);
+      setMoodLabelOverride(null);
       calcRanThisTurnRef.current = false;
       return;
     }
@@ -438,7 +446,13 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
       calcRan
     );
     if (classified) {
-      triggerTransientMood(classified.mood, classified.durationMs);
+      const mentionsKana =
+        classified.mood === 'amused' && /\b(?:via\s+ka[nṇ]a|ka[nṇ]a)\b/i.test(lastUser);
+      triggerTransientMood(
+        classified.mood,
+        classified.durationMs,
+        mentionsKana ? 'With Kaṇa' : null
+      );
     }
   }, [turnActive]);
 
@@ -989,6 +1003,16 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
                       ? 'smug'
                       : 'idle';
   const moodMeta = SUTRA_MOOD_META[sutraMood];
+  const displayMoodLabel = forceBlush
+    ? "Shy · Kaṇa's intro"
+    : sutraMood === 'amused' && moodLabelOverride
+      ? moodLabelOverride
+      : moodMeta.label;
+  const displayHoverCaption = forceBlush
+    ? "K-Kaṇa, don't introduce me like that."
+    : sutraMood === 'amused' && moodLabelOverride === 'With Kaṇa'
+      ? "Kaṇa's dramatic, sure — still alright."
+      : undefined;
 
   return (
     <aside
@@ -1012,7 +1036,7 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
       {/* Unified Top Header Bar */}
       <div className="relative z-10 h-10 px-3 flex items-center justify-between gap-2 border-b border-black/[0.08] dark:border-white/[0.08] shrink-0">
         <div className="flex items-center gap-1.5 min-w-0">
-          <SutraAvatar mood={sutraMood} size={30} expandOnHover hoverCaption={forceBlush ? "K-Kaṇa, don't introduce me like that." : undefined} />
+          <SutraAvatar mood={sutraMood} size={30} expandOnHover hoverCaption={displayHoverCaption} />
           <MaskedText
             as="h2"
             text="Sūtra"
@@ -1124,7 +1148,7 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
           {presenceCollapsed ? (
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
-                <SutraAvatar mood={sutraMood} size={32} expandOnHover hoverCaption={forceBlush ? "K-Kaṇa, don't introduce me like that." : undefined} />
+                <SutraAvatar mood={sutraMood} size={32} expandOnHover hoverCaption={displayHoverCaption} />
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5 min-w-0">
                     <span className="text-[10.5px] font-display font-semibold text-[#0f172a] dark:text-[#f8fafc] truncate">
@@ -1135,7 +1159,7 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
                       className={`shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full border text-[8.5px] font-mono leading-none ${moodMeta.pillClass}`}
                     >
                       <span aria-hidden="true" className={`w-1.5 h-1.5 rounded-full ${moodMeta.dotClass}`} />
-                      {forceBlush ? "Kaṇa's intro" : moodMeta.label}
+                      {forceBlush ? "Kaṇa's intro" : displayMoodLabel}
                     </span>
                   </div>
                   <div className="text-[9.5px] font-mono text-[#64748b] dark:text-[#94a3b8] truncate">
@@ -1156,7 +1180,7 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
           ) : (
             <div className="flex items-center gap-3.5">
               <div className="shrink-0 pl-0.5 overflow-visible">
-                <SutraAvatar mood={sutraMood} size={84} expandOnHover hoverCaption={forceBlush ? "K-Kaṇa, don't introduce me like that." : undefined} />
+                <SutraAvatar mood={sutraMood} size={84} expandOnHover hoverCaption={displayHoverCaption} />
               </div>
 
               <div className="flex-1 min-w-0 space-y-1.5">
@@ -1186,7 +1210,7 @@ export const AgentRuntimePanel: React.FC<AgentRuntimePanelProps> = ({
                     className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full border text-[9px] font-mono font-medium leading-none ${moodMeta.pillClass}`}
                   >
                     <span aria-hidden="true" className={`w-1.5 h-1.5 rounded-full ${moodMeta.dotClass}`} />
-                    {forceBlush ? "Shy · Kaṇa's intro" : moodMeta.label}
+                    {displayMoodLabel}
                   </span>
                   {calcEngineTag && (
                     <span
