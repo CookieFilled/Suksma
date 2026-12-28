@@ -42,6 +42,7 @@ import {
   type VerifiedRunDetail,
 } from './LandingInteractiveBands';
 import {
+  AgentDuoShowcaseBand,
   AgentsConstellationBand,
   ClosingHorizonCta,
   MetricsPosterBand,
@@ -1363,6 +1364,8 @@ export const LandingStoryBelow: React.FC<LandingStoryBelowProps> = ({
       <MissionParallelogramShowcase onPersonaCta={handlePersonaCta} />
 
       <MetricsPosterBand runs={VERIFIED_LIVE_RUNS} />
+
+      <AgentDuoShowcaseBand onOpenWorkbench={onOpenWorkbench} />
 
       <AgentsConstellationBand />
 

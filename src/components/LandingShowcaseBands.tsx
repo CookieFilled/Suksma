@@ -16,6 +16,7 @@ import {
   CheckCircle2,
   ChevronDown,
   Code2,
+  Compass,
   Copy,
   Cpu,
   GitBranch,
@@ -27,6 +28,8 @@ import {
   Terminal,
   Zap,
 } from 'lucide-react';
+import { SutraAvatar, type SutraMood } from './SutraAvatar';
+import { KanaMascot, type KanaMood } from './KanaMascot';
 import type { VerifiedRunDetail } from './LandingInteractiveBands';
 
 const EASE = [0.22, 1, 0.36, 1] as const;
@@ -80,12 +83,14 @@ const MonumentalNumber: React.FC<{ target: number; suffix?: string; prefix?: str
 
 const SPEC_ROWS = [
   { num: '$0', label: 'Required license or API key', detail: 'vs $5,000+ commercial suites · MIT · site-funded Gemini proxy' },
+  { num: '2 Agents', label: 'Split-authority orchestration', detail: 'Sūtra (9-mood PySCF compute) + Kaṇa (zero-compute tutor, 3-layer firewall, Agent Link MCP)' },
+  { num: '0.108 D', label: 'B3LYP dipole MAE vs. NIST', detail: 'Across all 7 curated molecules (builtin-ts EMSL 6-31G* vs. NIST/CCCBDB gas-phase dipoles)' },
   { num: '24', label: 'Method × Basis matrix', detail: 'HF, B3LYP, PBE, PBE0 × sto-3g, 3-21g, 6-31g*, def2-svp, def2-tzvp, cc-pvdz' },
   { num: '≤25', label: 'Atoms via PubChem 3D', detail: 'Auto-resolved CID coordinates or custom XYZ up to 25 atoms' },
-  { num: '6', label: 'Read-only MCP oracle tools', detail: 'Streamable HTTP /api/mcp (2025-06-18) incl. verify_receipt' },
-  { num: '9', label: 'Live browser site actions', detail: 'Agent-driven solver, molecule view, benchmarks, and PDF export' },
-  { num: '10⁻⁴', label: 'Molden audit tolerance (Ha)', detail: 'qc-iodata 1.0.1 round-trip + Δ⟨S²⟩ > 0.25 spin warning' },
-  { num: '2-Tier', label: 'Vector scientific PDFs', detail: 'PySCF Matplotlib primary + automatic offline client backup' },
+  { num: '6 / 9', label: 'MCP tools / Site actions', detail: 'Streamable HTTP /api/mcp (2025-06-18, incl. verify_receipt) + 9 browser agent actions' },
+  { num: '16', label: 'BYOK provider presets', detail: 'OpenAI, Gemini, OpenRouter, Groq, Claude, Otari US/EU, local Ollama / LM Studio / vLLM & more' },
+  { num: '2 Peers', label: 'Live HTTPS peer origins', detail: 'CiteGuard Desk (DOI audits) + Quantum Fact-Checker (quantum-factcheck-tau.vercel.app)' },
+  { num: '10⁻⁴', label: 'Molden tolerance & 2-tier PDFs', detail: 'qc-iodata 1.0.1 round-trip (Ha) + Δ⟨S²⟩ > 0.25 spin warning + Matplotlib / offline backup PDFs' },
 ];
 
 const RUN_FILTERS = ['all', 'pass', 'warn', 'pyscf', 'fallback'] as const;
@@ -469,6 +474,215 @@ export const MetricsPosterBand: React.FC<{ runs: VerifiedRunDetail[] }> = ({ run
 };
 
 /* ==========================================================================
+   BAND 1.8: #duo-story — Live Sūtra & Kaṇa Dual-Agent Showcase
+   ========================================================================== */
+
+const SUTRA_DEMO_MOODS: Array<{ id: SutraMood; label: string }> = [
+  { id: 'idle', label: 'Standby' },
+  { id: 'working', label: 'Solving' },
+  { id: 'analyzing', label: 'Analyzing' },
+  { id: 'smug', label: 'Verified' },
+  { id: 'skeptical', label: 'Warn' },
+  { id: 'unimpressed', label: 'Refused' },
+  { id: 'amused', label: 'Amused' },
+  { id: 'blush', label: 'Blush' },
+  { id: 'stern', label: 'Error' },
+];
+
+const KANA_DEMO_MOODS: Array<{ id: KanaMood; label: string }> = [
+  { id: 'invite', label: 'Guide' },
+  { id: 'curious', label: 'Thinking' },
+  { id: 'excited', label: 'Relay' },
+  { id: 'happy', label: 'Verified' },
+];
+
+export const AgentDuoShowcaseBand: React.FC<{
+  onOpenWorkbench: (tab?: 'workbench' | 'benchmarks' | 'pipeline' | 'protocol') => void;
+}> = ({ onOpenWorkbench }) => {
+  const [sutraMood, setSutraMood] = useState<SutraMood>('idle');
+  const [kanaMood, setKanaMood] = useState<KanaMood>('invite');
+
+  return (
+    <section
+      id="duo-story"
+      data-testid="agent-duo-showcase"
+      className="scroll-mt-20 space-y-6"
+    >
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+        <div className="max-w-2xl space-y-2">
+          <h2 className="text-3xl sm:text-5xl font-hero font-extrabold tracking-[-0.02em] leading-[1.06] text-[#0f172a] dark:text-[#f8fafc]">
+            Meet Sūtra &amp; Kaṇa.
+          </h2>
+          <p className="text-sm text-[#475569] dark:text-slate-300">
+            Two specialized agents with strict separation of authority — test their live expressions right here (hover Sūtra for her full 204px spotlight).
+          </p>
+          <div className="text-[11px] font-mono text-[#64748b] dark:text-slate-400">
+            Split compute authority · 3-layer numeric firewall · Direct MCP Agent Link
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => onOpenWorkbench('workbench')}
+          className="qb-interactive shrink-0 self-start lg:self-auto inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-black/[0.12] dark:border-white/[0.16] bg-white/75 dark:bg-white/[0.05] text-xs font-mono font-medium text-[#0f172a] dark:text-white hover:border-[#2563eb]/60 cursor-pointer transition-colors"
+        >
+          <span>Meet them in Workbench</span>
+          <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+        </button>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        {/* Sūtra Plate */}
+        <motion.div
+          initial={{ opacity: 0, y: 18 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.18 }}
+          transition={{ duration: 0.48, ease: EASE }}
+          className="relative overflow-hidden rounded-3xl border border-black/[0.12] dark:border-white/[0.14] bg-[#070d18] p-6 sm:p-7 flex flex-col justify-between gap-5 shadow-[0_26px_70px_-32px_rgba(16,185,129,0.42)]"
+        >
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-16 -right-16 w-64 h-64 rounded-full blur-[90px] opacity-25 bg-emerald-400"
+          />
+
+          <div className="relative flex flex-col sm:flex-row sm:items-center gap-5">
+            <div className="shrink-0 self-start">
+              <SutraAvatar mood={sutraMood} size={108} expandOnHover quickFirstBlink />
+            </div>
+            <div className="space-y-2 min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-2xl font-display font-bold tracking-[-0.02em] text-white">
+                  Sūtra · सूत्र
+                </h3>
+                <span className="px-2 py-0.5 rounded-full border border-emerald-400/35 bg-emerald-500/12 text-[10px] font-mono text-emerald-200 whitespace-nowrap">
+                  PySCF 2.9.0 · Full tools
+                </span>
+              </div>
+              <p className="text-xs font-mono text-emerald-300/90">
+                Sanskrit for &ldquo;thread&rdquo; / guiding formula · Compute authority
+              </p>
+              <div className="flex flex-wrap gap-1 pt-1" role="group" aria-label="Preview Sūtra mood">
+                {SUTRA_DEMO_MOODS.map((m) => {
+                  const active = sutraMood === m.id;
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      data-testid={`landing-sutra-mood-${m.id}`}
+                      onClick={() => setSutraMood(m.id)}
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-mono border cursor-pointer transition-colors ${
+                        active
+                          ? 'border-emerald-400/70 bg-emerald-500/25 text-white font-semibold'
+                          : 'border-white/12 bg-white/[0.04] text-slate-300 hover:border-white/30 hover:text-white'
+                      }`}
+                    >
+                      {m.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          <div className="relative border-t border-white/10 divide-y divide-white/[0.08] text-xs text-slate-300">
+            <div className="py-2.5 flex items-start gap-2.5">
+              <Cpu className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
+              <span>Runs RHF, UHF, B3LYP, PBE &amp; PBE0 across 118 elements, PubChem 3D, custom XYZ, benchmarks, and Report PDFs.</span>
+            </div>
+            <div className="py-2.5 flex items-start gap-2.5">
+              <ShieldCheck className="w-3.5 h-3.5 text-sky-400 shrink-0 mt-0.5" aria-hidden="true" />
+              <span>9 live animated moods with natural blinking, 3D cursor tilt, and qc-iodata audit badges.</span>
+            </div>
+            <div className="py-2.5 flex items-start gap-2.5">
+              <AlertTriangle className="w-3.5 h-3.5 text-violet-400 shrink-0 mt-0.5" aria-hidden="true" />
+              <span>Fail-closed refusals on MP2, CCSD(T), geometry opt &amp; &gt;25 atoms — never guesses numbers.</span>
+            </div>
+          </div>
+        </motion.div>
+
+        {/* Kaṇa Plate */}
+        <motion.div
+          initial={{ opacity: 0, y: 18 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.18 }}
+          transition={{ duration: 0.48, delay: 0.08, ease: EASE }}
+          className="relative overflow-hidden rounded-3xl border border-black/[0.12] dark:border-white/[0.14] bg-[#0a0b18] p-6 sm:p-7 flex flex-col justify-between gap-5 shadow-[0_26px_70px_-32px_rgba(139,92,246,0.44)]"
+        >
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-16 -right-16 w-64 h-64 rounded-full blur-[90px] opacity-25 bg-violet-500"
+          />
+
+          <div className="relative flex flex-col sm:flex-row sm:items-center gap-5">
+            <div className="shrink-0 self-start rounded-full border border-violet-400/25 bg-violet-500/[0.08] p-1.5">
+              <KanaMascot mood={kanaMood} size={96} />
+            </div>
+            <div className="space-y-2 min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-2xl font-display font-bold tracking-[-0.02em] text-white">
+                  Kaṇa · कण
+                </h3>
+                <span className="px-2 py-0.5 rounded-full border border-violet-400/35 bg-violet-500/12 text-[10px] font-mono text-violet-200 whitespace-nowrap">
+                  Zero compute · 3-layer guard
+                </span>
+              </div>
+              <p className="text-xs font-mono text-violet-300/90">
+                Sanskrit for &ldquo;tiny particle&rdquo; / atom · Tutor &amp; UI guide
+              </p>
+              <div className="flex flex-wrap gap-1 pt-1" role="group" aria-label="Preview Kaṇa mood">
+                {KANA_DEMO_MOODS.map((m) => {
+                  const active = kanaMood === m.id;
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      data-testid={`landing-kana-mood-${m.id}`}
+                      onClick={() => setKanaMood(m.id)}
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-mono border cursor-pointer transition-colors ${
+                        active
+                          ? 'border-violet-400/70 bg-violet-500/25 text-white font-semibold'
+                          : 'border-white/12 bg-white/[0.04] text-slate-300 hover:border-white/30 hover:text-white'
+                      }`}
+                    >
+                      {m.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          <div className="relative border-t border-white/10 divide-y divide-white/[0.08] text-xs text-slate-300">
+            <div className="py-2.5 flex items-start gap-2.5">
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
+              <span>3-layer hallucination firewall: pre-LLM intent router, <code className="font-mono text-violet-200">ASK_SUTRA</code> handoff &amp; post-LLM numeric audit.</span>
+            </div>
+            <div className="py-2.5 flex items-start gap-2.5">
+              <Zap className="w-3.5 h-3.5 text-sky-400 shrink-0 mt-0.5" aria-hidden="true" />
+              <span>Calls <code className="font-mono text-sky-200">POST /api/mcp</code> directly via the viewable Agent Link feed — never hijacks Sūtra&apos;s composer.</span>
+            </div>
+            <div className="py-2.5 flex items-start gap-2.5">
+              <Compass className="w-3.5 h-3.5 text-pink-400 shrink-0 mt-0.5" aria-hidden="true" />
+              <span>Optional guided tour, allowlisted <code className="font-mono text-slate-200">/workbench</code> highlighter &amp; tab-scoped <code className="font-mono text-slate-200">sessionStorage</code> memory.</span>
+            </div>
+          </div>
+        </motion.div>
+      </div>
+
+      {/* Hairline Backchannel Connector */}
+      <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 rounded-2xl border border-black/[0.08] dark:border-white/[0.1] bg-white/55 dark:bg-white/[0.03] px-4 py-2.5 text-[11px] font-mono text-[#334155] dark:text-slate-300">
+        <span className="font-semibold text-violet-700 dark:text-violet-300">Kaṇa (0 tools)</span>
+        <span className="text-[#64748b] dark:text-slate-500">── POST /api/mcp · Ed25519 · Agent Link ──▶</span>
+        <span className="font-semibold text-emerald-700 dark:text-emerald-300">Sūtra (PySCF 2.9.0 · 9 actions)</span>
+        <span className="hidden sm:inline opacity-40">·</span>
+        <span className="text-[10.5px] text-[#64748b] dark:text-slate-400">
+          Kaṇa reads both chats; Sūtra keeps tool context clean
+        </span>
+      </div>
+    </section>
+  );
+};
+
+/* ==========================================================================
    BAND 2: #agents-story — Interactive Curved SVG Constellation Topology
    ========================================================================== */
 
@@ -477,27 +691,36 @@ interface NodeDef {
   label: string;
   tag: string;
   color: string;
-  x: number; // percent (viewBox 0..1000 x 0..420)
+  x: number; // viewBox 0..1000 x 0..440
   y: number;
   detail: string;
 }
 
 const CONSTELLATION_NODES: NodeDef[] = [
   {
+    id: 'kana',
+    label: 'Kaṇa (Tutor)',
+    tag: 'Zero-Compute Guide',
+    color: '#c084fc',
+    x: 115,
+    y: 215,
+    detail: 'Zero-tool tutor, tour guide, and /workbench highlighter. Routes chemistry requests to Sūtra via direct MCP or consent-gated relay with a 3-layer numeric firewall.',
+  },
+  {
     id: 'coordinator',
-    label: 'Quantum Coordinator',
+    label: 'Sūtra (Coordinator)',
     tag: 'Front Agent',
     color: '#4285F4',
-    x: 190,
-    y: 210,
-    detail: 'Parses intent, enforces fail-closed physics boundaries, gates partner consent, and synthesizes final observables verbatim.',
+    x: 345,
+    y: 215,
+    detail: 'Parses intent, enforces fail-closed physics boundaries, gates partner consent, and synthesizes final PySCF observables verbatim.',
   },
   {
     id: 'calc',
     label: 'Calculation Specialist',
     tag: 'Local Specialist',
     color: '#10b981',
-    x: 500,
+    x: 595,
     y: 95,
     detail: 'Resolves PubChem 3D coordinates, runs HF/B3LYP/PBE/PBE0 with ECPs (Z=37..86), verifies Molden round-trips, prepares PDFs.',
   },
@@ -506,8 +729,8 @@ const CONSTELLATION_NODES: NodeDef[] = [
     label: 'Benchmark Specialist',
     tag: 'Local Specialist',
     color: '#f59e0b',
-    x: 500,
-    y: 325,
+    x: 595,
+    y: 340,
     detail: 'Executes confirmation-gated multi-molecule matrices and exports structured CSV/JSON energy, gap, and dipole trends.',
   },
   {
@@ -515,18 +738,28 @@ const CONSTELLATION_NODES: NodeDef[] = [
     label: 'CiteGuard Desk',
     tag: 'External Peer',
     color: '#8b5cf6',
-    x: 810,
-    y: 210,
+    x: 860,
+    y: 120,
     detail: 'Cross-origin Open Agentic Web partner at citeguard-desk.netlify.app for DOI retraction checks and Open Access audits.',
+  },
+  {
+    id: 'factcheck',
+    label: 'Quantum Fact-Checker',
+    tag: 'Cross-Origin Peer',
+    color: '#22d3ee',
+    x: 860,
+    y: 320,
+    detail: 'Independent companion HTTPS origin (quantum-factcheck-tau.vercel.app) calling POST /api/mcp and verifying Ed25519 receipts in Web Crypto.',
   },
 ];
 
 const CONSTELLATION_EDGES: Array<{ from: number; to: number; path: string; color: string }> = [
-  { from: 0, to: 1, path: 'M 190 210 Q 320 95 500 95', color: '#10b981' },
-  { from: 0, to: 2, path: 'M 190 210 Q 320 325 500 325', color: '#f59e0b' },
-  { from: 0, to: 3, path: 'M 190 210 Q 500 210 810 210', color: '#8b5cf6' },
-  { from: 1, to: 3, path: 'M 500 95 Q 680 95 810 210', color: '#38bdf8' },
-  { from: 2, to: 3, path: 'M 500 325 Q 680 325 810 210', color: '#a78bfa' },
+  { from: 0, to: 1, path: 'M 115 215 L 345 215', color: '#c084fc' },
+  { from: 1, to: 2, path: 'M 345 215 Q 455 95 595 95', color: '#10b981' },
+  { from: 1, to: 3, path: 'M 345 215 Q 455 340 595 340', color: '#f59e0b' },
+  { from: 1, to: 4, path: 'M 345 215 Q 605 175 860 120', color: '#8b5cf6' },
+  { from: 2, to: 4, path: 'M 595 95 Q 725 85 860 120', color: '#38bdf8' },
+  { from: 5, to: 1, path: 'M 860 320 Q 590 250 345 215', color: '#22d3ee' },
 ];
 
 interface ScenarioStep {
@@ -544,13 +777,33 @@ const CONSTELLATION_SCENARIOS: Array<{
   steps: ScenarioStep[];
 }> = [
   {
+    id: 'kana',
+    label: 'Kaṇa ↔ MCP',
+    summary: 'Zero-hallucination handoff over direct Streamable HTTP /api/mcp logged in Agent Link.',
+    steps: [
+      { node: 0, edgeIdx: null, label: 'Pre-LLM firewall', ms: '2 ms', payload: 'shouldDelegateToSutra("check gold at B3LYP/def2-svp") -> true' },
+      { node: 1, edgeIdx: 0, label: 'POST /api/mcp', ms: '1,840 ms', payload: '{ jsonrpc: "2.0", method: "tools/call", name: "verify_molecule_properties", args: { molecule: "Au" } }' },
+      { node: 2, edgeIdx: 1, label: 'Signed receipt', ms: '42 ms', payload: '{ engine: "PySCF 2.9.0", basis: "def2-svp", receipt: "Ed25519 VALID" }' },
+    ],
+  },
+  {
     id: 'glycine',
     label: 'Glycine B3LYP',
     summary: 'Auto-resolves PubChem CID 750 → PySCF DFT → Molden audit → PDF button.',
     steps: [
-      { node: 0, edgeIdx: null, label: 'Parse request', ms: '120 ms', payload: '{ intent: "calculate", target: "glycine", method: "B3LYP", basis: "6-31g*" }' },
-      { node: 1, edgeIdx: 0, label: 'PubChem 3D + PySCF', ms: '2,439 ms', payload: '{ cid: 750, energy_hartree: -284.413885, gap_ev: 6.614, status: "pass" }' },
-      { node: 0, edgeIdx: 0, label: 'PDF & response', ms: '80 ms', payload: 'website_prepare_report_pdf({ molecule: "glycine", format: "matplotlib" })' },
+      { node: 1, edgeIdx: null, label: 'Parse request', ms: '120 ms', payload: '{ intent: "calculate", target: "glycine", method: "B3LYP", basis: "6-31g*" }' },
+      { node: 2, edgeIdx: 1, label: 'PubChem 3D + PySCF', ms: '2,439 ms', payload: '{ cid: 750, energy_hartree: -284.413885, gap_ev: 6.614, status: "pass" }' },
+      { node: 1, edgeIdx: 1, label: 'PDF & response', ms: '80 ms', payload: 'website_prepare_report_pdf({ molecule: "glycine", format: "matplotlib" })' },
+    ],
+  },
+  {
+    id: 'factcheck',
+    label: 'Fact-Checker',
+    summary: 'Second HTTPS origin refutes a hallucinated H₂O claim using Ed25519 Web Crypto.',
+    steps: [
+      { node: 5, edgeIdx: null, label: 'External claim', ms: 'client', payload: 'Claim: "Water HF/sto-3g energy -76.42 Ha, dipole 2.95 D"' },
+      { node: 1, edgeIdx: 5, label: 'MCP oracle check', ms: '310 ms', payload: 'computed: { energy_ha: -74.9629466565, dipole_d: 1.725702, ok: false }' },
+      { node: 5, edgeIdx: 5, label: 'REFUTED badge', ms: 'Web Crypto', payload: 'receipt_verification: "Ed25519 VALID (Web Crypto)" -> REFUTED' },
     ],
   },
   {
@@ -558,9 +811,9 @@ const CONSTELLATION_SCENARIOS: Array<{
     label: '5×2 Benchmark',
     summary: 'Confirmation-gated batch across HF and B3LYP with CSV/JSON exports.',
     steps: [
-      { node: 0, edgeIdx: null, label: 'Confirm dialog', ms: 'gated', payload: 'Dialog: "Run Quantum Chemistry Benchmark? [Confirm] [Cancel]"' },
-      { node: 2, edgeIdx: 1, label: 'Execute matrix', ms: '4,820 ms', payload: '{ runs: 10, methods: ["HF/sto-3g", "B3LYP/6-31g*"], csv: "/api/results/csv" }' },
-      { node: 0, edgeIdx: 1, label: 'Trend summary', ms: '60 ms', payload: 'Returned ranked HOMO–LUMO gaps and dipole deviations verbatim.' },
+      { node: 1, edgeIdx: null, label: 'Confirm dialog', ms: 'gated', payload: 'Dialog: "Run Quantum Chemistry Benchmark? [Confirm] [Cancel]"' },
+      { node: 3, edgeIdx: 2, label: 'Execute matrix', ms: '4,820 ms', payload: '{ runs: 10, methods: ["HF/sto-3g", "B3LYP/6-31g*"], csv: "/api/results/csv" }' },
+      { node: 1, edgeIdx: 2, label: 'Trend summary', ms: '60 ms', payload: 'Returned ranked HOMO–LUMO gaps and dipole deviations verbatim.' },
     ],
   },
   {
@@ -568,9 +821,9 @@ const CONSTELLATION_SCENARIOS: Array<{
     label: 'CiteGuard Peer',
     summary: 'Cross-origin A2A handoff behind visitor consent to audit DOI citations.',
     steps: [
-      { node: 0, edgeIdx: null, label: 'Consent gate', ms: 'paused', payload: 'Dialog: "Contact CiteGuard Desk on your behalf? [Allow] [Decline]"' },
-      { node: 3, edgeIdx: 2, label: 'DOI audit', ms: '890 ms', payload: '{ peer: "citeguard-desk.netlify.app", check: "retraction + OpenAlex OA" }' },
-      { node: 1, edgeIdx: 3, label: 'Cross-check calc', ms: '620 ms', payload: 'Re-verified referenced molecule observables on PySCF 2.9.0.' },
+      { node: 1, edgeIdx: null, label: 'Consent gate', ms: 'paused', payload: 'Dialog: "Contact CiteGuard Desk on your behalf? [Allow] [Decline]"' },
+      { node: 4, edgeIdx: 3, label: 'DOI audit', ms: '890 ms', payload: '{ peer: "citeguard-desk.netlify.app", check: "retraction + OpenAlex OA" }' },
+      { node: 2, edgeIdx: 4, label: 'Cross-check calc', ms: '620 ms', payload: 'Re-verified referenced molecule observables on PySCF 2.9.0.' },
     ],
   },
   {
@@ -578,8 +831,8 @@ const CONSTELLATION_SCENARIOS: Array<{
     label: 'CCSD(T) Refusal',
     summary: 'Stops unsupported post-HF methods fail-closed without hallucinating.',
     steps: [
-      { node: 0, edgeIdx: null, label: 'Boundary check', ms: '14 ms', payload: 'supported_methods = ["HF", "B3LYP", "PBE", "PBE0"] -> CCSD(T) rejected' },
-      { node: 0, edgeIdx: null, label: 'Honest fallback', ms: '45 ms', payload: '{ refused: true, alternatives: ["B3LYP/6-31g*", "PBE0/def2-svp"] }' },
+      { node: 1, edgeIdx: null, label: 'Boundary check', ms: '14 ms', payload: 'supported_methods = ["HF", "B3LYP", "PBE", "PBE0"] -> CCSD(T) rejected' },
+      { node: 1, edgeIdx: null, label: 'Honest fallback', ms: '45 ms', payload: '{ refused: true, alternatives: ["B3LYP/6-31g*", "PBE0/def2-svp"] }' },
     ],
   },
 ];
@@ -609,16 +862,18 @@ export const AgentsConstellationBand: React.FC = () => {
 
   return (
     <section id="agents-story" className="scroll-mt-20 space-y-6">
-      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
-        <div className="max-w-2xl space-y-2">
-          <h2 className="text-3xl sm:text-5xl font-hero font-extrabold tracking-[-0.02em] leading-[1.06] text-[#0f172a] dark:text-[#f8fafc]">
-            Four specialists wired in the open.
-          </h2>
-          <p className="text-sm text-[#475569] dark:text-slate-300">
-            Click any node or replay a recorded trace to watch real handoffs fire across Sūkṣma&apos;s topology — zero hidden prompts, zero fabricated thoughts.
-          </p>
-          <div className="text-[11px] font-mono text-[#64748b] dark:text-slate-400">
-            01 / 04 · Visible multi-agent orchestration
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-3">
+          <div className="max-w-3xl space-y-2">
+            <h2 className="text-3xl sm:text-5xl font-hero font-extrabold tracking-[-0.02em] leading-[1.06] text-[#0f172a] dark:text-[#f8fafc]">
+              Six nodes wired in the open.
+            </h2>
+            <p className="text-sm text-[#475569] dark:text-slate-300">
+              Click any node or replay a recorded trace to watch real handoffs fire across Kaṇa, Sūtra, local specialists, and both live HTTPS peers — zero hidden prompts.
+            </p>
+          </div>
+          <div className="text-[11px] font-mono text-[#64748b] dark:text-slate-400 shrink-0">
+            01 / 04 · Visible multi-agent &amp; cross-origin topology
           </div>
         </div>
 
@@ -687,8 +942,8 @@ export const AgentsConstellationBand: React.FC = () => {
         />
 
         {/* Desktop Interactive SVG Graph */}
-        <div className="relative hidden md:block h-[390px] w-full">
-          <svg viewBox="0 0 1000 420" className="w-full h-full">
+        <div className="relative hidden md:block h-[400px] w-full">
+          <svg viewBox="0 0 1000 440" className="w-full h-full">
             <defs>
               <filter id="suksma-glow" x="-40%" y="-40%" width="180%" height="180%">
                 <feGaussianBlur stdDeviation="4.5" result="blur" />
@@ -734,16 +989,36 @@ export const AgentsConstellationBand: React.FC = () => {
                     const matchIdx = scenario.steps.findIndex((s) => s.node === idx);
                     if (matchIdx >= 0) setStepIdx(matchIdx);
                     else {
-                      setScenarioId(idx === 2 ? 'bench' : idx === 3 ? 'citeguard' : 'glycine');
-                      setStepIdx(idx === 0 ? 0 : 1);
+                      const nextSc =
+                        idx === 0
+                          ? 'kana'
+                          : idx === 3
+                            ? 'bench'
+                            : idx === 4
+                              ? 'citeguard'
+                              : idx === 5
+                                ? 'factcheck'
+                                : 'glycine';
+                      setScenarioId(nextSc);
+                      setStepIdx(idx === 1 ? 0 : 1);
                     }
                   }}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
                       e.preventDefault();
                       setPlaying(false);
-                      setScenarioId(idx === 2 ? 'bench' : idx === 3 ? 'citeguard' : 'glycine');
-                      setStepIdx(idx === 0 ? 0 : 1);
+                      const nextSc =
+                        idx === 0
+                          ? 'kana'
+                          : idx === 3
+                            ? 'bench'
+                            : idx === 4
+                              ? 'citeguard'
+                              : idx === 5
+                                ? 'factcheck'
+                                : 'glycine';
+                      setScenarioId(nextSc);
+                      setStepIdx(idx === 1 ? 0 : 1);
                     }
                   }}
                   className="cursor-pointer focus:outline-none"
@@ -805,8 +1080,18 @@ export const AgentsConstellationBand: React.FC = () => {
                 type="button"
                 onClick={() => {
                   setPlaying(false);
-                  setScenarioId(idx === 2 ? 'bench' : idx === 3 ? 'citeguard' : 'glycine');
-                  setStepIdx(idx === 0 ? 0 : 1);
+                  const nextSc =
+                    idx === 0
+                      ? 'kana'
+                      : idx === 3
+                        ? 'bench'
+                        : idx === 4
+                          ? 'citeguard'
+                          : idx === 5
+                            ? 'factcheck'
+                            : 'glycine';
+                  setScenarioId(nextSc);
+                  setStepIdx(idx === 1 ? 0 : 1);
                 }}
                 className={`text-left rounded-xl p-3 border transition-colors ${
                   active ? 'bg-white/[0.1] border-white/30' : 'bg-white/[0.03] border-white/10'
@@ -837,7 +1122,7 @@ export const AgentsConstellationBand: React.FC = () => {
             </div>
             <p className="text-xs text-slate-300 leading-relaxed">{activeNode.detail}</p>
           </div>
-          <code className="lg:max-w-[46%] rounded-lg border border-white/10 bg-black/50 px-3.5 py-2.5 text-[11px] font-mono text-emerald-300 overflow-x-auto break-all">
+          <code className="lg:max-w-[54%] rounded-lg border border-white/10 bg-black/50 px-3.5 py-2.5 text-[11px] font-mono text-emerald-300 overflow-x-auto break-words">
             {currentStep.payload}
           </code>
         </div>
@@ -1470,7 +1755,7 @@ export const ProtocolConsoleBand: React.FC<{
    ========================================================================== */
 
 const BYO_CMD = 'uvicorn app:app --host 127.0.0.1 --port 8000';
-const BYOK_CHIPS = ['OpenAI', 'Gemini', 'OpenRouter', 'Groq', 'Anthropic', 'Ollama', '+8 more'] as const;
+const BYOK_CHIPS = ['OpenAI', 'Gemini', 'OpenRouter', 'Groq', 'Claude', 'Otari US/EU', 'Ollama', '+8 more'] as const;
 
 export const OwnYourStackBand: React.FC<{
   onOpenWorkbench: () => void;
@@ -1527,16 +1812,16 @@ export const OwnYourStackBand: React.FC<{
               Your AI model,{' '}<span className="whitespace-nowrap">browser-direct.</span>
             </h3>
             <p className="text-xs leading-relaxed text-slate-300 max-w-[310px]">
-              Keys stay in browser storage and call providers straight from your tab — or use the free site proxy with zero setup.
+              16 browser-direct presets — keys stay in browser storage and call providers straight from your tab, or use the free site proxy with zero setup.
             </p>
           </div>
 
-          <div className="relative z-10 pt-5 space-y-3 max-w-[440px]">
+          <div className="relative z-10 pt-5 space-y-3 max-w-[540px]">
             <div className="flex flex-wrap gap-1.5">
               {BYOK_CHIPS.map((chip) => (
                 <span
                   key={chip}
-                  className="px-2 py-0.5 rounded-full border border-white/15 bg-white/[0.07] backdrop-blur-sm text-[10px] font-mono text-slate-200"
+                  className="px-2 py-0.5 rounded-full border border-white/15 bg-white/[0.07] backdrop-blur-sm text-[10px] font-mono text-slate-200 whitespace-nowrap"
                 >
                   {chip}
                 </span>
