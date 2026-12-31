@@ -322,56 +322,75 @@ export const WorkbenchTour: React.FC<WorkbenchTourProps> = ({
   return (
     <AnimatePresence>
       {phase === 'invite' && (
-        <motion.aside
-          key="kana-invite-toast"
-          data-testid="kana-tour-invite"
-          aria-label="Workbench tour invitation"
-          initial={{ opacity: 0, y: 20, scale: 0.94 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={{ opacity: 0, y: 14, scale: 0.94 }}
-          transition={{ type: 'spring', stiffness: 360, damping: 28 }}
-          className="fixed bottom-10 left-5 z-[90] w-[min(346px,calc(100vw-36px))] rounded-2xl border border-black/[0.12] dark:border-white/[0.16] bg-white/92 dark:bg-[#0d1424]/94 backdrop-blur-xl shadow-[0_20px_50px_-18px_rgba(37,99,235,0.45)] p-3.5 pl-2.5 flex items-center gap-2.5 overflow-visible"
+        <motion.div
+          key="kana-invite-backdrop"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.22 }}
+          className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/55 dark:bg-[#050811]/72 backdrop-grayscale backdrop-brightness-75 backdrop-blur-[2.5px]"
         >
-          <KanaMascot
-            mood="invite"
-            size={84}
-            className="-ml-4 -my-3 drop-shadow-[0_10px_24px_rgba(139,92,246,0.45)]"
-          />
-          <div className="min-w-0 flex-1 space-y-2">
-            <div>
-              <div className="text-xs font-display font-bold text-[#0f172a] dark:text-white leading-snug">
+          <motion.div
+            key="kana-invite-modal"
+            data-testid="kana-tour-invite"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="kana-tour-invite-title"
+            initial={{ opacity: 0, y: 20, scale: 0.94 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 12, scale: 0.94 }}
+            transition={{ type: 'spring', stiffness: 340, damping: 28 }}
+            className="relative w-[min(460px,calc(100vw-32px))] rounded-3xl border border-black/[0.12] dark:border-white/[0.16] bg-white/95 dark:bg-[#0d1424]/96 backdrop-blur-xl shadow-[0_32px_90px_-18px_rgba(37,99,235,0.55)] p-7 sm:p-8 flex flex-col items-center text-center gap-4"
+          >
+            <div className="relative flex items-center justify-center -mt-2">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 rounded-full bg-violet-500/25 blur-2xl scale-110"
+              />
+              <KanaMascot
+                mood="invite"
+                size={128}
+                className="relative drop-shadow-[0_14px_30px_rgba(139,92,246,0.5)]"
+              />
+            </div>
+
+            <div className="space-y-2 max-w-[360px]">
+              <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-mono font-semibold uppercase tracking-[0.12em] bg-blue-500/12 text-blue-700 dark:bg-sky-400/15 dark:text-sky-300 border border-blue-500/20 dark:border-sky-400/25">
+                First visit · Lab guide
+              </span>
+              <h2
+                id="kana-tour-invite-title"
+                className="text-2xl font-display font-bold text-[#0f172a] dark:text-white tracking-tight"
+              >
                 Hiya, I&apos;m Kaṇa!
-              </div>
-              <p className="text-[11px] font-mono text-[#475569] dark:text-slate-300 leading-snug">
-                I&apos;m your lab guide — wanna take a quick tour?
+              </h2>
+              <p className="text-[13px] font-mono text-[#475569] dark:text-slate-300 leading-relaxed">
+                I&apos;m your lab guide — wanna take a quick tour? I&apos;ll walk you through the 3D viewport, live PySCF calculations, and Sūtra.
               </p>
             </div>
-            <div className="flex items-center gap-1.5">
+
+            <div className="flex flex-wrap items-center justify-center gap-3 w-full pt-1">
               <button
                 type="button"
                 onClick={startTour}
-                className="qb-interactive rainbow-cta-btn px-3 py-1 text-[11px] font-medium cursor-pointer whitespace-nowrap"
+                className="qb-interactive rainbow-cta-btn px-6 py-2.5 text-sm font-semibold cursor-pointer whitespace-nowrap"
               >
                 Take tour
               </button>
               <button
                 type="button"
                 onClick={() => finish('skipped')}
-                className="px-2.5 py-1 rounded-md text-[11px] font-mono text-[#64748b] dark:text-slate-400 hover:text-[#0f172a] dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.08] cursor-pointer"
+                className="px-5 py-2.5 rounded-lg border border-black/[0.14] dark:border-white/[0.16] text-sm font-mono text-[#475569] dark:text-slate-300 hover:text-[#0f172a] dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.08] cursor-pointer whitespace-nowrap transition-colors"
               >
                 Maybe later
               </button>
             </div>
-          </div>
-          <button
-            type="button"
-            aria-label="Dismiss tour invitation"
-            onClick={() => finish('skipped')}
-            className="self-start p-1 rounded-md text-[#64748b] hover:text-[#0f172a] dark:text-slate-400 dark:hover:text-white cursor-pointer"
-          >
-            <X className="w-3.5 h-3.5" aria-hidden="true" />
-          </button>
-        </motion.aside>
+
+            <p className="text-[11px] font-mono text-[#64748b] dark:text-slate-400">
+              You can replay anytime from the Tour button in the header.
+            </p>
+          </motion.div>
+        </motion.div>
       )}
 
       {phase === 'running' && (
