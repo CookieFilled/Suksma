@@ -1,0 +1,9 @@
+# Quantum Fact-Checker
+
+Independent second-origin static web app that audits chemistry claims pasted from AI chatbots against Sūkṣma's public read-only MCP oracle.
+
+- Live URL: https://quantum-factcheck-tau.vercel.app/
+- Upstream Oracle: https://suksma-alpha.vercel.app/api/mcp
+- Ed25519 Key: https://suksma-alpha.vercel.app/.well-known/suksma-oracle-key.json
+- Verification: Browser Web Crypto (`crypto.subtle.verify`) — zero shared cookies, zero API keys required.
+- Source: https://github.com/CookieFilled/Suksma/tree/main/companion-verifier

@@ -4670,6 +4670,7 @@ function createApiApp() {
   app.set("trust proxy", 1);
   const PUBLIC_AGENTIC_FILES = /* @__PURE__ */ new Set([
     "/agent-manifest.json",
+    "/.well-known/agent-manifest.json",
     "/quantum_chem.network.json",
     "/quantum_chem.hocon",
     "/links.json",
@@ -4775,7 +4776,7 @@ function createApiApp() {
     res.setHeader("Cache-Control", "no-store");
     res.json(getOraclePublicKeyDocument());
   });
-  app.get("/agent-manifest.json", (req, res) => {
+  app.get(["/agent-manifest.json", "/.well-known/agent-manifest.json"], (req, res) => {
     const resolvedBaseUrl = resolveManifestRouterBaseUrl({
       forwardedHost: req.get("x-forwarded-host"),
       forwardedProto: req.get("x-forwarded-proto"),

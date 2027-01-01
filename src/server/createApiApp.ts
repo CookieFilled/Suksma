@@ -265,6 +265,7 @@ export function createApiApp(): express.Express {
 
   const PUBLIC_AGENTIC_FILES = new Set([
     '/agent-manifest.json',
+    '/.well-known/agent-manifest.json',
     '/quantum_chem.network.json',
     '/quantum_chem.hocon',
     '/links.json',
@@ -381,7 +382,7 @@ export function createApiApp(): express.Express {
     res.json(getOraclePublicKeyDocument());
   });
 
-  app.get('/agent-manifest.json', (req, res) => {
+  app.get(['/agent-manifest.json', '/.well-known/agent-manifest.json'], (req, res) => {
     const resolvedBaseUrl = resolveManifestRouterBaseUrl({
       forwardedHost: req.get('x-forwarded-host'),
       forwardedProto: req.get('x-forwarded-proto'),

@@ -1,0 +1,17 @@
+{
+  "name": "Quantum Fact-Checker (Sūkṣma Companion Peer)",
+  "description": "Independent second-origin MCP consumer that parses chemistry claims from AI chatbot text, calls Sūkṣma's public Streamable HTTP oracle (POST https://suksma-alpha.vercel.app/api/mcp), and verifies Ed25519 receipts locally via browser Web Crypto.",
+  "url": "https://quantum-factcheck-tau.vercel.app/",
+  "version": "1.0.0",
+  "capabilities": {
+    "mcpConsumer": true,
+    "ed25519WebCryptoVerification": true,
+    "zeroSharedCookies": true
+  },
+  "oraclePeer": {
+    "origin": "https://suksma-alpha.vercel.app",
+    "mcpEndpoint": "https://suksma-alpha.vercel.app/api/mcp",
+    "oracleKeyUrl": "https://suksma-alpha.vercel.app/.well-known/suksma-oracle-key.json",
+    "networkDefinition": "https://suksma-alpha.vercel.app/quantum_chem.network.json"
+  }
+}
